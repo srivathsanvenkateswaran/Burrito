@@ -1,23 +1,23 @@
 ---
 title: Market Snapshot
 tags: [burrito, snapshot]
-updated: 2026-11-20
+updated: 2026-11-21
 ---
 
-# Market Snapshot — 2026-11-20
+# Market Snapshot — 2026-11-21
 
 Auto-generated daily by the burrito pipeline. See [[data-pipeline]] for how.
 
 ## Bitcoin
 
-- **Price**: $61,893.71 · **Risk**: 0.01 ([[risk-metric|methodology]])
-- **Fair value** (fan median): $117,452
-- **MVRV**: 1.1049 · **NUPL**: 0.095 · **Puell**: 0.794
-- **Fear & Greed**: 12
+- **Price**: $58,786.67 · **Risk**: 0.01 ([[risk-metric|methodology]])
+- **Fair value** (fan median): $117,543
+- **MVRV**: 1.1299 · **NUPL**: 0.115 · **Puell**: 0.912
+- **Fear & Greed**: 11
 
 ## Market
 
-- **Total market cap** (tracked): $1775.328B · **BTC dominance**: 66.68% · **SSR**: 4.85
+- **Total market cap** (tracked): $1812.281B · **BTC dominance**: 66.73% · **SSR**: 4.94
 
 ## Top assets by market cap
 
@@ -32,7 +32,7 @@ Auto-generated daily by the burrito pipeline. See [[data-pipeline]] for how.
 | AVGO | $304 | -12.19% | 0.02 |
 | META | $561 | -5.93% | 0.14 |
 | TSLA | $346 | -7.64% | 0.01 |
-| BTC | $61,894 | -1.73% | 0.01 |
+| BTC | $58,787 | -5.02% | 0.01 |
 
 ## Equities & indices
 
