@@ -1,6 +1,6 @@
 {
-"updatedThrough": "2026-11-23",
-"regression": {"slope":1.366419597048495,"intercept":-6.330207352079955,"sigma":0.8273085146843655},
+"updatedThrough": "2026-11-24",
+"regression": {"slope":1.367501668780423,"intercept":-6.337555273735177,"sigma":0.8272121905404936},
 "rows": [
 {"date":"2020-09-30","close":9.5,"fair":133.31,"bandLow":62.8053,"bandHigh":201.356,"risk":null,"sma20w":null,"ema21w":null,"sma50w":null,"sma200w":null,"mayer":null,"rsi14":null,"roi1y":null},
 {"date":"2020-10-01","close":9.46,"fair":131.254,"bandLow":61.9625,"bandHigh":198.048,"risk":null,"sma20w":null,"ema21w":null,"sma50w":null,"sma200w":null,"mayer":null,"rsi14":null,"roi1y":null},
@@ -1546,6 +1546,7 @@
 {"date":"2026-11-18","close":156.67,"fair":246.122,"bandLow":211.043,"bandHigh":412.718,"risk":0.01,"sma20w":168.046,"ema21w":170.562,"sma50w":157.922,"sma200w":80.8773,"mayer":1.018,"rsi14":33,"roi1y":-8.5},
 {"date":"2026-11-19","close":153.68,"fair":246.719,"bandLow":211.544,"bandHigh":413.796,"risk":0.01,"sma20w":168.416,"ema21w":170.243,"sma50w":157.913,"sma200w":81.0236,"mayer":0.999,"rsi14":31.3,"roi1y":-8.2},
 {"date":"2026-11-20","close":143.49,"fair":247.318,"bandLow":212.047,"bandHigh":414.876,"risk":0.01,"sma20w":168.594,"ema21w":169.738,"sma50w":157.868,"sma200w":81.1599,"mayer":0.932,"rsi14":26.4,"roi1y":-13.3},
-{"date":"2026-11-23","close":159.36,"fair":249.122,"bandLow":213.561,"bandHigh":418.134,"risk":0.012,"sma20w":168.894,"ema21w":169.543,"sma50w":157.856,"sma200w":81.3121,"mayer":1.034,"rsi14":41.7,"roi1y":2.3}
+{"date":"2026-11-23","close":159.36,"fair":249.122,"bandLow":213.561,"bandHigh":418.134,"risk":0.012,"sma20w":168.894,"ema21w":169.543,"sma50w":157.856,"sma200w":81.3121,"mayer":1.034,"rsi14":41.7,"roi1y":2.3},
+{"date":"2026-11-24","close":161.18,"fair":249.727,"bandLow":214.068,"bandHigh":419.226,"risk":0.016,"sma20w":169.181,"ema21w":169.385,"sma50w":157.847,"sma200w":81.4662,"mayer":1.045,"rsi14":43.2,"roi1y":4.1}
 ]
 }
