@@ -1,14 +1,14 @@
 {
 "benford": [
-{"digit":1,"actual":5.38222,"expected":30.103},
-{"digit":2,"actual":14.6256,"expected":17.6091},
-{"digit":3,"actual":24.532,"expected":12.4939},
-{"digit":4,"actual":25.936,"expected":9.691},
-{"digit":5,"actual":22.8939,"expected":7.91812},
-{"digit":6,"actual":4.71919,"expected":6.69468},
+{"digit":1,"actual":5.38012,"expected":30.103},
+{"digit":2,"actual":14.6199,"expected":17.6091},
+{"digit":3,"actual":24.5224,"expected":12.4939},
+{"digit":4,"actual":25.9259,"expected":9.691},
+{"digit":5,"actual":22.924,"expected":7.91812},
+{"digit":6,"actual":4.71735,"expected":6.69468},
 {"digit":7,"actual":0,"expected":5.79919},
-{"digit":8,"actual":0.546022,"expected":5.11525},
-{"digit":9,"actual":1.36505,"expected":4.57575}
+{"digit":8,"actual":0.545809,"expected":5.11525},
+{"digit":9,"actual":1.36452,"expected":4.57575}
 ],
 "milestoneLevels": [20,50,100],
 "milestones": [
@@ -184,7 +184,7 @@
 {"year":2026,"quarter":1,"pct":19.6},
 {"year":2026,"quarter":2,"pct":216.4},
 {"year":2026,"quarter":3,"pct":-13.9},
-{"year":2026,"quarter":4,"pct":-54.4}
+{"year":2026,"quarter":4,"pct":-54.7}
 ],
 "avgDaily": [
 {"day":1,"avg":0.064},
@@ -211,7 +211,7 @@
 {"day":22,"avg":-0.386},
 {"day":23,"avg":-0.113},
 {"day":24,"avg":0.461},
-{"day":25,"avg":-0.184},
+{"day":25,"avg":-0.19},
 {"day":26,"avg":0.103},
 {"day":27,"avg":0.01},
 {"day":28,"avg":0.396},
@@ -220,20 +220,20 @@
 {"day":31,"avg":-0.039}
 ],
 "riskLevels": [
-{"risk":0.1,"price":12.4554},
-{"risk":0.2,"price":12.938},
-{"risk":0.3,"price":13.4039},
-{"risk":0.4,"price":16.3579},
-{"risk":0.5,"price":19.963},
-{"risk":0.6,"price":28.5928},
-{"risk":0.7,"price":40.9533},
-{"risk":0.8,"price":72.0586},
-{"risk":0.9,"price":107.916}
+{"risk":0.1,"price":12.4471},
+{"risk":0.2,"price":12.9278},
+{"risk":0.3,"price":13.391},
+{"risk":0.4,"price":16.3439},
+{"risk":0.5,"price":19.9481},
+{"risk":0.6,"price":28.5785},
+{"risk":0.7,"price":40.9427},
+{"risk":0.8,"price":72.066},
+{"risk":0.9,"price":107.953}
 ],
 "dcaWeekday": [
 {"dow":1,"avgExt":0.129},
 {"dow":2,"avgExt":0.321},
-{"dow":3,"avgExt":0.563},
+{"dow":3,"avgExt":0.47},
 {"dow":4,"avgExt":0.492},
 {"dow":5,"avgExt":0.077}
 ],

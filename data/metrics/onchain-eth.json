@@ -1,5 +1,5 @@
 {
-"updatedAt": "2026-11-25T09:03:59.763Z",
+"updatedAt": "2026-11-26T08:50:12.120Z",
 "rows": [
 {"date":"2015-07-30","adrAct":9206,"feesUsd":null,"splyCur":72049302,"issNtv":39311.1,"mvrv":null,"splyExNtv":1400,"txCnt":0},
 {"date":"2015-07-31","adrAct":424,"feesUsd":null,"splyCur":72085493,"issNtv":36191.7,"mvrv":null,"splyExNtv":1400,"txCnt":0},
@@ -4136,6 +4136,7 @@
 {"date":"2026-11-21","adrAct":884450,"feesUsd":243110,"splyCur":122240607,"issNtv":2997.75,"mvrv":0.8328,"splyExNtv":15017036,"txCnt":1848363},
 {"date":"2026-11-22","adrAct":890410,"feesUsd":144791,"splyCur":122243572,"issNtv":3002.97,"mvrv":0.8523,"splyExNtv":15006462,"txCnt":1646141},
 {"date":"2026-11-23","adrAct":746467,"feesUsd":401650,"splyCur":122246467,"issNtv":3007.52,"mvrv":0.8509,"splyExNtv":15069380,"txCnt":1881579},
-{"date":"2026-11-24","adrAct":981694,"feesUsd":218068,"splyCur":122249057,"issNtv":3008.74,"mvrv":0.838,"splyExNtv":15077585,"txCnt":2029317}
+{"date":"2026-11-24","adrAct":981694,"feesUsd":218068,"splyCur":122249057,"issNtv":3008.74,"mvrv":0.838,"splyExNtv":15077585,"txCnt":2029317},
+{"date":"2026-11-25","adrAct":916659,"feesUsd":199663,"splyCur":122252359,"issNtv":3001.98,"mvrv":0.8452,"splyExNtv":15133265,"txCnt":2082063}
 ]
 }
