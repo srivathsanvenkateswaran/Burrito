@@ -1,23 +1,23 @@
 ---
 title: Market Snapshot
 tags: [burrito, snapshot]
-updated: 2026-11-25
+updated: 2026-11-26
 ---
 
-# Market Snapshot — 2026-11-25
+# Market Snapshot — 2026-11-26
 
 Auto-generated daily by the burrito pipeline. See [[data-pipeline]] for how.
 
 ## Bitcoin
 
-- **Price**: $59,742.21 · **Risk**: 0.01 ([[risk-metric|methodology]])
-- **Fair value** (fan median): $117,909
-- **MVRV**: 1.1361 · **NUPL**: 0.1198 · **Puell**: 0.894
-- **Fear & Greed**: 11
+- **Price**: $60,383.43 · **Risk**: 0.01 ([[risk-metric|methodology]])
+- **Fair value** (fan median): $118,001
+- **MVRV**: 1.1392 · **NUPL**: 0.1222 · **Puell**: 0.757
+- **Fear & Greed**: 12
 
 ## Market
 
-- **Total market cap** (tracked): $1818.725B · **BTC dominance**: 66.66% · **SSR**: 4.94
+- **Total market cap** (tracked): $1821.012B · **BTC dominance**: 66.74% · **SSR**: 4.95
 
 ## Top assets by market cap
 
@@ -32,7 +32,7 @@ Auto-generated daily by the burrito pipeline. See [[data-pipeline]] for how.
 | META | $610 | +3.4% | 0.24 |
 | TSLA | $380 | -1.18% | 0.02 |
 | AVGO | $301 | -0.07% | 0.01 |
-| BTC | $59,742 | -2.4% | 0.01 |
+| BTC | $60,383 | +1.07% | 0.01 |
 
 ## Equities & indices
 
@@ -63,7 +63,7 @@ Auto-generated daily by the burrito pipeline. See [[data-pipeline]] for how.
 | VST | Vistra | AI infrastructure & power | $121 | 0.43 | 0.81 |
 | SMCI | Super Micro Computer | Semiconductors | $23.31 | 0.01 | 0.72 |
 | SNDK | Sandisk | Semiconductors | $73.61 | 0.01 | 0.46 |
-| 005930.KS | Samsung Electronics | Semiconductors | $166,900 | 0.93 | 0.69 |
+| 005930.KS | Samsung Electronics | Semiconductors | $171,500 | 0.92 | 0.71 |
 | SPX | S&P 500 | Indices | $7,183 | 0.91 | 0.98 |
 | NDX | Nasdaq-100 | Indices | $26,047 | 0.45 | 0.93 |
 | IXIC | Nasdaq Composite | Indices | $23,586 | 0.89 | 0.94 |
