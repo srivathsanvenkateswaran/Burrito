@@ -1,14 +1,14 @@
 {
 "benford": [
-{"digit":1,"actual":44.295,"expected":30.103},
-{"digit":2,"actual":15.2006,"expected":17.6091},
-{"digit":3,"actual":9.52235,"expected":12.4939},
-{"digit":4,"actual":10.6305,"expected":9.691},
-{"digit":5,"actual":3.53076,"expected":7.91812},
-{"digit":6,"actual":3.62247,"expected":6.69468},
-{"digit":7,"actual":2.5984,"expected":5.79919},
-{"digit":8,"actual":3.7906,"expected":5.11525},
-{"digit":9,"actual":6.80932,"expected":4.57575}
+{"digit":1,"actual":44.2916,"expected":30.103},
+{"digit":2,"actual":15.1994,"expected":17.6091},
+{"digit":3,"actual":9.52163,"expected":12.4939},
+{"digit":4,"actual":10.6297,"expected":9.691},
+{"digit":5,"actual":3.53049,"expected":7.91812},
+{"digit":6,"actual":3.62219,"expected":6.69468},
+{"digit":7,"actual":2.60584,"expected":5.79919},
+{"digit":8,"actual":3.79031,"expected":5.11525},
+{"digit":9,"actual":6.8088,"expected":4.57575}
 ],
 "milestoneLevels": [100,200,500,1000,2000,5000],
 "milestones": [
@@ -349,7 +349,7 @@
 {"year":2026,"quarter":1,"pct":-4.6},
 {"year":2026,"quarter":2,"pct":14.9},
 {"year":2026,"quarter":3,"pct":2},
-{"year":2026,"quarter":4,"pct":-6.1}
+{"year":2026,"quarter":4,"pct":-4.6}
 ],
 "avgDaily": [
 {"day":1,"avg":0.191},
@@ -378,29 +378,29 @@
 {"day":24,"avg":0.012},
 {"day":25,"avg":0.045},
 {"day":26,"avg":0.101},
-{"day":27,"avg":-0.021},
+{"day":27,"avg":-0.017},
 {"day":28,"avg":0.125},
 {"day":29,"avg":0.071},
 {"day":30,"avg":0.031},
 {"day":31,"avg":0.098}
 ],
 "riskLevels": [
-{"risk":0.1,"price":2871.41},
-{"risk":0.2,"price":3430.92},
-{"risk":0.3,"price":3860.29},
-{"risk":0.4,"price":4156.03},
-{"risk":0.5,"price":4474.44},
-{"risk":0.6,"price":4904.24},
-{"risk":0.7,"price":5375.33},
-{"risk":0.8,"price":6174.81},
-{"risk":0.9,"price":7133.33}
+{"risk":0.1,"price":2872.13},
+{"risk":0.2,"price":3431.82},
+{"risk":0.3,"price":3861.34},
+{"risk":0.4,"price":4157.2},
+{"risk":0.5,"price":4475.73},
+{"risk":0.6,"price":4905.7},
+{"risk":0.7,"price":5376.97},
+{"risk":0.8,"price":6176.73},
+{"risk":0.9,"price":7135.5}
 ],
 "dcaWeekday": [
 {"dow":1,"avgExt":0.79},
 {"dow":2,"avgExt":0.821},
 {"dow":3,"avgExt":0.836},
 {"dow":4,"avgExt":0.813},
-{"dow":5,"avgExt":0.798}
+{"dow":5,"avgExt":0.796}
 ],
 "smaTopBreakouts": [
 {"date":"1980-02-15","prevTop":107.83},

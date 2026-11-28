@@ -1,5 +1,5 @@
 {
-"updatedAt": "2026-11-27T09:00:52.420Z",
+"updatedAt": "2026-11-28T08:21:06.359Z",
 "bases": {
 "2020-01-01": {
 "rows": [
@@ -2524,7 +2524,8 @@
 {"date":"2026-11-23","btc":848.257,"eth":null,"spx":222.146,"ndx":301.459,"nvda":2751.89,"aapl":464.898,"tsla":1343.82},
 {"date":"2026-11-24","btc":850.1,"eth":null,"spx":221.038,"ndx":295.463,"nvda":2590.66,"aapl":471.543,"tsla":1341.1},
 {"date":"2026-11-25","btc":829.655,"eth":null,"spx":220.476,"ndx":293.578,"nvda":2489.29,"aapl":473.554,"tsla":1325.27},
-{"date":"2026-11-26","btc":838.56,"eth":null,"spx":null,"ndx":null,"nvda":null,"aapl":null,"tsla":null}
+{"date":"2026-11-26","btc":838.56,"eth":null,"spx":null,"ndx":null,"nvda":null,"aapl":null,"tsla":null},
+{"date":"2026-11-27","btc":840.191,"eth":null,"spx":223.997,"ndx":301.237,"nvda":null,"aapl":null,"tsla":null}
 ]
 },
 "2023-01-01": {
@@ -3954,7 +3955,8 @@
 {"date":"2026-11-23","btc":367.591,"eth":null,"spx":189.25,"ndx":246.221,"nvda":1152.99,"aapl":279.108,"tsla":356.577},
 {"date":"2026-11-24","btc":368.39,"eth":null,"spx":188.306,"ndx":241.324,"nvda":1085.43,"aapl":283.097,"tsla":355.856},
 {"date":"2026-11-25","btc":359.53,"eth":null,"spx":187.827,"ndx":239.784,"nvda":1042.96,"aapl":284.305,"tsla":351.656},
-{"date":"2026-11-26","btc":363.389,"eth":null,"spx":null,"ndx":null,"nvda":null,"aapl":null,"tsla":null}
+{"date":"2026-11-26","btc":363.389,"eth":null,"spx":null,"ndx":null,"nvda":null,"aapl":null,"tsla":null},
+{"date":"2026-11-27","btc":364.096,"eth":null,"spx":190.827,"ndx":246.04,"nvda":null,"aapl":null,"tsla":null}
 ]
 }
 }
