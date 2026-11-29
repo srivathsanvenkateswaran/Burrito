@@ -12,12 +12,12 @@ Auto-generated daily by the burrito pipeline. See [[data-pipeline]] for how.
 
 - **Price**: $60,500.92 · **Risk**: 0.01 ([[risk-metric|methodology]])
 - **Fair value** (fan median): $118,093
-- **MVRV**: 1.1289 · **NUPL**: 0.1142 · **Puell**: 0.762
-- **Fear & Greed**: 10
+- **MVRV**: 1.12 · **NUPL**: 0.1072 · **Puell**: 0.729
+- **Fear & Greed**: 11
 
 ## Market
 
-- **Total market cap** (tracked): $1806.024B · **BTC dominance**: 66.62% · **SSR**: 4.9
+- **Total market cap** (tracked): $1793.396B · **BTC dominance**: 66.56% · **SSR**: 4.86
 
 ## Top assets by market cap
 
