@@ -1,71 +1,71 @@
 ---
 title: Market Snapshot
 tags: [burrito, snapshot]
-updated: 2026-11-27
+updated: 2026-11-30
 ---
 
-# Market Snapshot — 2026-11-27
+# Market Snapshot — 2026-11-30
 
 Auto-generated daily by the burrito pipeline. See [[data-pipeline]] for how.
 
 ## Bitcoin
 
-- **Price**: $60,500.92 · **Risk**: 0.01 ([[risk-metric|methodology]])
-- **Fair value** (fan median): $118,093
-- **MVRV**: 1.1267 · **NUPL**: 0.1124 · **Puell**: 0.718
-- **Fear & Greed**: 19
+- **Price**: $59,978.02 · **Risk**: 0.01 ([[risk-metric|methodology]])
+- **Fair value** (fan median): $118,368
+- **MVRV**: 1.1263 · **NUPL**: 0.1122 · **Puell**: 0.707
+- **Fear & Greed**: 12
 
 ## Market
 
-- **Total market cap** (tracked): $1799.02B · **BTC dominance**: 66.74% · **SSR**: 4.89
+- **Total market cap** (tracked): $1801.129B · **BTC dominance**: 66.56% · **SSR**: 4.89
 
 ## Top assets by market cap
 
 | Asset | Price | 24h | Risk |
 |---|---|---|---|
-| AAPL | $356 | +0.43% | 0.99 |
-| MSFT | $490 | -1.25% | 0.39 |
-| NVDA | $149 | -3.91% | 0.01 |
-| GOOGL | $273 | -2.13% | 0.35 |
-| AMZN | $244 | -3.12% | 0.72 |
-| TSM | $342 | -1.96% | 0.28 |
-| META | $610 | +3.4% | 0.24 |
-| TSLA | $380 | -1.18% | 0.02 |
-| AVGO | $301 | -0.07% | 0.01 |
-| BTC | $60,501 | +0.19% | 0.01 |
+| AAPL | $354 | -1.27% | 0.99 |
+| NVDA | $153 | +1.37% | 0.01 |
+| MSFT | $487 | -1.15% | 0.38 |
+| GOOGL | $295 | +7.35% | 0.44 |
+| AMZN | $259 | +1.82% | 0.92 |
+| TSM | $365 | +3.4% | 0.33 |
+| TSLA | $414 | +3.43% | 0.10 |
+| META | $633 | +0.72% | 0.31 |
+| AVGO | $324 | +3.83% | 0.04 |
+| BTC | $59,978 | +1.11% | 0.01 |
 
 ## Equities & indices
 
 | Symbol | Name | Sector | Close | Risk | Mayer |
 |---|---|---|---|---|---|
-| AAPL | Apple | Big Tech | $356 | 0.99 | 1.17 |
-| MSFT | Microsoft | Big Tech | $490 | 0.39 | 1.10 |
-| NVDA | NVIDIA | Semiconductors | $149 | 0.01 | 0.74 |
-| GOOGL | Alphabet | Big Tech | $273 | 0.35 | 0.81 |
-| AMZN | Amazon | Big Tech | $244 | 0.72 | 0.99 |
-| TSM | TSMC | Semiconductors | $342 | 0.28 | 0.85 |
-| META | Meta Platforms | Big Tech | $610 | 0.24 | 0.97 |
-| TSLA | Tesla | EV & Space | $380 | 0.02 | 1.00 |
-| AVGO | Broadcom | Semiconductors | $301 | 0.01 | 0.82 |
-| MU | Micron | Semiconductors | $601 | 0.72 | 0.77 |
-| AMD | AMD | Semiconductors | $406 | 0.79 | 0.94 |
-| ASML | ASML | Semiconductors | $1,303 | 0.43 | 0.81 |
-| PLTR | Palantir | Software & data | $164 | 0.02 | 1.06 |
-| ORCL | Oracle | Big Tech | $104 | 0.01 | 0.68 |
-| INTC | Intel | Semiconductors | $54.47 | 0.75 | 0.62 |
-| CAT | Caterpillar | AI infrastructure & power | $544 | 0.05 | 0.68 |
-| NFLX | Netflix | Big Tech | $59.41 | 0.01 | 0.75 |
-| GEV | GE Vernova | AI infrastructure & power | $715 | 0.01 | 0.75 |
-| ARM | Arm Holdings | Semiconductors | $162 | 0.41 | 0.69 |
-| ETN | Eaton | AI infrastructure & power | $318 | 0.01 | 0.80 |
-| CEG | Constellation Energy | AI infrastructure & power | $235 | 0.01 | 0.85 |
-| VRT | Vertiv | AI infrastructure & power | $173 | 0.01 | 0.64 |
-| VST | Vistra | AI infrastructure & power | $121 | 0.43 | 0.81 |
-| SMCI | Super Micro Computer | Semiconductors | $23.31 | 0.01 | 0.72 |
-| SNDK | Sandisk | Semiconductors | $73.61 | 0.01 | 0.46 |
-| 005930.KS | Samsung Electronics | Semiconductors | $179,500 | 0.93 | 0.74 |
-| SPX | S&P 500 | Indices | $7,297 | 0.92 | 0.99 |
-| NDX | Nasdaq-100 | Indices | $26,726 | 0.51 | 0.95 |
-| IXIC | Nasdaq Composite | Indices | $24,130 | 0.91 | 0.96 |
+| AAPL | Apple | Big Tech | $354 | 0.99 | 1.16 |
+| NVDA | NVIDIA | Semiconductors | $153 | 0.01 | 0.75 |
+| MSFT | Microsoft | Big Tech | $487 | 0.38 | 1.09 |
+| GOOGL | Alphabet | Big Tech | $295 | 0.44 | 0.88 |
+| AMZN | Amazon | Big Tech | $259 | 0.92 | 1.05 |
+| TSM | TSMC | Semiconductors | $365 | 0.33 | 0.91 |
+| TSLA | Tesla | EV & Space | $414 | 0.10 | 1.09 |
+| META | Meta Platforms | Big Tech | $633 | 0.31 | 1.01 |
+| AVGO | Broadcom | Semiconductors | $324 | 0.04 | 0.88 |
+| MU | Micron | Semiconductors | $690 | 0.75 | 0.89 |
+| AMD | AMD | Semiconductors | $428 | 0.80 | 0.98 |
+| ASML | ASML | Semiconductors | $1,316 | 0.44 | 0.82 |
+| PLTR | Palantir | Software & data | $168 | 0.07 | 1.09 |
+| ORCL | Oracle | Big Tech | $110 | 0.01 | 0.73 |
+| INTC | Intel | Semiconductors | $59.2 | 0.77 | 0.68 |
+| CAT | Caterpillar | AI infrastructure & power | $572 | 0.19 | 0.72 |
+| NFLX | Netflix | Big Tech | $61.58 | 0.01 | 0.78 |
+| GEV | GE Vernova | AI infrastructure & power | $776 | 0.03 | 0.82 |
+| ARM | Arm Holdings | Semiconductors | $171 | 0.44 | 0.73 |
+| ETN | Eaton | AI infrastructure & power | $330 | 0.01 | 0.83 |
+| CEG | Constellation Energy | AI infrastructure & power | $240 | 0.01 | 0.86 |
+| VRT | Vertiv | AI infrastructure & power | $188 | 0.03 | 0.69 |
+| VST | Vistra | AI infrastructure & power | $127 | 0.44 | 0.84 |
+| SMCI | Super Micro Computer | Semiconductors | $23.78 | 0.01 | 0.74 |
+| SNDK | Sandisk | Semiconductors | $89.83 | 0.01 | 0.56 |
+| 005930.KS | Samsung Electronics | Semiconductors | $191,100 | 0.94 | 0.79 |
+| SPX | S&P 500 | Indices | $7,345 | 0.92 | 1.00 |
+| NDX | Nasdaq-100 | Indices | $27,065 | 0.53 | 0.96 |
+| IXIC | Nasdaq Composite | Indices | $24,479 | 0.93 | 0.97 |
 
 *Not financial advice. Just a burrito.* 🌯

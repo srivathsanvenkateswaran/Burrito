@@ -1,6 +1,6 @@
 {
-"updatedThrough": "2026-11-25",
-"regression": {"slope":9.792670884326144,"intercept":-89.38511650979997,"sigma":0.17040576468232163},
+"updatedThrough": "2026-11-30",
+"regression": {"slope":9.79256107065774,"intercept":-89.38406619744674,"sigma":0.17033957442909536},
 "rows": [
 {"date":"2016-09-14","close":27.9425,"fair":26.8132,"bandLow":26.2373,"bandHigh":27.4887,"risk":null,"sma20w":null,"ema21w":null,"sma50w":null,"sma200w":null,"mayer":null,"rsi14":null,"roi1y":null},
 {"date":"2016-09-15","close":28.8925,"fair":26.8406,"bandLow":26.2619,"bandHigh":27.5202,"risk":null,"sma20w":null,"ema21w":null,"sma50w":null,"sma200w":null,"mayer":null,"rsi14":null,"roi1y":null},
@@ -2566,6 +2566,8 @@
 {"date":"2026-11-20","close":342.56,"fair":302.804,"bandLow":301.517,"bandHigh":306.285,"risk":0.943,"sma20w":329.891,"ema21w":327.938,"sma50w":296.324,"sma200w":223.635,"mayer":1.13,"rsi14":46.4,"roi1y":27.6},
 {"date":"2026-11-23","close":349.08,"fair":303.033,"bandLow":302.042,"bandHigh":306.619,"risk":0.986,"sma20w":330.295,"ema21w":328.337,"sma50w":296.617,"sma200w":223.84,"mayer":1.15,"rsi14":52.6,"roi1y":31.1},
 {"date":"2026-11-24","close":354.07,"fair":303.109,"bandLow":302.217,"bandHigh":306.73,"risk":0.99,"sma20w":330.709,"ema21w":328.823,"sma50w":296.925,"sma200w":224.053,"mayer":1.165,"rsi14":56.7,"roi1y":30.4},
-{"date":"2026-11-25","close":355.58,"fair":303.185,"bandLow":302.392,"bandHigh":306.842,"risk":0.99,"sma20w":331.158,"ema21w":329.328,"sma50w":297.237,"sma200w":224.26,"mayer":1.168,"rsi14":57.9,"roi1y":28.9}
+{"date":"2026-11-25","close":355.58,"fair":303.185,"bandLow":302.392,"bandHigh":306.842,"risk":0.99,"sma20w":331.158,"ema21w":329.328,"sma50w":297.237,"sma200w":224.26,"mayer":1.168,"rsi14":57.9,"roi1y":28.9},
+{"date":"2026-11-27","close":358.54,"fair":303.338,"bandLow":302.742,"bandHigh":307.065,"risk":0.99,"sma20w":331.61,"ema21w":329.879,"sma50w":297.556,"sma200w":224.471,"mayer":1.176,"rsi14":60.2,"roi1y":29.5},
+{"date":"2026-11-30","close":354,"fair":303.566,"bandLow":303.268,"bandHigh":307.399,"risk":0.99,"sma20w":331.988,"ema21w":330.334,"sma50w":297.84,"sma200w":224.677,"mayer":1.16,"rsi14":55.2,"roi1y":27.5}
 ]
 }
