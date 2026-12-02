@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import type { ChartSpec } from "../src/lib/chartSpec";
 import type { AssetSummary } from "../src/lib/data";
 import {
+  chartCatalog,
   chartContext,
   digestSpec,
   downsample,
@@ -177,6 +178,22 @@ describe("chartContext and marketOverview", () => {
     assert.match(text, /updated 2026-12-01/);
     assert.match(text, /AAPL \| Apple \| equity \| full \| 354 \| -1\.27 \| 2\.7 \| 26\.9 \| 0\.990 \| 1\.16 \| yes/);
     assert.match(text, /SPCX .* \| n\/a \| n\/a \| n\/a \| n\/a \| n\/a$/m);
+  });
+});
+
+describe("chartCatalog", () => {
+  test("groups charts by category and tags scope", () => {
+    const text = chartCatalog(
+      [
+        { slug: "risk", title: "Risk Metric", category: "Risk", scope: "asset" },
+        { slug: "mvrv", title: "MVRV", category: "On-chain", scope: "btc" },
+        { slug: "risk-dashboard", title: "Risk Dashboard", category: "Risk", scope: "global" },
+      ],
+      "https://example.test",
+    );
+    assert.match(text, /^CHART CATALOG \(site https:\/\/example\.test\)/);
+    assert.match(text, /\nRisk: risk \(Risk Metric\); risk-dashboard \(Risk Dashboard \[market-wide\]\)/);
+    assert.match(text, /\nOn-chain: mvrv \(MVRV \[BTC only\]\)/);
   });
 });
 

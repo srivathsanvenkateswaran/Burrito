@@ -226,6 +226,31 @@ export function marketOverview(summary: { updatedAt: string; assets: AssetSummar
   ].join("\n");
 }
 
+export interface CatalogEntry {
+  slug: string;
+  title: string;
+  category: string;
+  scope: "asset" | "btc" | "global";
+}
+
+/**
+ * Every chart by category, with the URL rules, so navigation questions
+ * ("which chart shows X?") don't send the agent hunting through docs.
+ */
+export function chartCatalog(entries: CatalogEntry[], siteUrl: string): string {
+  const byCat = new Map<string, CatalogEntry[]>();
+  for (const e of entries) {
+    const arr = byCat.get(e.category);
+    if (arr) arr.push(e);
+    else byCat.set(e.category, [e]);
+  }
+  const tag = (e: CatalogEntry) => (e.scope === "btc" ? " [BTC only]" : e.scope === "global" ? " [market-wide]" : "");
+  return [
+    `CHART CATALOG (site ${siteUrl}). URLs: /charts/<slug> (Bitcoin and market-wide charts), /assets/<id>/<slug> (per-asset charts for full-suite assets), /assets/<id> (asset dashboard), /docs/charts/<category> (full explanations).`,
+    ...[...byCat.entries()].map(([cat, es]) => `${cat}: ${es.map((e) => `${e.slug} (${e.title}${tag(e)})`).join("; ")}`),
+  ].join("\n");
+}
+
 // ---------------------------------------------------------------------------
 // blocks
 
@@ -450,8 +475,9 @@ export function chartContext(input: ChartContextInput, opts: DigestOptions = {})
     `CHART CONTEXT: "${input.title}" for ${input.assetLabel} (slug ${input.slug})`,
     `Description: ${input.description}`,
     input.updatedThrough ? `Data through: ${input.updatedThrough}` : "",
-    "Explanation shown under the chart:",
-    ...input.explanation.map((p) => `> ${p}`),
+    ...(input.explanation.length
+      ? ["Explanation shown under the chart:", ...input.explanation.map((p) => `> ${p}`)]
+      : []),
     "",
     "DATA DIGEST (what the chart plots):",
     input.spec ? digestSpec(input.spec, opts) : "(no data for this chart)",

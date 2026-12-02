@@ -30,10 +30,19 @@ The user message usually carries a context block written by Burrito:
   chart on screen.
 - `MARKET OVERVIEW`: one row per tracked asset (close, 24h, 30d and 1y
   return, risk, Mayer multiple), from data/metrics/assets-summary.json.
+- `CHART CATALOG` (general questions): every chart's slug, title and
+  category, with the URL rules. Use it to point people to the right chart
+  instead of searching the docs; link charts as site paths like
+  `/charts/risk` or `/assets/eth/risk`.
 
 Answer from these first. Read files only when the question needs something
 the context does not contain (a specific past date, another asset's history,
 an on-chain or macro series).
+
+For any OTHER chart, read its ready-made digest first:
+`.ai-cache/charts/<slug>.md` (slug from the chart catalog; Bitcoin's version
+for per-asset charts, the full chart for market-wide ones). It has the same
+format as the CHART CONTEXT digest and is far cheaper than the raw files.
 
 ## Data layout (repo root is the working directory)
 

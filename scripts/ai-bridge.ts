@@ -15,10 +15,10 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { byId, type AssetDef } from "./lib/assets";
-import { chartContext, marketOverview } from "./lib/chart-digest";
+import { chartCatalog, chartContext, marketOverview } from "./lib/chart-digest";
 import { OpencodeStream, freeModels, type BridgeEvent } from "./lib/opencode-events";
 import { chartSpec } from "../src/lib/chartSpec";
-import { chartBySlug } from "../src/lib/charts";
+import { CHARTS, chartBySlug } from "../src/lib/charts";
 import { chartText } from "../src/lib/chartText";
 import { hasMetrics, loadAssetsSummary, loadMetrics, loadSupply } from "../src/lib/data";
 
@@ -35,10 +35,12 @@ const MAX_CONCURRENT = 3;
 /** Picked by measuring latency and answer quality across the free models; see docs/ask-ai.md. */
 const PREFERRED_MODEL = "opencode/deepseek-v4.1-flash-free";
 
+const SITE_URL = "https://burrito-finance.srivathsanvenkateswaran.workers.dev";
+
 const ORIGINS = new Set([
   "http://localhost:3000",
   "http://127.0.0.1:3000",
-  "https://burrito-finance.srivathsanvenkateswaran.workers.dev",
+  SITE_URL,
   ...(process.env.BURRITO_AI_ORIGINS ?? "")
     .split(",")
     .map((s) => s.trim())
@@ -129,6 +131,48 @@ function overview(): string {
   }
 }
 
+/**
+ * Digests of every /charts/<slug> page (Bitcoin and market-wide charts) under
+ * .ai-cache/charts/, so the agent can read what any chart plots without
+ * parsing the multi-megabyte, often single-line data files itself. Written at
+ * startup; data.ts caches parsed files for the process lifetime anyway, so
+ * new data means restarting the bridge.
+ */
+const DIGEST_DIR = path.join(ROOT, ".ai-cache", "charts");
+
+function writeChartDigests(): number {
+  const btc = byId("btc");
+  if (!btc) return 0;
+  const asset = toChartAsset(btc);
+  fs.rmSync(DIGEST_DIR, { recursive: true, force: true });
+  fs.mkdirSync(DIGEST_DIR, { recursive: true });
+  let n = 0;
+  for (const def of CHARTS) {
+    let spec = null;
+    try {
+      spec = chartSpec(def.slug, asset);
+    } catch {
+      continue; // e.g. stablecoin-supply has no BTC variant
+    }
+    if (!spec) continue;
+    const text = chartText(def, asset);
+    const scope = def.scope === "asset" ? "Bitcoin's version" : def.scope === "btc" ? "Bitcoin only" : "market-wide";
+    fs.writeFileSync(
+      path.join(DIGEST_DIR, `${def.slug}.md`),
+      chartContext({
+        slug: def.slug,
+        assetLabel: scope,
+        title: text.title,
+        description: text.description,
+        explanation: [],
+        spec,
+      }),
+    );
+    n++;
+  }
+  return n;
+}
+
 /** The context file sent with the first message of a conversation. */
 function buildContext(asset?: string, slug?: string): { text: string; label: string | null } {
   if (asset && slug) {
@@ -157,7 +201,11 @@ function buildContext(asset?: string, slug?: string): { text: string; label: str
       return { text: tableChart ? ctx : `${ctx}\n\n${overview()}`, label: `${a.symbol} · ${text.title}` };
     }
   }
-  return { text: overview(), label: null };
+  const catalog = chartCatalog(
+    CHARTS.map((def) => ({ slug: def.slug, title: chartText(def).title, category: def.category, scope: def.scope })),
+    SITE_URL,
+  );
+  return { text: `${overview()}\n\n${catalog}`, label: null };
 }
 
 // ---------------------------------------------------------------------------
@@ -264,7 +312,7 @@ async function handleAsk(req: http.IncomingMessage, res: http.ServerResponse, co
     args.push("--file", ctxFile);
     message = ctx.label
       ? `The user is looking at the Burrito chart "${ctx.label}". Its context and data digest are attached.\n\nQuestion: ${question}`
-      : `The user is asking a general question (no chart open). A market overview is attached.\n\nQuestion: ${question}`;
+      : `The user is asking a general question (no chart open). A market overview and the chart catalog are attached.\n\nQuestion: ${question}`;
     send({ type: "status", text: ctx.label ? `Reading the ${ctx.label} chart…` : "Thinking…" });
   }
   args.push(message);
@@ -360,6 +408,9 @@ const server = http.createServer((req, res) => {
 });
 
 models = loadModels();
+const t0 = Date.now();
+const digests = writeChartDigests();
+console.log(`wrote ${digests} chart digests to .ai-cache/charts in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
 server.on("error", (err: NodeJS.ErrnoException) => {
   if (err.code === "EADDRINUSE") {
     console.error(`Port ${PORT} is busy. Is the bridge already running? Set BURRITO_AI_PORT to use another port.`);
