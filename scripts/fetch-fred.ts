@@ -44,6 +44,27 @@ const SERIES: Record<string, string> = {
   "fed-target-upper": "DFEDTARU",
 };
 
+// Macro additions: prices, yields, liquidity and recession inputs.
+Object.assign(SERIES, {
+  pce: "PCEPI", // PCE price index
+  "core-pce": "PCEPILFE", // PCE ex food & energy
+  dgs10: "DGS10", // 10-year Treasury constant maturity, %
+  dgs2: "DGS2", // 2-year Treasury constant maturity, %
+  usrec: "USREC", // NBER recession indicator (1 = recession month)
+  jolts: "JTSJOL", // JOLTS job openings, thousands
+  unemployed: "UNEMPLOY", // unemployed persons, thousands
+  icsa: "ICSA", // initial jobless claims, weekly
+  tga: "WTREGEN", // Treasury General Account, $ millions (weekly, Wednesday)
+  "ecb-assets": "ECBASSETSW", // Eurosystem total assets, € millions (weekly)
+  "boj-assets": "JPNASSETS", // Bank of Japan total assets, ¥100 millions (monthly)
+  "usd-per-eur": "DEXUSEU",
+  "jpy-per-usd": "DEXJPUS",
+  wti: "DCOILWTICO", // WTI crude spot, $/barrel
+  "hy-spread": "BAMLH0A0HYM2", // ICE BofA US high-yield OAS, % (FRED keeps ~3 years)
+  "fed-dots": "FEDTARMD", // FOMC SEP median, year-end fed funds projection
+  "fed-dots-longrun": "FEDTARMDLR", // FOMC SEP median, longer run
+} satisfies Record<string, string>);
+
 type Row = { date: string; value: number };
 
 async function fetchApi(fredId: string, key: string): Promise<Row[]> {

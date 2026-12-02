@@ -12,6 +12,7 @@
  * imports the *types* below (erased at compile time), never the functions.
  */
 import { riskColor } from "./colors";
+import { macroSpec } from "./macroSpec";
 import {
   loadAltseason,
   loadAssetDaily,
@@ -24,7 +25,6 @@ import {
   loadDaysSince,
   loadDerivs,
   loadFred,
-  yoy,
   loadDistributions,
   loadDxy,
   loadEventRoi,
@@ -51,7 +51,7 @@ import {
   type AssetSummary,
   type McapAggRow,
 } from "./data";
-import type { ChartMarker, SeriesDef } from "../components/MultiSeriesChart";
+import type { ChartBand, ChartMarker, SeriesDef } from "../components/MultiSeriesChart";
 import type { MetricPoint } from "../components/MetricChart";
 import type { MetricRow, PriceEvent } from "../components/PriceChart";
 import { priceEventMarkers } from "./eventMarkers";
@@ -83,6 +83,8 @@ export interface MultiSeriesProps {
   leftLog?: boolean;
   height?: number;
   showLegend?: boolean;
+  bands?: ChartBand[];
+  bandLabel?: string;
   /** Legend becomes toggle buttons; these labels start hidden. */
   defaultHidden?: string[];
 }
@@ -332,6 +334,8 @@ export function chartSpec(slug: string, asset: ChartPageAsset): ChartSpec | null
   // Supply-only assets (usdt) have no daily.json — only the stablecoin-supply
   // case runs for them, and it doesn't touch `rows`.
   const { rows } = hasMetrics(asset.id) ? loadMetrics(asset.id) : { rows: [] };
+  const macro = macroSpec(slug);
+  if (macro) return macro;
   switch (slug) {
     case "price":
       return one({ kind: "price", props: { rows: withRealizedPrice(asset.id, priceRows(asset, rows)), levelsKey: `${asset.id}/price`, events: priceEventMarkers(rows.map((r) => r.date)) } });
@@ -1539,17 +1543,6 @@ export function chartSpec(slug: string, asset: ChartPageAsset): ChartSpec | null
           ],
         },
       });
-    case "inflation-yoy":
-      return one({
-        kind: "multi-series",
-        props: {
-          series: [
-            { label: "CPI YoY %", color: "#e6a144", points: yoy(loadFred("cpi").rows.filter((r) => r.date >= "1959-01-01")) },
-            { label: "core CPI YoY %", color: "#8ba7c9", points: yoy(loadFred("core-cpi").rows.filter((r) => r.date >= "1959-01-01")) },
-          ],
-          thresholds: [{ value: 2, color: "rgba(130,181,122,0.6)", label: "Fed target" }],
-        },
-      });
     case "money-supply":
       return one({
         kind: "multi-series",
@@ -1568,35 +1561,6 @@ export function chartSpec(slug: string, asset: ChartPageAsset): ChartSpec | null
           series: [
             { label: "Fed total assets $B", color: "#e6a144", points: loadFedAssets().rows.filter((r) => r.date >= "2014-01-01") },
             { label: "ON RRP $B (left)", color: "#8ba7c9", scale: "left", points: loadFred("on-rrp").rows.filter((r) => r.date >= "2014-01-01") },
-          ],
-        },
-      });
-    case "yield-curves":
-      return one({
-        kind: "multi-series",
-        props: {
-          series: [
-            { label: "10y − 2y", color: "#e6a144", points: loadFred("t10y2y").rows },
-            { label: "10y − 3m", color: "#8ba7c9", lineWidth: 1, points: loadFred("t10y3m").rows },
-          ],
-          thresholds: [{ value: 0, color: "rgba(222,107,90,0.6)", label: "inversion" }],
-        },
-      });
-    case "fed-funds-rate":
-      return one({
-        kind: "multi-series",
-        props: {
-          series: [{ label: "fed funds effective rate %", color: "#e6a144", points: loadFred("ffr").rows }],
-          showLegend: false,
-        },
-      });
-    case "employment":
-      return one({
-        kind: "multi-series",
-        props: {
-          series: [
-            { label: "unemployment % (left)", color: "#de6b5a", scale: "left", points: loadFred("unrate").rows },
-            { label: "nonfarm payrolls (thousands)", color: "#82b57a", points: loadFred("payems").rows },
           ],
         },
       });
@@ -1659,15 +1623,6 @@ export function chartSpec(slug: string, asset: ChartPageAsset): ChartSpec | null
             { label: "business loans $B", color: "#8ba7c9", points: loadFred("business-loans").rows.filter((r) => r.date >= "1960-01-01") },
             { label: "consumer loans $B", color: "#82b57a", points: loadFred("consumer-loans").rows },
           ],
-        },
-      });
-    case "nfci":
-      return one({
-        kind: "multi-series",
-        props: {
-          series: [{ label: "NFCI", color: "#b391bf", points: loadFred("nfci").rows }],
-          thresholds: [{ value: 0, color: "rgba(162,147,130,0.5)", label: "long-run average" }],
-          showLegend: false,
         },
       });
     case "qt-ending-bear-markets": {
