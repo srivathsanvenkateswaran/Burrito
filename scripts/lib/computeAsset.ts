@@ -271,13 +271,16 @@ export function computeAsset(def: AssetDef, series: DailySeries, opts: ComputeOp
   const sma50d = sma(closes, win.d50);
   const rsi14 = rsi(closes, 14);
 
+  // A currency index has no growth trend for a log-time fit to describe (DXY
+  // was 120 in 1971 and 105 today), so fx assets publish no fair value or risk.
+  const fitted = def.class !== "fx";
   const daily = rows.map((r, i) => ({
     date: r.date,
     close: r.close,
-    fair: px(fairs[i]),
-    bandLow: px(fanRows[i][3]), // τ=0.30
-    bandHigh: px(fanRows[i][5]), // τ=0.70
-    risk: fix(risk[i], 3),
+    fair: fitted ? px(fairs[i]) : null,
+    bandLow: fitted ? px(fanRows[i][3]) : null, // τ=0.30
+    bandHigh: fitted ? px(fanRows[i][5]) : null, // τ=0.70
+    risk: fitted ? fix(risk[i], 3) : null,
     sma20w: px(sma20w[i]),
     ema21w: px(ema21w[i]),
     sma50w: px(sma50w[i]),

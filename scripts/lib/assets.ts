@@ -12,7 +12,13 @@
  * coinmetrics: Coin Metrics community-API id for market caps (null = not covered).
  * sec: SEC CIK for filers whose shares outstanding feed the equity market cap.
  */
-export type AssetClass = "crypto" | "stablecoin" | "equity" | "index";
+/**
+ * commodity = exchange-traded futures (gold, silver: Yahoo's continuous
+ * front-month contract). fx = a currency index (DXY). Both trade about 252
+ * days a year like equities, but have no shares, no earnings and no volume
+ * worth charting, so they get their own classes and their own chart prose.
+ */
+export type AssetClass = "crypto" | "stablecoin" | "equity" | "index" | "commodity" | "fx";
 export type Suite = "full" | "summary" | "supply";
 
 export type FallbackSource =
@@ -39,7 +45,7 @@ export interface AssetDef {
   about: string; // 1–3 sentences: what it is and why it is tracked
   price: PriceSource;
   quote: "USD" | "USDT" | "KRW";
-  periodsPerYear: 365 | 252; // crypto 365, equities/indices 252
+  periodsPerYear: 365 | 252; // crypto 365; equities, indices, futures and DXY 252
   origin?: string; // YYYY-MM-DD time-origin for log-time regressions; defaults to first row date
   startDate?: string; // drop rows before this (pre-listing shells etc.)
   benchmark?: string; // id of the asset used for relative-strength charts
@@ -60,6 +66,8 @@ const CRYPTO = {
 
 const EQUITY = { class: "equity", suite: "full", quote: "USD", periodsPerYear: 252, benchmark: "spx" } as const;
 const INDEX = { class: "index", suite: "full", quote: "USD", periodsPerYear: 252, benchmark: "spx" } as const;
+// Futures trade ~23h a day, five days a week: 252 sessions a year like stocks.
+const COMMODITY = { class: "commodity", suite: "full", quote: "USD", periodsPerYear: 252 } as const;
 
 function binance(symbol: string): PriceSource {
   return { kind: "binance", symbol };
@@ -769,6 +777,33 @@ export const ASSETS: AssetDef[] = [
     sec: { cik: 1321655 },
   },
 
+  // ------------------------------------------------------ Crypto equities
+  {
+    id: "coin",
+    symbol: "COIN",
+    name: "Coinbase",
+    ...EQUITY,
+    sector: "Crypto equities",
+    about:
+      "The largest US-listed crypto exchange and custodian for most spot Bitcoin ETFs. Its share price is a leveraged read on crypto trading volume and retail participation. Direct listing April 2021.",
+    price: stock("COIN"),
+    origin: "2021-04-14",
+    startDate: "2021-04-14",
+    sec: { cik: 1679788 },
+  },
+  {
+    id: "mstr",
+    symbol: "MSTR",
+    name: "Strategy",
+    ...EQUITY,
+    sector: "Crypto equities",
+    about:
+      "Formerly MicroStrategy: an enterprise-software company that since 2020 has issued equity and debt to buy Bitcoin, and is now the largest corporate BTC holder. Trades as a leveraged Bitcoin proxy. Listed June 1998.",
+    price: stock("MSTR"),
+    origin: "1998-06-11",
+    sec: { cik: 1050446 },
+  },
+
   // --------------------------------------------------------------- indices
   {
     id: "spx",
@@ -803,13 +838,61 @@ export const ASSETS: AssetDef[] = [
     price: { kind: "yahoo", symbol: "^IXIC", fallback: { kind: "nasdaq", symbol: "COMP", assetclass: "index" } },
     origin: "1971-02-05",
   },
+
+  // ---------------------------------------------------------------- metals
+  // Yahoo's continuous front-month COMEX futures, daily from 2000-08-30. The
+  // backfill must ask for an explicit period (fetchYahooDaily does): range=max
+  // returns monthly bars for these symbols. Futures prices carry a small roll
+  // gap each time the front month changes; there is no free long daily spot
+  // series (FRED dropped its LBMA fixes in 2022), so the futures series it is.
+  {
+    id: "gold",
+    symbol: "XAU",
+    name: "Gold",
+    ...COMMODITY,
+    sector: "Metals",
+    about:
+      "COMEX gold futures (continuous front month, USD per troy ounce). The oldest monetary hedge, tracked here because it has tended to bottom before Bitcoin and equities in tightening cycles, and as the yardstick for BTC priced in ounces.",
+    price: { kind: "yahoo", symbol: "GC=F" },
+    // Measured against the S&P 500: whether the hedge is beating plain equity exposure.
+    benchmark: "spx",
+  },
+  {
+    id: "silver",
+    symbol: "XAG",
+    name: "Silver",
+    ...COMMODITY,
+    sector: "Metals",
+    about:
+      "COMEX silver futures (continuous front month, USD per troy ounce). Half monetary metal, half industrial input, so it swings harder than gold in both directions. Its 2011 blow-off and its latest bull run are the analogues most often laid over Bitcoin.",
+    price: { kind: "yahoo", symbol: "SI=F" },
+    // Measured against gold, so the vs-benchmark ratio is the silver/gold ratio.
+    benchmark: "gold",
+  },
+
+  // ------------------------------------------------------------ currencies
+  {
+    id: "dxy",
+    symbol: "DXY",
+    name: "US Dollar Index",
+    class: "fx",
+    suite: "full",
+    quote: "USD",
+    periodsPerYear: 252,
+    sector: "Currencies",
+    about:
+      "ICE US Dollar Index: the dollar's value against a fixed basket of six currencies (euro ~58%, yen, pound, Canadian dollar, krona, franc), set to 100 in March 1973. A rising dollar tightens global financial conditions and has tended to coincide with weak risk assets.",
+    price: { kind: "yahoo", symbol: "DX-Y.NYB" },
+    origin: "1971-01-04",
+    // No benchmark: an exchange rate divided by a stock index is not a meaningful ratio.
+  },
 ];
 
 export function byId(id: string): AssetDef | undefined {
   return ASSETS.find((a) => a.id === id);
 }
 
-/** Every asset with a daily price feed (crypto, equities and indices). */
+/** Every asset with a daily price feed (crypto, equities, indices, metals and DXY). */
 export const TRADEABLE = ASSETS.filter((a) => a.price.kind !== "none");
 /** Binance-fed coins — what TRADEABLE meant before equities were added. */
 export const CRYPTO_TRADEABLE = TRADEABLE.filter((a) => a.class === "crypto");

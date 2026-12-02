@@ -1,10 +1,12 @@
 /**
  * Small external series (sentiment, macro) — refetched in full daily since
  * they're tiny. Runs in the cron between data:update and data:compute.
+ * DXY used to be fetched here; it is now a registry asset (`dxy`) updated
+ * with the equities by update-equities.ts, same file, full OHLC rows.
  */
 import fs from "node:fs";
 import path from "node:path";
-import { lastClosedUtcDate, toUtcDate } from "./lib/marketData";
+import { toUtcDate } from "./lib/marketData";
 
 async function getJson(url: string): Promise<any> {
   const res = await fetch(url, {
@@ -28,25 +30,6 @@ async function fearGreed() {
     .sort((a, b) => a.date.localeCompare(b.date));
   write("fear-greed.json", { updatedAt: new Date().toISOString(), rows });
   console.log(`fear-greed: ${rows.length} rows (${rows[0].date} → ${rows.at(-1)!.date})`);
-}
-
-/** DXY daily closes via Yahoo chart API (ICE dollar index). */
-async function dxy() {
-  // period1/period2 keeps daily granularity; range=max silently coarsens it
-  const body = await getJson(
-    "https://query1.finance.yahoo.com/v8/finance/chart/DX-Y.NYB?period1=0&period2=9999999999&interval=1d",
-  );
-  const r = body.chart.result[0];
-  const closes = r.indicators.quote[0].close as (number | null)[];
-  const cutoff = lastClosedUtcDate();
-  const rows = (r.timestamp as number[])
-    .map((t, i) => ({
-      date: toUtcDate(t * 1000),
-      close: closes[i] === null ? null : Number(closes[i]!.toFixed(3)),
-    }))
-    .filter((x): x is { date: string; close: number } => x.close !== null && x.date <= cutoff);
-  write("dxy/daily.json", { updatedAt: new Date().toISOString(), rows });
-  console.log(`dxy: ${rows.length} rows (${rows[0].date} → ${rows.at(-1)!.date})`);
 }
 
 /** Fed total assets (WALCL, weekly, $ millions → billions) via FRED. */
@@ -74,7 +57,7 @@ async function fedAssets() {
 }
 
 async function main() {
-  const results = await Promise.allSettled([fearGreed(), dxy(), fedAssets()]);
+  const results = await Promise.allSettled([fearGreed(), fedAssets()]);
   const failed = results.filter((r) => r.status === "rejected");
   for (const f of failed) console.error("fetch failed:", (f as PromiseRejectedResult).reason);
   // partial failure is fine (stale file stays); total failure should fail the job

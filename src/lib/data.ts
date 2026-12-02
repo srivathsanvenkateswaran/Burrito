@@ -61,7 +61,7 @@ export function loadFedAssets(): { rows: { date: string; value: number }[] } {
   return loadJson("raw", "fed-assets.json");
 }
 
-export type AssetClass = "crypto" | "stablecoin" | "equity" | "index";
+export type AssetClass = "crypto" | "stablecoin" | "equity" | "index" | "commodity" | "fx";
 
 export interface AssetSummary {
   id: string;

@@ -16,12 +16,14 @@ const chartsDir = path.join(docsDir, "charts");
 const catSlug = (c: string) => c.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 
 /** Order and prose for the "Available for" line on asset-scoped chart docs. */
-const CLASS_ORDER: AssetClass[] = ["crypto", "equity", "index", "stablecoin"];
+const CLASS_ORDER: AssetClass[] = ["crypto", "equity", "index", "commodity", "fx", "stablecoin"];
 const CLASS_LABEL: Record<AssetClass, string> = {
   crypto: "crypto",
   equity: "equities",
   index: "indices",
   stablecoin: "stablecoins",
+  commodity: "metals",
+  fx: "DXY",
 };
 
 function availabilityLine(def: ChartDef): string | null {

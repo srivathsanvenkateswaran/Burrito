@@ -85,12 +85,15 @@ export function toChartAsset(def: AssetDef): ChartAsset {
 
 const SECTOR_ORDER = [
   "Indices",
+  "Metals",
+  "Currencies",
   "Layer 1",
   "Big Tech",
   "EV & Space",
   "Semiconductors",
   "AI infrastructure & power",
   "Software & data",
+  "Crypto equities",
   "Stablecoins",
 ];
 
@@ -102,9 +105,9 @@ export interface AssetGroup<T> {
 
 /**
  * Group items (assets, or an asset-shaped compact list) by sector, in the
- * fixed class → sector order used everywhere in the UI: Indices, Layer 1,
- * Big Tech, EV & Space, Semiconductors, AI infrastructure & power,
- * Software & data, Stablecoins. Defaults to `PAGE_ASSETS`.
+ * fixed class → sector order used everywhere in the UI: Indices, Metals,
+ * Currencies, Layer 1, Big Tech, EV & Space, Semiconductors, AI
+ * infrastructure & power, Software & data, Crypto equities, Stablecoins. Defaults to `PAGE_ASSETS`.
  */
 export function groupAssets<T extends { sector: string; class: AssetClass } = AssetDef>(
   items: T[] = PAGE_ASSETS as unknown as T[],
