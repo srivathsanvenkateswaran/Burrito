@@ -14,6 +14,7 @@ import path from "node:path";
 import type { AssetDef } from "./assets";
 import type { DailySeries } from "./marketData";
 import { CYCLE_THRESHOLDS, detectCycles, milestoneLevels } from "./cycles";
+import { priceRisk, riskLadder } from "./priceRisk";
 import {
   averageDailyReturns,
   benford,
@@ -266,7 +267,11 @@ export function computeAsset(def: AssetDef, series: DailySeries, opts: ComputeOp
   const predict = fanPredictor(params);
   const fanRows = days.map((t) => TAUS.map((_, k) => predict(t, k)));
   const fairs = fanRows.map((levels) => levels[Math.floor(TAUS.length / 2)]);
-  const risk = closes.map((c, i) => (i < win.y1 ? null : fanPosition(c, fanRows[i], TAUS)));
+  // Where price sits inside the fan (the pre-2026-12 "risk"). The published
+  // `risk` is the price-risk oscillator in priceRisk.ts; this stays as the
+  // fan chart's own reading.
+  const fanPos = closes.map((c, i) => (i < win.y1 ? null : fanPosition(c, fanRows[i], TAUS)));
+  const riskModel = priceRisk(def.id, def.class, dates, closes);
 
   // --- moving averages -------------------------------------------------------
   // "W" averages are taken over true weekly closes (Mon–Sun weeks), not over
@@ -283,15 +288,21 @@ export function computeAsset(def: AssetDef, series: DailySeries, opts: ComputeOp
   const roi1y = runningRoi(dates, closes, 365);
 
   // A currency index has no growth trend for a log-time fit to describe (DXY
-  // was 120 in 1971 and 105 today), so fx assets publish no fair value or risk.
+  // was 120 in 1971 and 105 today), so fx assets publish no fair value, fan
+  // bands or fan position. Its price risk needs no trend and is published.
   const fitted = def.class !== "fx";
+  // BTC only: the all-data log regression ln P = a + b ln(days since genesis),
+  // refit on every run (ITC's "Legacy Fair Value Logarithmic Regression").
+  const logRegFair = def.id === "btc";
   const daily = rows.map((r, i) => ({
     date: r.date,
     close: r.close,
     fair: fitted ? px(fairs[i]) : null,
     bandLow: fitted ? px(fanRows[i][3]) : null, // τ=0.30
     bandHigh: fitted ? px(fanRows[i][5]) : null, // τ=0.70
-    risk: fitted ? fix(risk[i], 3) : null,
+    risk: fix(riskModel.risk[i], 3),
+    fanPosition: fitted ? fix(fanPos[i], 3) : null,
+    ...(logRegFair ? { fairLogReg: px(reg.fair(days[i])) } : {}),
     sma20w: px(sma20w[i]),
     ema21w: px(ema21w[i]),
     sma50w: px(sma50w[i]),
@@ -468,23 +479,10 @@ export function computeAsset(def: AssetDef, series: DailySeries, opts: ComputeOp
   );
 
   // --- distributions & aggregates -------------------------------------------
-  const todayLevels = fanRows[fanRows.length - 1];
-  const lnLv = todayLevels.map(Math.log);
-  const priceAtRisk = (r: number): number => {
-    if (r <= TAUS[0]) return todayLevels[0];
-    if (r >= TAUS[TAUS.length - 1]) return todayLevels[TAUS.length - 1];
-    for (let i = 1; i < TAUS.length; i++) {
-      if (r <= TAUS[i]) {
-        const f = (r - TAUS[i - 1]) / (TAUS[i] - TAUS[i - 1]);
-        return Math.exp(lnLv[i - 1] + f * (lnLv[i] - lnLv[i - 1]));
-      }
-    }
-    return todayLevels[TAUS.length - 1];
-  };
-  const riskLevels = Array.from({ length: 9 }, (_, i) => {
-    const r = (i + 1) / 10;
-    return { risk: r, price: px(priceAtRisk(r))! };
-  });
+  // risk 0, 0.1 ... 1.0 mapped to prices on the last row (null fit: series too short)
+  const riskLevels = riskModel.fit
+    ? riskLadder(riskModel.fit).map((l) => ({ risk: l.risk, price: px(l.price)! }))
+    : [];
 
   // best day to DCA: average extension from the 50d SMA per weekday
   const extByDow: number[][] = Array.from({ length: 7 }, () => []);

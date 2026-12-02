@@ -25,8 +25,8 @@ export interface LadderStep {
 
 /**
  * Evenly spaced ladder: start, start + step, … up to and including `max`.
- * The tool passes max 0.95: the risk series is a fan percentile that tops
- * out at 0.99, so a 1.0 level would never fire.
+ * The risk series reaches exactly 1 on its highest day, so a 1.0 level can
+ * fire; it will fire only on the series' own extreme.
  */
 export function buildLadder(start: number, step: number, sellPct: number, max = 1): LadderStep[] {
   if (!(step > 0)) return [{ risk: start, sellPct }];

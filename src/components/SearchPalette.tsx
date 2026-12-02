@@ -26,7 +26,7 @@ const PAGE_ENTRIES: Entry[] = [
   { href: "/tools", title: "Tools", category: "Tools", description: "DCA simulator, exit ladder, forward returns, portfolio optimizer." },
   ...TOOLS.map((t) => ({ href: `/tools/${t.slug}`, title: t.title, category: "Tools", description: t.description })),
   { href: "/docs", title: "Documentation", category: "Docs", description: "Methodology, data pipeline, chart reference, FAQ, Obsidian vault." },
-  { href: "/docs/risk-metric", title: "Risk Metric Methodology", category: "Docs", description: "How the 0–1 risk score and quantile regression fan work." },
+  { href: "/docs/risk-metric", title: "Risk Metric Methodology", category: "Docs", description: "How the 0–1 price risk score is computed, what was recovered from ITC and what was fitted." },
   { href: "/docs/data-pipeline", title: "Data Sources & Pipeline", category: "Docs", description: "Where every number comes from; the self-updating loop." },
   { href: "/docs/snapshot", title: "Market Snapshot", category: "Docs", description: "Today's readings, regenerated daily." },
   { href: "/docs/ask-ai", title: "Ask AI", category: "Docs", description: "Ask questions about any chart, run locally with a free model." },

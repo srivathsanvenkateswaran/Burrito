@@ -12,14 +12,14 @@ import path from "node:path";
 import { ASSETS, CRYPTO_TRADEABLE, STABLES, TRADEABLE } from "./lib/assets";
 import { readSeries } from "./lib/marketData";
 import { aggregateMcaps } from "./lib/mcapAggregates";
-import { fanPosition, quantileFan, sma } from "./lib/metrics";
+import { sma } from "./lib/metrics";
+import { priceRisk } from "./lib/priceRisk";
 import { weeklyMa } from "./lib/seriesMath";
 import { fitLogLogTrend, trendAt, trendRisk } from "./lib/totalTrend";
 
 /** First day of Bitcoin market cap used as the pre-2014 stand-in for the total-mcap trendline fit. */
 const TREND_FIT_FROM = "2011-01-01";
 
-const TAUS = [0.01, 0.05, 0.15, 0.3, 0.5, 0.7, 0.85, 0.95, 0.99];
 const dir = path.join(process.cwd(), "data", "metrics");
 
 function readMcap(id: string): { date: string; mcap: number }[] | null {
@@ -130,10 +130,10 @@ function main() {
         metricsLast.sma20w === null ? null : metricsLast.close > metricsLast.sma20w;
       fair = metricsLast.fair ?? null;
     } else {
-      const days = rows.map((_, i) => i + 30); // days since listing, offset for ln()
-      const fan = quantileFan(days, closes, TAUS, 1500);
-      const todayLevels = TAUS.map((_, k) => fan.predict(days[n - 1], k));
-      risk = Number(fanPosition(closes[n - 1], todayLevels, TAUS).toFixed(3));
+      // summary-suite cryptos have no metrics file: same price-risk model
+      // the full suite publishes, so the dashboard rows are comparable.
+      const modelled = priceRisk(asset.id, asset.class, rows.map((r) => r.date), closes).risk[n - 1];
+      risk = modelled === null ? Number.NaN : Number(modelled.toFixed(3));
     }
 
     const sma20w = weeklyMa(rows.map((r) => r.date), closes, 20, "sma");

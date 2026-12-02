@@ -126,16 +126,16 @@ export const CHARTS: ChartDef[] = [
     category: "Risk",
     scope: "asset",
     description:
-      "0–1 risk score: price's percentile position inside the quantile regression fan. v2.",
+      "0–1 price risk: how far price sits above its 350-day average, scaled by the asset's own history.",
     explanation: [
-      "The risk metric compresses \"how stretched is price right now?\" into a single number between 0 and 1. Version 2 reads it directly off the quantile regression fan: if price sits on the fan's median curve, risk is 0.5; on the 95th-percentile curve, 0.95. It is the statistical answer to \"how expensive is today relative to {name}'s entire trend history?\"",
-      "How to use it: low readings (green, below 0.2) have historically coincided with bear-market bottoms and accumulation zones; high readings (red, above 0.8) with euphoric tops where risk-reward favors taking profit. Backtested against Bitcoin's known reference points, v2 scores the 2013/2017/2021 tops at 0.98–0.99 and the 2022 bottom at 0.01. It is a slow valuation signal, not a trade timer.",
-      "Caveats: this is our own model — same family of methods ITC describes (asymmetric quantile regression), but independently fitted. The fan is refit on the full history as new data arrives, so all readings shift slightly over time; extremes are meaningful, mid-range is noise.",
+      "The risk metric compresses \"how stretched is price right now?\" into a number between 0 and 1. It divides price by its 350-day simple moving average, subtracts the lowest ratio {name} has ever printed, and scales the result by the largest value of the same quantity, so 0 is the cheapest reading in the history and 1 the most extended. For Bitcoin the extension is also multiplied by the market's age in days raised to 0.83, so a later cycle's top is judged against a smaller multiple than an earlier one, and the result is raised to the power 0.52, which lifts the middle of the range. Other coins use the same form with no age weight.",
+      "How to use it: low readings (green, below 0.2) have coincided with bear-market bottoms and accumulation zones; high readings (red, above 0.8) with euphoric tops where risk-reward favors taking profit. For Bitcoin the model reads 0.98 at the April 2013 top, 1.00 on 2017-12-16, 0.11 at the December 2018 low, 0.19 at the November 2022 low and 0.00 at the January 2015 low. It is a slow valuation signal, not a trade timer.",
+      "Provenance: the Bitcoin formula was recovered from the risk ladder and chart Benjamin Cowen publishes at IntoTheCryptoverse (ITC). It reproduces his 2024-07-23 ladder within 3% and four dated readings within 0.03. The constants for the other coins were fitted to seven dashboard values and miss by 0.09 on average (TRX by 0.22). All constants were fitted with hindsight, and the low and high are full-history extremes, so every reading moves when a new extreme arrives.",
     ],
     explanationByClass: forEquities([
-      "The risk metric compresses \"how stretched is price right now?\" into a single number between 0 and 1. Version 2 reads it directly off the quantile regression fan: if price sits on the fan's median curve, risk is 0.5; on the 95th-percentile curve, 0.95. It is the statistical answer to \"how expensive is today relative to {name}'s entire trend history?\"",
-      "How to use it: low readings (green, below 0.2) mark the times {symbol} traded in the cheapest fifth of its own trend history — bear-market lows and drawdown troughs; high readings (red, above 0.8) mark the most stretched. The model was calibrated on crypto cycles, where it scores the major tops at 0.98–0.99 and the bottoms near 0.01. Stocks and indices have no four-year cycle, and a company in a multi-year re-rating can hold above 0.9 for a long time while the business grows into its price, so read a high value as \"expensive against its own past\", not as a top call. It is a slow valuation signal, not a trade timer.",
-      "Caveats: this is our own model — same family of methods ITC describes (asymmetric quantile regression), but independently fitted per asset. The time axis is days since {name}'s listing, the fan is refit on the full history as new data arrives, and the first 252 trading days carry no reading because the regression needs a year of history. Extremes are meaningful, mid-range is noise.",
+      "The risk metric compresses \"how stretched is price right now?\" into a number between 0 and 1. It divides price by its 350-day simple moving average, subtracts the lowest ratio {name} has ever printed, and scales the result by the largest value of the same quantity, so 0 is the cheapest reading in the history and 1 the most extended. For stocks and indices the extension is multiplied by the number of trading days in the history raised to 0.1, and the result is raised to the power 1.25, which pulls the middle of the range down.",
+      "How to use it: low readings (green, below 0.2) mark the times {symbol} traded close to the least extended point of its own history, such as the 2009 low for the S&P 500 (0.12); high readings (red, above 0.8) mark the most stretched (0.86 in April 2021 for the S&P 500). Stocks and indices have no four-year cycle, and a company in a multi-year re-rating can hold above 0.9 for a long time while the business grows into its price, so read a high value as \"expensive against its own past\", not as a top call. It is a slow valuation signal, not a trade timer.",
+      "Provenance: the form was fitted to the S&P 500 chart and dashboard value ITC publishes (0.622 on 2026-11-30; this model reads 0.62) and has not been tested on single stocks, whose history, and so whose low and high, is far shorter. The constants were fitted with hindsight, the low and high are full-history extremes, and the first 30 trading days carry no reading.",
     ]),
   },
   {
@@ -144,15 +144,15 @@ export const CHARTS: ChartDef[] = [
     category: "Risk",
     scope: "asset",
     description:
-      "Fan chart from asymmetric quadratic quantile regression — the model behind the risk metric.",
+      "Fan chart from asymmetric quadratic quantile regression: the range of price around its own long-run trend.",
     explanation: [
       "Each curve is a separate quadratic quantile regression of log price against log time: the 0.50 curve is the median trend (fair value), while the 0.01 and 0.99 curves bound the historically cheapest and most euphoric extremes. Unlike a least-squares fit, quantile regression is robust to bubbles — the median curve ignores outliers instead of being dragged by them — and fitting each quantile separately lets the fan be asymmetric, wider above than below, like {name}'s actual return distribution.",
-      "Every band is fit on the full history and rearranged so curves can't cross. Price touching the lower curves has marked every major bottom; riding the upper curves, every mania phase. The risk metric is literally price's interpolated position between these curves.",
-      "This mirrors the methodology ITC now uses in place of its retired logarithmic regression (they describe theirs as a \"rearranged asymmetric quadratic quantile regression\") — ours is an independent implementation of the same idea, so the exact curves will differ.",
+      "Every band is fit on the full history and rearranged so curves can't cross. Price touching the lower curves has marked every major bottom; riding the upper curves, every mania phase. Price's interpolated position between the curves is published as `fanPosition` in the daily data. It is not the risk metric, which is measured against a moving average instead.",
+      "For Bitcoin the chart also draws the all-data logarithmic regression, a plain least-squares fit of ln(price) on ln(days since the 2009-01-03 genesis block) over every daily close, refit on each run. It is the line ITC labels \"(Legacy) Fair Value Logarithmic Regression\"; the fan itself mirrors ITC's \"rearranged asymmetric quadratic quantile regression\", independently implemented, so the exact curves differ.",
     ],
     explanationByClass: forEquities([
       "Each curve is a separate quadratic quantile regression of log price against log time since {name}'s listing: the 0.50 curve is the median trend (fair value), while the 0.01 and 0.99 curves bound the historically cheapest and most stretched extremes. Unlike a least-squares fit, quantile regression is robust to outliers — the median curve ignores a blow-off instead of being dragged by it — and fitting each quantile separately lets the fan be asymmetric, wider above than below, like {name}'s actual return distribution.",
-      "Every band is fit on the full history and rearranged so curves can't cross. Price touching the lower curves has marked {symbol}'s deepest drawdown lows; riding the upper curves, its strongest multi-year runs. The curves bend hardest in the first years after a listing, when the time axis is shortest and the fit least stable, so a young stock's fan should be read loosely. The risk metric is literally price's interpolated position between these curves.",
+      "Every band is fit on the full history and rearranged so curves can't cross. Price touching the lower curves has marked {symbol}'s deepest drawdown lows; riding the upper curves, its strongest multi-year runs. The curves bend hardest in the first years after a listing, when the time axis is shortest and the fit least stable, so a young stock's fan should be read loosely. Price's interpolated position between the curves is published as `fanPosition` in the daily data; it is not the risk metric, which is measured against a moving average.",
       "This mirrors the methodology ITC uses for crypto (they describe theirs as a \"rearranged asymmetric quadratic quantile regression\") — ours is an independent implementation applied to a stock or index, so the curves are a description of {symbol}'s own history rather than a model with any track record on equities.",
     ]),
   },
@@ -164,11 +164,11 @@ export const CHARTS: ChartDef[] = [
     description: "The full price history, colored by the risk metric at each point in time.",
     explanation: [
       "Same data as the Risk Metric chart, painted directly onto price: green stretches are low-risk accumulation zones, red stretches are euphoric extension. The mapping makes the strategy visceral — the green you'd want to have bought is always at the bottom of crashes, which is exactly when buying feels worst.",
-      "This is also the fastest way to sanity-check the risk model itself: red lining up with the crypto market's 2013/2017/2021 tops and green with the 2015/2018/2022 bottoms is exactly the calibration the quantile-fan version of the metric was chosen for.",
+      "This is also the fastest way to sanity-check the risk model itself: red lining up with the crypto market's 2013/2017/2021 tops and green with the 2015/2018/2022 bottoms is the calibration the moving-average model was fitted to.",
     ],
     explanationByClass: forEquities([
-      "Same data as the Risk Metric chart, painted directly onto price: green stretches are low-risk zones, red stretches are extension far above trend. The mapping makes the strategy visceral — the green you'd want to have bought is always at the bottom of drawdowns, which is exactly when buying feels worst.",
-      "This is also the fastest way to sanity-check the model on {name}: red should line up with the peaks before its biggest drawdowns and green with the troughs beneath them. Where it doesn't — a long green stretch that never resolved into a rally, or red that kept climbing for years — the fit is telling you {symbol}'s trend changed, not that the price was wrong.",
+      "Same data as the Risk Metric chart, painted directly onto price: green stretches are low-risk zones, red stretches are extension far above the 350-day average. The mapping makes the strategy visceral — the green you'd want to have bought is always at the bottom of drawdowns, which is exactly when buying feels worst.",
+      "This is also the fastest way to sanity-check the model on {name}: red should line up with the peaks before its biggest drawdowns and green with the troughs beneath them. Where it doesn't — a long green stretch that never resolved into a rally, or red that kept climbing for years — the asset's trend changed, and the model, which only knows its own history, did not see it coming.",
     ]),
   },
   {
@@ -178,7 +178,7 @@ export const CHARTS: ChartDef[] = [
     scope: "asset",
     description: "How many of {name}'s trading days fall into each 0.1-wide risk bucket.",
     explanation: [
-      "Each bar counts the days spent in one 0.1-wide risk band across the full history. The shape tells you what \"normal\" looks like: most of {name}'s life is spent mid-band, and the extreme bands are rare by construction.",
+      "Each bar counts the days spent in one 0.1-wide risk band across the full history. The shape tells you what \"normal\" looks like: the middle bands hold most of {name}'s days, and the top and bottom bands are rare because each rests on a single historical extreme.",
       "Practical use: it calibrates patience. If the sub-0.1 band holds only a small fraction of all days, then deep-value windows are short — when the metric gets there, hesitation has historically been expensive. The same logic applies in reverse for the 0.9+ band.",
     ],
   },
@@ -187,10 +187,10 @@ export const CHARTS: ChartDef[] = [
     title: "Current Risk Levels",
     category: "Risk",
     scope: "asset",
-    description: "Today's risk bands projected onto the price scale.",
+    description: "Risk 0 to 1.0 projected onto the price scale, with today's reading.",
     explanation: [
-      "The horizontal lines answer \"what price would move risk to 0.3? To 0.8?\" — each line is the price that corresponds to a given risk level under today's model state, drawn over the recent price action.",
-      "This turns the risk metric into a planning tool: instead of watching the score, you can set alerts or ladder orders at the prices where your strategy says to act. The levels drift slowly as the regression and the trailing window update, so they're stable enough to plan around week to week.",
+      "The horizontal lines answer \"what price would move risk to 0.3? To 0.8?\" — each line is the price that gives a risk level from 0 to 1.0 in steps of 0.1, holding today's 350-day average and the historical low and high fixed. The last line marks today's close and its risk reading, drawn over the recent price action.",
+      "This turns the risk metric into a planning tool: instead of watching the score, you can set alerts or ladder orders at the prices where your strategy says to act. The levels drift with the moving average and jump when a new historical extreme resets the low or high, so re-read them before acting on an old ladder.",
     ],
   },
   {
@@ -1353,7 +1353,8 @@ export const CHARTS: ChartDef[] = [
     description: "A grouped crypto risk summary (price and on-chain metrics) plus current risk, momentum and cycle position for every tracked asset.",
     explanation: [
       "The top of the page rolls the site's 0–1 crypto risk readings into groups. Price metrics averages Bitcoin's risk metric and the total crypto market cap's position against its long-run trendline. On-chain metrics averages the five inputs of the on-chain risk composite: MVRV, MVRV-Z, the Puell Multiple, market cap ÷ thermocap and fees as a share of miner revenue. Each group is the plain mean of its inputs, and the summary is the plain mean of the groups that have data; nothing is re-normalised. The table shows each input now, a month ago, a year ago and four years ago. A social group (search interest, app-store rank, YouTube and X activity) is listed but empty: none of those inputs has free history, so the summary currently averages two groups rather than three.",
-      "Below it, every tracked asset gets the same treatment BTC does: its own quantile-regression fan fitted to its full price history, with risk = the price's current percentile inside that fan. The table sorts by market cap and adds 24h/30d/1y returns, the Mayer Multiple, and whether price sits above its 20-week SMA (the bull-market line). This is the screen for relative positioning: which majors are stretched, which are washed out, and whether risk is broadly synchronized (macro-driven markets) or dispersed (rotation markets). Assets marked * have under two years of history — their fans are fitted to a single partial cycle, so read those risk values loosely.",
+      "Below it, every tracked asset gets the same treatment BTC does: price over its 350-day average, scaled by that asset's own lowest and highest history, with constants set by asset class. The table sorts by market cap and adds 24h/30d/1y returns, the Mayer Multiple, and whether price sits above its 20-week SMA (the bull-market line).",
+      "This is the screen for relative positioning: which majors are stretched, which are washed out, and whether risk is broadly synchronized (macro-driven markets) or dispersed (rotation markets). Assets marked * have under two years of history — their low and high come from a single partial cycle, so read those risk values loosely.",
     ],
   },
   {
@@ -1363,9 +1364,9 @@ export const CHARTS: ChartDef[] = [
     scope: "global",
     description: "Current risk, momentum and drawdown position across every tracked stock and index.",
     explanation: [
-      "Every tracked stock and index gets the same treatment Bitcoin does: its own quantile-regression fan fitted to its full price history (log price against log time since listing), with risk = the price's current percentile inside that fan. The table adds 24h/30d/1y returns, the 30-day return relative to each asset's benchmark, the Mayer Multiple (price over the 200-day SMA), and whether price sits above its 20-week SMA — computed from weekly closes (each week ends on its last trading day).",
+      "Every tracked stock and index gets the same treatment Bitcoin does: price over its 350-day average, scaled by that asset's own lowest and highest history (the equity form, with an age weight of 0.1 and an output power of 1.25). The table adds 24h/30d/1y returns, the 30-day return relative to each asset's benchmark, the Mayer Multiple (price over the 200-day SMA), and whether price sits above its 20-week SMA — computed over 100 trading days, since these markets trade about 252 days a year.",
       "The grouping is by sector — big tech, semiconductors, AI infrastructure and power, indices — because that is how equity risk clusters: a semiconductor sell-off reprices every name in that row at once. Risk dispersed across sectors is a rotation market; risk uniformly high or low across the board is a macro market, the same read the crypto dashboard offers.",
-      "Calibration caveat: each fan is fitted per asset, so 0.9 means \"in the top decile of that stock's own historical extension\", and a company in a secular re-rating can stay there for years. Names marked * have under two years of history — their fans are fitted to a fragment — and companies that changed shape through a spin-off or SPAC listing (Vertiv, GE Vernova, Constellation Energy) start their series at the relevant listing date.",
+      "Calibration caveat: the low and high are taken per asset, so 0.9 means \"close to the most extended that stock has ever been against its own 350-day average\", and a company in a secular re-rating can stay there for years. Only the S&P 500 form was checked against ITC's published values. Names marked * have under two years of history — their extremes come from a fragment — and companies that changed shape through a spin-off or SPAC listing (Vertiv, GE Vernova, Constellation Energy) start their series at the relevant listing date.",
     ],
   },
   {

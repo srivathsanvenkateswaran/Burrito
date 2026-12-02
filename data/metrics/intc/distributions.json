@@ -584,15 +584,17 @@
 {"day":31,"avg":0.248}
 ],
 "riskLevels": [
-{"risk":0.1,"price":30.8023},
-{"risk":0.2,"price":42.2732},
-{"risk":0.3,"price":51.7155},
-{"risk":0.4,"price":55.7616},
-{"risk":0.5,"price":60.1243},
-{"risk":0.6,"price":60.7546},
-{"risk":0.7,"price":61.3915},
-{"risk":0.8,"price":61.567},
-{"risk":0.9,"price":73.3337}
+{"risk":0,"price":29.7109},
+{"risk":0.1,"price":64.5745},
+{"risk":0.2,"price":90.4119},
+{"risk":0.3,"price":113.67},
+{"risk":0.4,"price":135.398},
+{"risk":0.5,"price":156.053},
+{"risk":0.6,"price":175.893},
+{"risk":0.7,"price":195.079},
+{"risk":0.8,"price":213.722},
+{"risk":0.9,"price":231.904},
+{"risk":1,"price":249.685}
 ],
 "dcaWeekday": [
 {"dow":1,"avgExt":0.717},

@@ -103,8 +103,25 @@ describe("computeAsset (integration, synthetic 800-row series)", () => {
     for (const row of daily.rows) {
       assert.ok(row.risk === null || (row.risk >= 0 && row.risk <= 1), `risk out of range: ${row.risk}`);
     }
-    // First year (periodsPerYear=252 rows) has no risk yet.
+    // The first RISK_WARM (30) rows carry no reading; the fan position keeps
+    // its one-year warm-up.
     assert.equal(daily.rows[0].risk, null);
+    assert.equal(daily.rows[29].risk, null);
+    assert.notEqual(daily.rows[30].risk, null);
+    assert.equal(daily.rows[0].fanPosition, null);
+    assert.equal(daily.rows[100].fanPosition, null);
+    assert.ok(daily.rows[400].fanPosition !== null && daily.rows[400].fanPosition >= 0 && daily.rows[400].fanPosition <= 1);
+  });
+
+  test("distributions.json riskLevels is the 0..1.0 ladder, rising with risk", () => {
+    const dist = JSON.parse(fs.readFileSync(path.join(dir, "distributions.json"), "utf8"));
+    assert.deepEqual(
+      dist.riskLevels.map((l: { risk: number }) => l.risk),
+      [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1],
+    );
+    for (let i = 1; i < dist.riskLevels.length; i++) {
+      assert.ok(dist.riskLevels[i].price > dist.riskLevels[i - 1].price);
+    }
   });
 
   test("ta.json: sma200d is non-null well after row 200", () => {

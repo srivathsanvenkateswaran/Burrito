@@ -10,8 +10,9 @@
  * (volume, halvings, Benford, milestones, DCA weekday, ...) say nothing
  * useful about a futures contract or an exchange rate, and the export is
  * close to Cloudflare's file limit, so each extra route has to earn its
- * place. A currency index has no growth trend at all, so DXY also skips the
- * log-regression risk family and the cycle charts. Both get the Fed and
+ * place. A currency index has no growth trend at all, so DXY skips the
+ * quantile fan and the cycle charts; its risk needs no trend (it is measured
+ * against a moving average) and is offered. Both get the Fed and
  * presidential-term event studies (scripts/compute-events.ts computes them
  * for gold, silver and DXY) and the weekly-candle pages.
  */
@@ -50,6 +51,9 @@ export const FX_CHARTS: ReadonlySet<string> = new Set([
   "price",
   "monthly-trend",
   "weekly-streaks",
+  "risk",
+  "risk-colorcoded",
+  "risk-levels",
   "roi-after-first-rate-hike",
   "roi-after-september-midterm-hike",
   "roi-after-first-rate-cut",
@@ -89,15 +93,15 @@ export const ASSET_EXPLANATIONS: Record<string, Record<string, string[]>> = {
   },
   risk: {
     gold: [
-      "The risk metric compresses \"how stretched is price right now?\" into a number between 0 and 1. It reads price's position inside the quantile regression fan fitted on gold's daily history since 1968: on the fan's median curve risk is 0.5, on the 95th-percentile curve 0.95.",
-      "Over that history the extremes line up with the turns: about 0.99 at the January 1980 top, 0.01 at the February 2001 low, about 0.89 at the August 2011 top and about 0.28 at the December 2015 low. The 1970s run dominates the upper tail, so a reading near 0.9 says gold is as stretched against its long trend as it was late in its biggest bull markets, not that a top is in.",
-      "Caveats: this is our own model, fitted independently per asset, and it moves when the fan is refitted. Gold answers to real interest rates and the dollar more than to any time trend, so a high reading can persist for as long as those forces do. The 1999–2000 gap in the daily data shortens the history the fan sees but does not distort it, because the fit is on calendar time.",
+      "The risk metric compresses \"how stretched is price right now?\" into a number between 0 and 1. For gold it is the log distance of price above its 1,000-day average, minus 1.3 times the log distance below its 150-day average when price is under it, scaled linearly so that −0.425 reads 0 and +0.575 reads 1. Those two bounds are fixed, chosen so the model reproduces the price ladder ITC published for gold on 2026-11-23 (0.404 there against 0.410 here).",
+      "Over the history the extremes line up with the turns: 0.98 at the August 2011 top, 0.05 at the November 2015 low, 0.85 in August 2020 and 1.00 at the October 2025 high. A reading near 0.9 says gold is as stretched against its own recent trend as it was late in its biggest bull markets, not that a top is in.",
+      "Caveats: this is the least certain part of the risk model. The gold form was fitted to ITC's chart and ladder with hindsight and misses by about 0.05 on the chart and 0.02 on the ladder; ITC's 2024 gold ladder (0.688 at $2,719.65) reads 0.77 here. Gold answers to real interest rates and the dollar more than to any time trend, so a high reading can persist for as long as those forces do.",
     ],
   },
   "asymmetric-quantile-regression-fan": {
     gold: [
       "Each curve is a separate quadratic quantile regression of log price against log time since June 1968: the 0.50 curve is the median trend, the 0.01 and 0.99 curves bound the cheapest and most stretched extremes. Quantile regression ignores outliers rather than being dragged by them, and fitting each quantile separately lets the fan be wider above than below.",
-      "Price on the upper curves marks the blow-offs — 1974, January 1980 and 2011 — and on the lower curves the end of the long bear in 2001. Because the 1970s rally was so steep and the twenty years after it so flat, the median curve flattens over time; it is a description of gold's own half-century, not a forecast. The risk metric is price's interpolated position between these curves.",
+      "Price on the upper curves marks the blow-offs — 1974, January 1980 and 2011 — and on the lower curves the end of the long bear in 2001. Because the 1970s rally was so steep and the twenty years after it so flat, the median curve flattens over time; it is a description of gold's own half-century, not a forecast. The fan no longer drives the risk metric (gold's risk is measured against moving averages); price's interpolated position between the curves is published as `fanPosition`.",
     ],
   },
   "roi-after-cycle-bottom": {
@@ -160,15 +164,20 @@ export const CLASS_EXPLANATIONS: Record<string, Partial<Record<AssetClass, strin
   },
   risk: {
     commodity: [
-      "The risk metric compresses \"how stretched is price right now?\" into a number between 0 and 1. It reads price's position inside the quantile regression fan: on the fan's median curve risk is 0.5, on the 95th-percentile curve 0.95. It is a measure of how expensive {name} is relative to its own trend since 2000, not relative to anything else.",
-      "Low readings (green, below 0.2) mark the cheapest fifth of {name}'s trend history, such as the 2015 lows; high readings (red, above 0.8) the most stretched, such as the 2011 peak. The fan is fitted on roughly a quarter-century of futures data, which covers one full bull, one full bear and the run that followed. That is enough to rank today against those episodes but far less than the history behind a crypto or equity fit, so a reading in the middle of the range means little.",
-      "Caveats: this is our own model, fitted independently per asset; it moves when the fan is refitted, and the first 252 trading days carry no reading. Metals answer to real interest rates and the dollar more than to any time trend, so a high reading can persist for as long as those forces do.",
+      "The risk metric compresses \"how stretched is price right now?\" into a number between 0 and 1. For {name} it is the log distance of price above its 1,000-day average, minus 1.3 times the log distance below its 150-day average when price is under it, then scaled linearly between the 0.75th and 93rd percentiles of that quantity over the series' own history, so the extremes read 0 and 1. It measures how stretched {name} is against its own recent trend, not against anything else.",
+      "Low readings (green, below 0.2) mark the least stretched fifth of {name}'s futures history, such as the 2015 lows; high readings (red, above 0.8) the most stretched, such as the 2011 peak. The series starts in 2000 and the 1,000-day average is partial for the first four years, so the percentiles are taken from row 1,000 (about four years in) on.",
+      "Caveats: the form was fitted to ITC's published gold values; for {name} only the percentile bounds are its own, and nothing from ITC was available to check them. Treat the level as approximate. Metals answer to real interest rates and the dollar more than to any time trend, so a high reading can persist for as long as those forces do.",
+    ],
+    fx: [
+      "The risk metric compresses \"how stretched is the dollar right now?\" into a number between 0 and 1. It divides the index by its 350-day average, subtracts the lowest ratio it has ever printed, scales by the largest such value, and raises the result to the power 0.52, the same form used for crypto with no age weight. It needs no growth trend, so DXY has a risk reading though it has no fair value or fan.",
+      "Readings near 1 come when the dollar is far above its own trailing average, such as February 1985 (0.95) and September 2022 (0.92); readings near 0 when it is far below. A high dollar reading has tended to coincide with pressure on commodities and risk assets, but the metric says nothing about what comes next.",
+      "Caveats: the only ITC value available for DXY is 0.783 on 2026-11-30, against 0.745 here, so the constants for this asset were fitted to a single point. Treat the level as approximate.",
     ],
   },
   "asymmetric-quantile-regression-fan": {
     commodity: [
       "Each curve is a separate quadratic quantile regression of log price against log time since the start of {name}'s futures history in 2000: the 0.50 curve is the median trend, the 0.01 and 0.99 curves bound the cheapest and most stretched extremes. Quantile regression ignores outliers rather than being dragged by them, and fitting each quantile separately lets the fan be wider above than below.",
-      "Price on the lower curves has marked the deepest points of metals bear markets (late 2015 for both gold and silver); riding the upper curves, the blow-off phases (2011, and silver's spikes). The fit covers one secular bull and one bear, so it describes {name}'s own recent history rather than a long-run law, and the curves will shift as more cycles are added. The risk metric is price's interpolated position between these curves.",
+      "Price on the lower curves has marked the deepest points of metals bear markets (late 2015 for both gold and silver); riding the upper curves, the blow-off phases (2011, and silver's spikes). The fit covers one secular bull and one bear, so it describes {name}'s own recent history rather than a long-run law, and the curves will shift as more cycles are added. The fan no longer drives the risk metric, which is measured against moving averages; price's interpolated position between the curves is published as `fanPosition`.",
     ],
   },
   "roi-after-cycle-bottom": {
