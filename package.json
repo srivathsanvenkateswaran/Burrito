@@ -16,6 +16,7 @@
     "data:assets": "tsx scripts/update-assets.ts",
     "data:backfill-equities": "tsx scripts/backfill-equities.ts",
     "data:equities": "tsx scripts/update-equities.ts",
+    "data:metals-history": "tsx scripts/fetch-metals-history.ts",
     "data:stables": "tsx scripts/fetch-stables.ts",
     "data:sec": "tsx scripts/fetch-sec.ts",
     "data:mcaps": "tsx scripts/fetch-mcaps.ts && tsx scripts/fetch-mcaps-estimate.ts",
