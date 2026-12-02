@@ -17,7 +17,8 @@
 {"date":"2025-03-01","type":"down"},
 {"date":"2025-07-01","type":"up"},
 {"date":"2025-11-30","type":"down"},
-{"date":"2026-08-31","type":"up"}
+{"date":"2026-08-31","type":"up"},
+{"date":"2026-12-01","type":"down"}
 ],
 "piCycle": [
 {"date":"2021-03-06","type":"up"},

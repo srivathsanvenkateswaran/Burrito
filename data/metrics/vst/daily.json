@@ -1,6 +1,6 @@
 {
 "updatedThrough": "2026-11-30",
-"regression": {"slope":0.9977277992512845,"intercept":-3.945595932023774,"sigma":0.6009719618071362},
+"regression": {"slope":0.9977277992512847,"intercept":-3.945595932023776,"sigma":0.6009719618071362},
 "rows": [
 {"date":"2016-11-07","close":14.1,"fair":30.9147,"bandLow":24.3754,"bandHigh":32.0035,"risk":null,"sma20w":null,"ema21w":null,"sma50w":null,"sma200w":null,"mayer":null,"rsi14":null,"roi1y":null},
 {"date":"2016-11-08","close":14.2,"fair":30.8065,"bandLow":24.2747,"bandHigh":31.8974,"risk":null,"sma20w":null,"ema21w":null,"sma50w":null,"sma200w":null,"mayer":null,"rsi14":null,"roi1y":null},
