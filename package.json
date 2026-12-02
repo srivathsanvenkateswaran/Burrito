@@ -32,12 +32,12 @@
     "data:derivs": "tsx scripts/fetch-derivs.ts",
     "data:check": "tsx scripts/check-freshness.ts",
     "docs:generate": "tsx scripts/generate-docs.ts",
-    "ai": "tsx scripts/ai-bridge.ts",
     "test": "tsx --test tests/**/*.test.ts",
     "preview:cf": "wrangler dev",
     "deploy:cf": "wrangler deploy",
     "db:import": "tsx scripts/db-import.ts",
-    "data:refresh": "tsx scripts/pipeline.ts"
+    "data:refresh": "tsx scripts/pipeline.ts",
+    "sql": "node scripts/sql.mts --readonly"
   },
   "dependencies": {
     "@duckdb/node-api": "2.0.1-r.1",

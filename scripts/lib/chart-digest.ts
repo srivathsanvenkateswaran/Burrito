@@ -2,7 +2,7 @@
  * Turns a chart's `ChartSpec` (the exact blocks a chart page renders) into a
  * compact plain-text digest an LLM can reason over: per series the latest
  * value, changes over 7d/30d/1y, all-time extremes, yearly lows/highs and an
- * evenly downsampled history. Used by scripts/ai-bridge.ts for Ask AI.
+ * evenly downsampled history. Used by Ask AI (src/lib/server/ask.ts).
  *
  * Pure: takes data in, returns strings. From the app it imports types and a
  * few pure helpers (event-study maths, anchor paths, the composite average),

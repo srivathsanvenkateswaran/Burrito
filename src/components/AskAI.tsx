@@ -1,11 +1,9 @@
 "use client";
 
 /**
- * Ask AI: a chat drawer that talks to the local bridge (`npm run ai`,
- * scripts/ai-bridge.ts), which runs the opencode CLI with a free model.
- * The site is a static export, so there is no server to proxy through: the
- * browser calls http://127.0.0.1:7878 directly, and when nothing answers there
- * the drawer shows how to start it.
+ * Ask AI: a chat drawer backed by the app's own /api/ask route
+ * (src/lib/server/ask.ts), which runs the opencode CLI with a free model.
+ * When opencode isn't installed the drawer shows how to install it.
  *
  * One drawer lives in the Header. Chart pages open it with their chart as
  * context through `openAskAI()`; the Header's own button opens it without.
@@ -15,7 +13,7 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { Marked } from "marked";
 
-const AI_URL = (process.env.NEXT_PUBLIC_BURRITO_AI_URL ?? "http://127.0.0.1:7878").replace(/\/$/, "");
+const AI_URL = "/api/ask";
 const OPEN_EVENT = "burrito:ask-ai";
 const MODEL_KEY = "burrito.askai.model";
 
@@ -66,7 +64,10 @@ function renderMarkdown(text: string): string {
 
 // ---------------------------------------------------------------------------
 
-type Health = { state: "idle" | "checking" } | { state: "down" } | { state: "ok"; models: string[]; defaultModel: string };
+type Health =
+  | { state: "idle" | "checking" }
+  | { state: "down"; error?: string }
+  | { state: "ok"; models: string[]; defaultModel: string };
 
 interface Message {
   role: "user" | "assistant";
@@ -169,9 +170,13 @@ export default function AskAI() {
   const checkHealth = useCallback(async () => {
     setHealth({ state: "checking" });
     try {
-      const res = await fetch(`${AI_URL}/health`, { cache: "no-store" });
+      const res = await fetch(AI_URL, { cache: "no-store" });
       if (!res.ok) throw new Error(String(res.status));
-      const body = (await res.json()) as { models: string[]; defaultModel: string };
+      const body = (await res.json()) as { ok: boolean; models: string[]; defaultModel: string; error?: string };
+      if (!body.ok) {
+        setHealth({ state: "down", error: body.error });
+        return;
+      }
       setHealth({ state: "ok", models: body.models, defaultModel: body.defaultModel });
       setModel((cur) => {
         const saved = cur ?? readModel();
@@ -239,7 +244,7 @@ export default function AskAI() {
     abortRef.current = ctrl;
     const started = performance.now();
     try {
-      const res = await fetch(`${AI_URL}/ask`, {
+      const res = await fetch(AI_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ question: q, asset: context?.asset, slug: context?.slug, model, sessionId }),
@@ -247,7 +252,7 @@ export default function AskAI() {
       });
       if (!res.ok || !res.body) {
         const err = (await res.json().catch(() => null)) as { error?: string } | null;
-        throw new Error(err?.error ?? `bridge answered ${res.status}`);
+        throw new Error(err?.error ?? `Ask AI answered ${res.status}`);
       }
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
@@ -341,9 +346,9 @@ export default function AskAI() {
 
         <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-4" aria-live="polite">
           {health.state === "down" ? (
-            <SetupCard onRetry={checkHealth} />
+            <SetupCard onRetry={checkHealth} error={health.error} />
           ) : health.state !== "ok" ? (
-            <p className="text-sm text-faint">Connecting to the local AI bridge…</p>
+            <p className="text-sm text-faint">Checking for opencode…</p>
           ) : messages.length === 0 ? (
             <div>
               <p className="text-sm text-muted">
@@ -459,16 +464,16 @@ export default function AskAI() {
   );
 }
 
-function SetupCard({ onRetry }: { onRetry: () => void }) {
+function SetupCard({ onRetry, error }: { onRetry: () => void; error?: string }) {
   return (
     <div className="rounded-xl border border-line bg-ink/60 p-4 text-sm">
-      <h3 className="font-display text-sm font-bold">Start the local AI bridge</h3>
+      <h3 className="font-display text-sm font-bold">Ask AI needs opencode</h3>
       <p className="mt-1.5 text-muted">
-        Ask AI runs on your own machine through the free{" "}
+        Ask AI runs on your machine through the free{" "}
         <a href="https://opencode.ai" target="_blank" rel="noopener noreferrer" className="text-accent underline underline-offset-2">
           opencode
         </a>{" "}
-        CLI. Nothing answered at <code className="font-mono text-xs">{AI_URL}</code>.
+        CLI. {error ?? "The app could not reach it."}
       </p>
       <ol className="mt-3 list-decimal space-y-2 pl-5 text-muted">
         <li>
@@ -477,13 +482,7 @@ function SetupCard({ onRetry }: { onRetry: () => void }) {
             curl -fsSL https://opencode.ai/install | bash
           </pre>
         </li>
-        <li>
-          In a clone of the Burrito repo:
-          <pre className="mt-1 overflow-x-auto rounded-md border border-line bg-surface px-2 py-1.5 font-mono text-[11px] text-fg">
-            npm install && npm run ai
-          </pre>
-        </li>
-        <li>Then retry.</li>
+        <li>Sign in to its free tier (run <code className="font-mono text-xs">opencode</code> once), then retry.</li>
       </ol>
       <div className="mt-4 flex items-center gap-3">
         <button onClick={onRetry} className="rounded-md bg-accent px-3 py-1.5 text-xs font-medium text-ink">
