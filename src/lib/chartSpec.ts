@@ -13,6 +13,7 @@
  */
 import { riskColor } from "./colors";
 import { metalsChartSpec } from "./metalsSpec";
+import { priceChartRows } from "./priceRows";
 import {
   loadAltseason,
   loadAssetDaily,
@@ -277,7 +278,7 @@ function sma(points: { date: string; value: number | null }[], window: number) {
  */
 export function priceSpec(assetId: string, symbol: string): ChartSpec {
   if (hasMetrics(assetId)) {
-    return one({ kind: "price", props: { rows: loadMetrics(assetId).rows } });
+    return one({ kind: "price", props: { rows: priceChartRows(loadMetrics(assetId).rows) } });
   }
   const { rows } = loadAssetDaily(assetId);
   return one({
@@ -307,7 +308,7 @@ export function chartSpec(slug: string, asset: ChartPageAsset): ChartSpec | null
   const { rows } = hasMetrics(asset.id) ? loadMetrics(asset.id) : { rows: [] };
   switch (slug) {
     case "price":
-      return one({ kind: "price", props: { rows } });
+      return one({ kind: "price", props: { rows: priceChartRows(rows) } });
     case "volume": {
       const daily = loadAssetDaily(asset.id).rows;
       const vol = daily.map((r) => ({ date: r.date, value: r.volumeUsd ?? r.volume ?? null }));
