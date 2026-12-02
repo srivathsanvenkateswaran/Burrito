@@ -1,7 +1,8 @@
 /**
- * Dated events for event studies (scripts/lib/eventStudy.ts) and chart
- * markers: Fed rate decisions, US elections, inaugurations, government
- * shutdowns, large IPOs and Thanksgiving.
+ * Dated events for event studies (scripts/lib/eventStudy.ts), chart markers
+ * and the cycle-analogue presets: Fed rate decisions, US elections,
+ * inaugurations, government shutdowns, large IPOs, Thanksgiving and BTC's
+ * fake-out tops. The one place the site keeps named dates.
  *
  * Pure data and pure functions (no fs), so the app can import it too. The Fed
  * hike/cut lists are derived from FRED's daily target series, which
@@ -247,9 +248,28 @@ export function elections(from: number, to: number): DatedEvent[] {
     });
 }
 
+/** Midterm election days in [from, to] as bare dates: 1978-11-07, …, 2022-11-08, 2026-11-03. */
+export function midtermElectionDays(from: number, to: number): string[] {
+  return elections(from, to)
+    .filter((e) => e.tags?.includes("midterm"))
+    .map((e) => e.date);
+}
+
 // --------------------------------------------------------------------------
 // Hand-kept lists
 // --------------------------------------------------------------------------
+
+/**
+ * BTC "fake-out" tops: a rally above a prior high (and the 50-week SMA) that
+ * failed within weeks and unwound below the 200-week SMA. Each date is the
+ * highest daily close of that rally. Anchors for the cycle-analogue overlay.
+ */
+export const BTC_FAKE_OUTS: DatedEvent[] = [
+  { label: "Jul 2015", date: "2015-07-13" },
+  { label: "Feb 2020", date: "2020-02-14" },
+  { label: "Mar 2022", date: "2022-03-29" },
+  { label: "Sep 2026", date: "2026-09-21" },
+];
 
 /**
  * Presidential inaugurations (20 January since 1937). In 1985 and 2013 the

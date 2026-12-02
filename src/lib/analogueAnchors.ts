@@ -1,7 +1,9 @@
 /**
- * Named anchor dates for the cycle-analogue overlay. Pure data plus the
- * calendar helpers that turn a daily close array into anchor-aligned paths;
- * safe on the client.
+ * Types and calendar helpers for the cycle-analogue overlay: turning a daily
+ * close array into anchor-aligned paths. Safe on the client. The named
+ * anchor dates (midterm election days, BTC's fake-out tops) live with the
+ * other event dates in scripts/lib/eventDates.ts; chartSpec builds the
+ * presets from them at build time.
  */
 
 export interface AnalogueAnchor {
@@ -19,25 +21,6 @@ export interface AnaloguePreset {
   /** One line on what the anchors are. */
   note: string;
 }
-
-/**
- * BTC "fake-out" tops: a rally above a prior high (and the 50-week SMA) that
- * failed within weeks and unwound below the 200-week SMA. Each date is the
- * highest daily close of that rally.
- */
-export const BTC_FAKE_OUTS: AnalogueAnchor[] = [
-  { label: "Jul 2015", date: "2015-07-13" },
-  { label: "Feb 2020", date: "2020-02-14" },
-  { label: "Mar 2022", date: "2022-03-29" },
-  { label: "Sep 2026", date: "2026-09-21" },
-];
-
-/** US midterm election days (first Tuesday after the first Monday of November). */
-export const MIDTERM_ELECTIONS: string[] = [
-  "1978-11-07", "1982-11-02", "1986-11-04", "1990-11-06", "1994-11-08", "1998-11-03",
-  "2002-11-05", "2006-11-07", "2010-11-02", "2014-11-04", "2018-11-06", "2022-11-08",
-  "2026-11-03",
-];
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 

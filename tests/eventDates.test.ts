@@ -11,6 +11,7 @@ import {
   firstHikes,
   FOMC_DECISIONS,
   mergeFedTarget,
+  midtermElectionDays,
   septemberMidtermHikes,
   thanksgiving,
   thanksgivings,
@@ -33,6 +34,14 @@ describe("calendar dates", () => {
     assert.equal(electionDay(2014), "2014-11-04");
     assert.equal(electionDay(2024), "2024-11-05");
     assert.equal(electionDay(2016), "2016-11-08"); // Nov 1 was a Tuesday → the 8th
+  });
+  test("midterm election days are the even non-presidential years", () => {
+    const days = midtermElectionDays(1978, 2026);
+    assert.equal(days.length, 13);
+    assert.equal(days[0], "1978-11-07");
+    assert.equal(days[2], "1986-11-04");
+    assert.deepEqual(days.slice(-3), ["2018-11-06", "2022-11-08", "2026-11-03"]);
+    assert.deepEqual(midtermElectionDays(2023, 2025), []);
   });
 });
 

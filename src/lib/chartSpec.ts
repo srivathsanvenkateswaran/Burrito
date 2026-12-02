@@ -66,12 +66,8 @@ import type { BarSeries } from "../components/CategoryBars";
 import type { YearValues } from "../components/CyclePhaseBars";
 import { cycleDrawdownStats, type CycleDrawdown } from "./cycleStats";
 import { partialFirstYear } from "./cyclePhase";
-import {
-  anchorLabel,
-  BTC_FAKE_OUTS,
-  MIDTERM_ELECTIONS,
-  type AnaloguePreset,
-} from "./analogueAnchors";
+import { anchorLabel, type AnaloguePreset } from "./analogueAnchors";
+import { BTC_FAKE_OUTS, midtermElectionDays } from "../../scripts/lib/eventDates";
 import type { ChartPageAsset } from "../components/chart-page/types";
 import type { CompositeRiskInput } from "../components/CompositeRiskChart";
 import { onchainRiskSpec, realizedPriceSpec, withRealizedPrice } from "./onchainSpec";
@@ -380,7 +376,7 @@ function analogueProps(asset: ChartPageAsset, rows: { date: string; close: numbe
       note: "The latest cycle lows, aligned on the low, with the three months that led into each.",
     });
   }
-  const midterms = recent(MIDTERM_ELECTIONS);
+  const midterms = recent(midtermElectionDays(1978, new Date(`${last}T00:00:00Z`).getUTCFullYear()));
   if (midterms.length > 0) {
     presets.push({
       id: "midterms",
