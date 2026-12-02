@@ -3,6 +3,7 @@ import path from "node:path";
 import type { MetricRow } from "@/components/PriceChart";
 import type { MonthlyReturn } from "@/components/MonthlyHeatmap";
 import type { YearSeries } from "@/components/YtdRoiChart";
+import type { EventStudiesFile } from "../../scripts/lib/eventStudy";
 
 export interface FullMetricRow extends MetricRow {
   risk: number | null;
@@ -344,6 +345,12 @@ export interface EventRoiFile {
   peaks: { label: string; points: { day: number; pct: number }[] }[];
   latestPeak: { label: string; points: { day: number; pct: number }[] }[];
   deviation: { day: number; pct: number }[];
+}
+
+/** Event studies (scripts/compute-events.ts); null for assets without them. */
+export function loadEventStudies(asset = "btc"): EventStudiesFile | null {
+  if (!fs.existsSync(path.join(process.cwd(), "data", "metrics", asset, "event-studies.json"))) return null;
+  return loadJson<EventStudiesFile>("metrics", asset, "event-studies.json");
 }
 
 export function loadEventRoi(asset = "btc"): EventRoiFile {

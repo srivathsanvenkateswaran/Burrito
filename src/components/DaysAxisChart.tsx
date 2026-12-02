@@ -6,6 +6,7 @@ import { ExpandButton } from "./ChartControls";
 import {
   ColorType,
   createChart,
+  createSeriesMarkers,
   LineSeries,
   LineStyle,
   PriceScaleMode,
@@ -16,8 +17,24 @@ export interface DaySeries {
   label: string;
   color: string;
   lineWidth?: number;
+  /** Dashed/dotted for reference lines (an average, a ±1σ band). Default solid. */
+  lineStyle?: "solid" | "dashed" | "dotted";
   points: { day: number; value: number }[];
 }
+
+/** A labelled marker on one series at one day (e.g. "today = day 59"). */
+export interface DayMarker {
+  /** `label` of the series to attach to. */
+  series: string;
+  day: number;
+  text: string;
+  color: string;
+  position?: "aboveBar" | "belowBar";
+}
+
+const NO_MARKERS: DayMarker[] = [];
+
+const LINE_STYLES = { solid: LineStyle.Solid, dashed: LineStyle.Dashed, dotted: LineStyle.Dotted } as const;
 
 /** Fake epoch so a "days since event" axis rides lightweight-charts' time scale. */
 const BASE = Date.parse("2000-01-01T00:00:00Z") / 1000;
@@ -33,12 +50,16 @@ export default function DaysAxisChart({
   thresholds = [],
   height = 460,
   defaultHidden = [],
+  markers = NO_MARKERS,
+  axisLabel = "x-axis: days since event",
 }: {
   series: DaySeries[];
   log?: boolean;
   thresholds?: { value: number; color: string; label: string }[];
   height?: number;
   defaultHidden?: string[];
+  markers?: DayMarker[];
+  axisLabel?: string;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const cc = useChartColors();
@@ -81,6 +102,7 @@ export default function DaysAxisChart({
       const s = chart.addSeries(LineSeries, {
         color: def.color,
         lineWidth: (def.lineWidth ?? 2) as 1 | 2 | 3 | 4,
+        lineStyle: LINE_STYLES[def.lineStyle ?? "solid"],
         priceLineVisible: false,
         lastValueVisible: false,
         crosshairMarkerVisible: idx === 0,
@@ -91,6 +113,19 @@ export default function DaysAxisChart({
           value: p.value,
         })),
       );
+      const own = markers.filter((m) => m.series === def.label);
+      if (own.length > 0) {
+        createSeriesMarkers(
+          s,
+          own.map((m) => ({
+            time: (BASE + m.day * DAY) as UTCTimestamp,
+            position: m.position ?? "aboveBar",
+            color: m.color,
+            shape: m.position === "belowBar" ? "arrowUp" : "arrowDown",
+            text: m.text,
+          })),
+        );
+      }
       if (!thresholdsDrawn) {
         for (const t of thresholds) {
           s.createPriceLine({
@@ -111,7 +146,7 @@ export default function DaysAxisChart({
       cancelAnimationFrame(raf);
       chart.remove();
     };
-  }, [series, log, thresholds, hidden, cc]);
+  }, [series, log, thresholds, hidden, markers, cc]);
 
   const toggle = (label: string) =>
     setHidden((h) => (h.includes(label) ? h.filter((l) => l !== label) : [...h, label]));
@@ -122,7 +157,8 @@ export default function DaysAxisChart({
       className="rounded-xl border border-line bg-surface/50 shadow-[inset_0_1px_0_rgba(237,227,212,0.04)]"
     >
       <div className="flex flex-wrap items-center gap-1.5 border-b border-line/70 px-4 py-3">
-        {series.map((s) => {
+        {/* one legend chip per label: series sharing a label (a ±1σ band's two edges) toggle together */}
+        {series.filter((s, i) => series.findIndex((t) => t.label === s.label) === i).map((s) => {
           const active = !hidden.includes(s.label);
           return (
             <button
@@ -143,7 +179,7 @@ export default function DaysAxisChart({
           );
         })}
         <span className="ml-auto font-mono text-[10px] uppercase tracking-[0.15em] text-faint">
-          x-axis: days since event
+          {axisLabel}
         </span>
         <ExpandButton />
       </div>

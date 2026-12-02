@@ -298,7 +298,7 @@ export interface StudyData {
   /** Normalisation days the reader can pick from; the first is the default. */
   normDays: number[];
   filters: StudyFilter[];
-  /** "pct" plots % change on a linear axis; "multiple" plots 1 + pct/100 on a log axis. */
+  /** Default axis: "pct" = % change on a linear axis, "multiple" = 1 + pct/100 on a log axis (the reader can switch). */
   valueMode: "pct" | "multiple";
   /** Short noun for the x-axis label ("hike", "IPO", "inauguration"). */
   eventNoun: string;

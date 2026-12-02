@@ -7,6 +7,9 @@ import {
   AreaSeries,
   ColorType,
   createChart,
+  createSeriesMarkers,
+  type ISeriesMarkersPluginApi,
+  type Time,
   type IChartApi,
   type ISeriesApi,
   LineSeries,
@@ -28,6 +31,22 @@ export interface MetricRow {
 }
 
 type OverlayKey = "regression" | "bmsb" | "sma50w" | "sma200w";
+
+/** A dated marker on the price series; `date` is already one of the rows' dates. */
+export interface PriceEvent {
+  date: string;
+  kind: "fomc" | "election" | "shutdown";
+  text: string;
+  color: string;
+}
+
+const EVENT_KINDS: { key: PriceEvent["kind"]; label: string; color: string }[] = [
+  { key: "fomc", label: "FOMC", color: "#de6b5a" },
+  { key: "election", label: "elections", color: "#8ba7c9" },
+  { key: "shutdown", label: "shutdowns", color: "#b391bf" },
+];
+
+const NO_EVENTS: PriceEvent[] = [];
 
 const RANGES = ["1Y", "2Y", "4Y", "8Y", "ALL"] as const;
 type Range = (typeof RANGES)[number];
@@ -63,11 +82,19 @@ function lineData(rows: MetricRow[], pick: (r: MetricRow) => number | null) {
   });
 }
 
-export default function PriceChart({ rows }: { rows: MetricRow[] }) {
+export default function PriceChart({
+  rows,
+  events = NO_EVENTS,
+}: {
+  rows: MetricRow[];
+  events?: PriceEvent[];
+}) {
   const containerRef = useRef<HTMLDivElement>(null);
   const cc = useChartColors();
   const chartRef = useRef<IChartApi | null>(null);
   const seriesRef = useRef<Partial<Record<OverlayKey, ISeriesApi<"Line">[]>>>({});
+  const markersRef = useRef<ISeriesMarkersPluginApi<Time> | null>(null);
+  const [shownEvents, setShownEvents] = useState<PriceEvent["kind"][]>([]);
 
   const [scale, setScale] = useState<"log" | "linear">("log");
   const scaleRef = useRef(scale);
@@ -118,6 +145,7 @@ export default function PriceChart({ rows }: { rows: MetricRow[] }) {
       priceLineVisible: false,
     });
     price.setData(lineData(rows, (r) => r.close));
+    markersRef.current = createSeriesMarkers(price, []);
 
     const addLine = (
       key: OverlayKey,
@@ -151,8 +179,24 @@ export default function PriceChart({ rows }: { rows: MetricRow[] }) {
       cancelAnimationFrame(raf);
       chart.remove();
       chartRef.current = null;
+      markersRef.current = null;
     };
   }, [rows, cc]);
+
+  useEffect(() => {
+    markersRef.current?.setMarkers(
+      events
+        .filter((e) => shownEvents.includes(e.kind))
+        .map((e) => ({
+          time: ts(e.date),
+          position: e.kind === "fomc" ? ("aboveBar" as const) : ("belowBar" as const),
+          color: e.color,
+          shape: e.kind === "fomc" ? ("circle" as const) : e.kind === "election" ? ("arrowUp" as const) : ("square" as const),
+          text: e.text,
+        })),
+    );
+    // re-run after a theme change recreates the chart
+  }, [events, shownEvents, rows, cc]);
 
   useEffect(() => {
     chartRef.current?.priceScale("right").applyOptions({
@@ -230,6 +274,28 @@ export default function PriceChart({ rows }: { rows: MetricRow[] }) {
             </button>
           ))}
         </div>
+        {events.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {EVENT_KINDS.filter(({ key }) => events.some((e) => e.kind === key)).map(({ key, label, color }) => {
+              const on = shownEvents.includes(key);
+              return (
+                <button
+                  key={key}
+                  onClick={() => setShownEvents((s) => (on ? s.filter((k) => k !== key) : [...s, key]))}
+                  className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors ${
+                    on ? "border-faint/60 text-fg" : "border-line text-faint hover:border-faint/60"
+                  }`}
+                >
+                  <span
+                    className="inline-block h-2 w-2 rotate-45"
+                    style={{ backgroundColor: color, opacity: on ? 1 : 0.35 }}
+                  />
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        )}
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <DateRangeBar
             min={rows[0]?.date ?? ""}
