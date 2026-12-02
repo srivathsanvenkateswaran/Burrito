@@ -25,9 +25,18 @@
  *    DefiLlama/tracked ratio, so a stale DefiLlama file doesn't step the series
  *    down by the untracked ~$35B.
  *
- * 3. `total` = non-stablecoin tracked caps + the stablecoin total above, so
- *    every dominance shares one denominator and stablecoin dominance plus
- *    BTC dominance ex-stablecoins are consistent with BTC dominance.
+ * 3. `total` = non-stablecoin caps + the stablecoin total above, so every
+ *    dominance shares one denominator and stablecoin dominance plus BTC
+ *    dominance ex-stablecoins are consistent with BTC dominance.
+ *
+ * 4. Market universe. The non-stablecoin sum is the wide universe's
+ *    (`universeNonStable`: the top 150 coins by circulating market cap, see
+ *    lib/universe.ts) wherever it has a value within the forward-fill bound,
+ *    not just the ~30 registry coins, which left the total ~3% short and BTC
+ *    dominance ex-stablecoins ~2 points high. Before the universe starts
+ *    (2018-08) only the registry coins exist; their non-BTC part is scaled by
+ *    the universe ÷ registry ratio of the alts on the universe's first day, so
+ *    the series doesn't step at the seam.
  */
 
 export interface McapAggregateInput {
@@ -41,6 +50,8 @@ export interface McapAggregateInput {
   stableTotal?: Map<string, number>;
   /** date → BTC close in USD, for the BTC ÷ USDT dominance ratio; optional. */
   btcClose?: Map<string, number>;
+  /** date → summed market cap (USD) of the wide non-stablecoin universe (includes BTC and ETH); optional. */
+  universeNonStable?: Map<string, number>;
   /** Max age in days of a forward-filled market cap (default 14). */
   ffillDays?: number;
 }
@@ -115,13 +126,14 @@ export function forwardFiller(series: Map<string, number>, maxAge: number): (dat
 }
 
 export function aggregateMcaps(input: McapAggregateInput): McapAggregateRow[] {
-  const { dates, mcapsById, stableIds, stableTotal, btcClose } = input;
+  const { dates, mcapsById, stableIds, stableTotal, btcClose, universeNonStable } = input;
   const ffillDays = input.ffillDays ?? 14;
   const fill = new Map([...mcapsById].map(([id, m]) => [id, forwardFiller(m, ffillDays)]));
   const fillStableTotal = stableTotal ? forwardFiller(stableTotal, ffillDays) : null;
+  const fillUniverse = universeNonStable ? forwardFiller(universeNonStable, ffillDays) : null;
   let lastRatio = 1; // DefiLlama total ÷ tracked stable sum, last date both were known
 
-  const raw = dates.map((date) => {
+  const tracked = dates.map((date) => {
     let nonStable = 0;
     let tracked = 0;
     const val = new Map<string, number>();
@@ -140,7 +152,24 @@ export function aggregateMcaps(input: McapAggregateInput): McapAggregateRow[] {
     } else if (fillStableTotal) {
       stables = tracked * lastRatio;
     }
-    return { date, nonStable, stables, val };
+    return { date, nonStable, stables, val, universe: fillUniverse?.(date) };
+  });
+
+  // Registry-only days (before the universe starts, or a universe outage
+  // past the forward-fill bound): scale the non-BTC part by the universe ÷
+  // registry ratio of the alts on the universe's first day.
+  const seam = tracked.find((r) => r.universe !== undefined && r.val.get("btc") !== undefined);
+  const altScale = (() => {
+    if (!seam) return 1;
+    const btc = seam.val.get("btc")!;
+    const ratio = (seam.universe! - btc) / (seam.nonStable - btc);
+    return Number.isFinite(ratio) && ratio > 0 ? ratio : 1;
+  })();
+  const raw = tracked.map((r) => {
+    if (r.universe !== undefined) return { ...r, nonStable: r.universe };
+    const btc = r.val.get("btc");
+    if (!seam || btc === undefined) return r;
+    return { ...r, nonStable: btc + (r.nonStable - btc) * altScale };
   });
 
   const stablesByDate = new Map(raw.map((r) => [r.date, r.stables]));

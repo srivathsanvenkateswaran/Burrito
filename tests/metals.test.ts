@@ -394,7 +394,7 @@ describe("class chart membership", () => {
   });
   test("class prose overrides the Bitcoin default", () => {
     const silver = { id: "silver", symbol: "XAG", name: "Silver", class: "commodity" as const };
-    assert.match(chartText(chartBySlug("price")!, silver).explanation[0], /^Silver is charted from COMEX futures/);
+    assert.match(chartText(chartBySlug("price")!, silver).explanation[0], /^Silver is charted at its spot price/);
     // gold's longer history has its own text, ahead of the class text
     const gold = { id: "gold", symbol: "XAU", name: "Gold", class: "commodity" as const };
     assert.match(chartText(chartBySlug("price")!, gold).explanation[0], /^Gold's daily series runs from June 1968/);

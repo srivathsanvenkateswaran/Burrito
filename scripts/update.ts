@@ -1,22 +1,34 @@
 /**
- * Daily append job — run by GitHub Actions cron (or manually).
- * Fetches the candles missing since the stored series ends, preferring
- * Binance (vision mirror, then api.binance.com) with blockchain.info as a
- * close-only fallback. Days previously filled from blockchain.info are
- * refetched from Binance whenever it answers, so OHLCV self-heals after an
- * outage.
+ * Daily BTC update — run by GitHub Actions cron (or manually).
+ *
+ * Refetches the last REFRESH_DAYS days (or from the first close-only row
+ * since the Binance listing, if older) and rebuilds them from Coin Metrics'
+ * reference close plus Binance candles rescaled to it (lib/referenceSeries
+ * .ts). The window heals two kinds of provisional row: the newest day, which
+ * usually has no Coin Metrics close yet at 00:30 UTC and is stored as the raw
+ * Binance candle, and close-only days written while Binance was unreachable.
+ * If both sources fail, blockchain.info's daily average is the last resort
+ * for days after the stored series ends.
  */
 import {
   BINANCE_BTC_LISTING,
   fetchBinanceDaily,
-  firstCloseOnlyDate,
   fetchBlockchainInfoDaily,
+  fetchCoinMetricsPrice,
+  firstCloseOnlyDate,
   lastClosedUtcDate,
   mergeRows,
   readSeries,
   writeSeries,
   type DailyRow,
 } from "./lib/marketData";
+import { composeReferenceSeries } from "./lib/referenceSeries";
+
+const REFRESH_DAYS = 10;
+
+function shiftDate(date: string, days: number): string {
+  return new Date(Date.parse(`${date}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+}
 
 async function main() {
   const existing = readSeries("BTC");
@@ -25,27 +37,43 @@ async function main() {
   const lastStored = existing.rows.at(-1)!.date;
   const cutoff = lastClosedUtcDate();
   const closeOnlyFrom = firstCloseOnlyDate(existing.rows, BINANCE_BTC_LISTING);
-  if (lastStored >= cutoff && !closeOnlyFrom) {
-    console.log(`BTC already current through ${lastStored}; nothing to do.`);
-    return;
+  const refreshFrom = shiftDate(lastStored, -REFRESH_DAYS);
+  const fetchFrom = closeOnlyFrom && closeOnlyFrom < refreshFrom ? closeOnlyFrom : refreshFrom;
+  if (closeOnlyFrom) console.log(`BTC has close-only rows from ${closeOnlyFrom}; refetching them.`);
+  console.log(`BTC stored through ${lastStored}; rebuilding from ${fetchFrom} through ${cutoff}…`);
+
+  let candles: DailyRow[] = [];
+  try {
+    candles = await fetchBinanceDaily("BTCUSDT", fetchFrom);
+  } catch (err) {
+    console.warn(`Binance unavailable (${err}); days without candles will be close-only.`);
+  }
+  let reference = new Map<string, number>();
+  try {
+    reference = await fetchCoinMetricsPrice("btc", fetchFrom);
+  } catch (err) {
+    console.warn(`Coin Metrics unavailable (${err}); new days keep the raw Binance close for now.`);
   }
 
-  const fetchFrom = closeOnlyFrom && closeOnlyFrom < lastStored ? closeOnlyFrom : lastStored;
-  if (closeOnlyFrom) console.log(`BTC has close-only fallback rows from ${closeOnlyFrom}; refetching them.`);
-  console.log(`BTC stored through ${lastStored}; fetching from ${fetchFrom} through ${cutoff}…`);
-
-  let fresh: DailyRow[];
-  try {
-    fresh = await fetchBinanceDaily("BTCUSDT", fetchFrom);
-  } catch (err) {
-    console.warn(`Binance unavailable (${err}); using blockchain.info.`);
+  // Stored rows are the fallback candles: rescaling an already-composed row
+  // to its own reference close leaves it unchanged, and a provisional raw
+  // Binance row gets rescaled once its reference close appears.
+  const stored = existing.rows.filter((r) => r.date >= fetchFrom);
+  let fresh = composeReferenceSeries(reference, mergeRows(stored, candles), fetchFrom);
+  if (candles.length === 0 && reference.size === 0) fresh = [];
+  if (fresh.length === 0) {
+    console.warn("Binance and Coin Metrics both failed; using blockchain.info daily averages.");
     const all = await fetchBlockchainInfoDaily();
     fresh = all.filter((r) => r.date > lastStored);
   }
 
   const rows = mergeRows(existing.rows, fresh).filter((r) => r.date <= cutoff);
   writeSeries({ ...existing, updatedAt: new Date().toISOString(), rows });
-  console.log(`Appended ${rows.length - existing.rows.length} row(s); now through ${rows.at(-1)!.date}.`);
+  const refLast = [...reference.keys()].sort().at(-1) ?? "none";
+  console.log(
+    `Appended ${rows.length - existing.rows.length} row(s); now through ${rows.at(-1)!.date} ` +
+      `(reference close through ${refLast}).`,
+  );
 }
 
 main().catch((err) => {

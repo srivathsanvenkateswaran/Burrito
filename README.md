@@ -134,9 +134,9 @@ $0/month running cost carries over unchanged from the old Vercel hosting.
 | Source | Used for |
 |---|---|
 | [Binance](https://binance.com) (spot + futures) | daily OHLCV for 27 coins, open interest, long/short |
-| [Coin Metrics community API](https://coinmetrics.io/community-network-data/) | market caps, on-chain metrics (MVRV, addresses, fees, exchange flows) |
+| [Coin Metrics community API](https://coinmetrics.io/community-network-data/) | BTC's daily close (USD reference rate), circulating market caps for the tracked coins and the top-150 universe behind dominance, altseason and breadth, on-chain metrics (MVRV, addresses, fees, exchange flows) |
 | [blockchain.com](https://www.blockchain.com/explorer/api) | hash rate, miner revenue, BTC network stats |
-| [Yahoo Finance](https://finance.yahoo.com) | daily OHLCV + adjusted close for 27 equities and 3 indices, full listing history |
+| [Yahoo Finance](https://finance.yahoo.com) | daily OHLCV + adjusted close for 27 equities and 3 indices, full listing history; GLD and SLV for gold and silver spot |
 | [Nasdaq.com](https://www.nasdaq.com) | equity/index OHLCV fallback when Yahoo rate-limits (10-year window) |
 | [Cboe](https://www.cboe.com) | S&P 500 close-only history fallback, 1975 onward |
 | [Naver Finance](https://finance.naver.com) | Samsung Electronics (005930) daily OHLCV in KRW |
