@@ -5,14 +5,13 @@
  * closed UTC candles are stored.
  */
 import {
+  BINANCE_BTC_LISTING,
   fetchBinanceDaily,
   fetchBlockchainInfoDaily,
   lastClosedUtcDate,
   mergeRows,
   writeSeries,
 } from "./lib/marketData";
-
-const BINANCE_BTC_LISTING = "2017-08-17";
 
 async function main() {
   console.log("Backfilling BTC/USD daily history…");

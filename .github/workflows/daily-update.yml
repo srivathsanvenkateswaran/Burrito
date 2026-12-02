@@ -82,6 +82,15 @@ jobs:
           git commit -m "data: daily update $(date -u +%F)"
           git push
 
+      # Runs after the commit so whatever did update still lands (and the
+      # deploy job, which runs on `always()`, still ships it), but a series
+      # that stopped updating turns the run red. The fetchers log-and-skip on
+      # per-asset errors, which is how the alts sat frozen for 2.5 months
+      # behind a green check.
+      - name: Fail on stale data
+        if: ${{ !cancelled() }}
+        run: npm run data:check
+
   deploy:
     needs: update
     # Always attempt this, even when `update` exited early on "No data

@@ -20,8 +20,11 @@ export type FallbackSource =
   | { kind: "cboe"; file: "SPX_History.csv" } // close-only, 1975+
   | { kind: "yahoo"; symbol: string };
 
+/** Non-Binance candles for a coin whose Binance pair halted (see fetchCryptoDaily). */
+export type CryptoFallbackSource = { kind: "kraken"; pair: string };
+
 export type PriceSource =
-  | { kind: "binance"; symbol: string } // e.g. "SOLUSDT"
+  | { kind: "binance"; symbol: string; fallback?: CryptoFallbackSource } // e.g. "SOLUSDT"
   | { kind: "yahoo"; symbol: string; fallback?: FallbackSource } // "AAPL", "^GSPC", "005930.KS"
   | { kind: "naver"; symbol: string; fallback?: FallbackSource } // "005930"
   | { kind: "none" }; // mcap/supply-only assets
@@ -170,7 +173,9 @@ export const ASSETS: AssetDef[] = [
     ...CRYPTO,
     sector: "Layer 1",
     about: "Layer 1 integrated with Telegram's messenger for mini-apps and payments.",
-    price: binance("TONUSDT"),
+    // Binance halted TONUSDT on 2026-06-30 (exchangeInfo status "BREAK"); the
+    // series continues from Kraken's TON/USD book after that date.
+    price: { kind: "binance", symbol: "TONUSDT", fallback: { kind: "kraken", pair: "TONUSD" } },
     coinmetrics: null,
   },
   {

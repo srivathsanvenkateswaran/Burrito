@@ -7,7 +7,7 @@
  */
 import { CRYPTO_TRADEABLE } from "./lib/assets";
 import {
-  fetchBinanceDaily,
+  fetchCryptoDaily,
   lastClosedUtcDate,
   writeSeries,
 } from "./lib/marketData";
@@ -23,10 +23,10 @@ async function main() {
   console.log(`Backfilling ${assets.length} assets through ${cutoff}…`);
 
   for (const asset of assets) {
-    const pair = asset.price.kind === "binance" ? asset.price.symbol : null;
-    if (!pair) continue;
+    if (asset.price.kind !== "binance") continue;
+    const pair = asset.price.symbol;
     try {
-      const fetched = await fetchBinanceDaily(pair, EARLIEST_START);
+      const { rows: fetched } = await fetchCryptoDaily(asset.price, EARLIEST_START, cutoff);
       const rows = fetched.filter((r) => r.date <= cutoff);
       if (rows.length === 0) {
         console.warn(`${asset.id}: no candles returned for ${pair}; skipping.`);

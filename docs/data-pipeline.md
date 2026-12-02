@@ -11,8 +11,8 @@ site redeploys. This page documents each link in that chain.
 
 ## The daily loop
 
-1. `data:update` — append yesterday's closed candle for BTC (Binance, blockchain.info fallback)
-2. `data:assets` — same for the other 26 tracked coins
+1. `data:update` — append yesterday's closed candle for BTC (Binance, blockchain.info fallback; close-only fallback days are refetched from Binance once it answers)
+2. `data:assets` — same for the other 26 tracked coins (TON continues from Kraken since Binance halted TONUSDT)
 3. `data:external` — Fear & Greed, DXY (Yahoo), Fed balance sheet (FRED)
 4. `data:fred` — 24 US macro series
 5. `data:mcaps` — market caps (Coin Metrics + CoinGecko supply estimates)
@@ -28,6 +28,11 @@ site redeploys. This page documents each link in that chain.
 15. `data:compute-onchain` — Bitcoin on-chain derived metrics
 16. `docs:generate` — chart reference + daily [[snapshot]] regenerated
 17. git commit → GitHub Actions deploys the static export to Cloudflare Workers
+18. `data:check` — staleness guard: fails the run when any full-suite or summary asset's
+    raw series is more than 4 days (crypto) or 5 days (equities/indices; Samsung 8 for KRX
+    holidays) behind the newest BTC candle. It runs after the commit, so partial updates
+    still land and deploy, but the run goes red. Stale Binance futures files are printed as
+    warnings only.
 
 A missed day self-heals: every fetcher requests *everything since its last stored candle*.
 A **separate** `backfill-equities.yml` workflow (manual trigger only) re-runs the equity
@@ -38,8 +43,9 @@ full-history backfill from a GitHub-hosted (US) runner, where Yahoo answers inst
 
 | Source | Provides | Caveat |
 |---|---|---|
-| Binance spot | daily OHLCV, 27 assets + SOL | listings start 2017+ (SOL 2020-08-11); pre-2017 BTC from blockchain.info (close-only) |
-| Binance futures | OI, long/short | **only 30 days retro** — burrito accumulates history forward from July 2026 |
+| Binance spot | daily OHLCV, 27 assets + SOL | listings start 2017+ (SOL 2020-08-11); pre-2017 BTC from blockchain.info (close-only). Fetched from `data-api.binance.vision` (public market-data mirror) first, `api.binance.com` second: the latter returns **HTTP 451 to US IPs**, including GitHub-hosted runners, which froze every alt from 2026-09-14 to 2026-12-01 |
+| Kraken | TON/USD daily OHLCV after 2026-06-30 | Binance halted TONUSDT (status `BREAK`); Kraken volume is far smaller than Binance's was, so TON's volume steps down at the seam |
+| Binance futures | OI, long/short | **only 30 days retro** — burrito accumulates history forward from July 2026. `fapi.binance.com` also returns 451 to US runners and has no unblocked mirror, so the cron cannot update these; history after 2026-07-04 only exists where a non-US run filled the trailing 30 days |
 | Coin Metrics (community) | mcaps, MVRV, addresses, fees, exchange flows | free tier lacks SOPR/CDD/HODL; realized cap derived as mcap ÷ MVRV |
 | CoinGecko | supply snapshots | mcaps for SOL/AVAX/TON/etc. are **estimates**: current supply × historical price |
 | Yahoo Finance | daily OHLCV + adjusted close for all 27 equities and 3 indices, full listing history | **429s from non-US IPs**, including this repo's local dev; GitHub-hosted runners are US-Azure IPs and work — see [[faq]] |
@@ -74,7 +80,8 @@ recompute without refetching. The site is fully static — visitors never hit an
 
 ## Known gaps
 
-Tracked in the open: TON's Binance feed ended June 2026 (delisting — flagged "stale");
+Tracked in the open: TON's Binance feed ended June 2026 (pair halted; continued from Kraken);
+Binance futures OI/long-short cannot update from US runners (gap 2026-07-05 → 2026-11-02);
 MKR retired after the Sky migration; total market cap is the sum of ~31 tracked assets
 (reads a few points different from CoinMarketCap's all-coin total). ~24 ITC-catalog charts
 are unbuildable without paid data (Santiment social, X/YouTube history, CDD/SOPR family).

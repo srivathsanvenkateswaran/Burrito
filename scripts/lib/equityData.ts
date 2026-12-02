@@ -13,7 +13,7 @@
  * 429/5xx/network errors twice with backoff. A failure is thrown to the
  * caller, which must treat it per symbol (warn and keep the stale file).
  */
-import type { AssetDef, FallbackSource, PriceSource } from "./assets";
+import type { AssetDef, CryptoFallbackSource, FallbackSource, PriceSource } from "./assets";
 import { lastClosedUtcDate, type DailyRow } from "./marketData";
 
 export const BROWSER_UA =
@@ -309,7 +309,7 @@ export interface FetchResult {
   source: string;
 }
 
-type Source = PriceSource | FallbackSource;
+type Source = PriceSource | FallbackSource | CryptoFallbackSource;
 
 /**
  * Smallest Yahoo range that covers the window back to `since`. Yahoo takes a
@@ -353,7 +353,8 @@ async function fetchFromSource(src: Source, def: AssetDef, opts: FetchOptions): 
         to,
       );
     case "binance":
-      throw new Error(`${def.id}: binance-fed assets are handled by update-assets/backfill-assets`);
+    case "kraken":
+      throw new Error(`${def.id}: crypto assets are handled by update-assets/backfill-assets`);
     case "none":
       throw new Error(`${def.id}: no price source`);
   }

@@ -25,6 +25,7 @@
     "data:compute-onchain": "tsx scripts/compute-onchain.ts",
     "data:fred": "tsx scripts/fetch-fred.ts",
     "data:derivs": "tsx scripts/fetch-derivs.ts",
+    "data:check": "tsx scripts/check-freshness.ts",
     "docs:generate": "tsx scripts/generate-docs.ts",
     "test": "tsx --test tests/**/*.test.ts",
     "preview:cf": "wrangler dev",
