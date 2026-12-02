@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { CHARTS, chartBySlug } from "@/lib/charts";
-import { chartText } from "@/lib/chartText";
+import { chartText, hasChartsPage } from "@/lib/chartText";
 import { assetChartSlugs, PAGE_ASSETS, toChartAsset } from "@/lib/assets";
 import { TOOLS } from "@/lib/tools/registry";
 
@@ -15,6 +15,8 @@ interface Entry {
   description: string;
   /** Set on asset and asset×chart entries; used to rank an exact ticker match first. */
   symbol?: string;
+  /** The asset's name on asset×chart entries, whose titles carry only the ticker ("gold rate hike" → XAU). */
+  name?: string;
 }
 
 const PAGE_ENTRIES: Entry[] = [
@@ -31,12 +33,11 @@ const PAGE_ENTRIES: Entry[] = [
   { href: "/docs/faq", title: "FAQ", category: "Docs", description: "Why numbers differ, update cadence, licensing." },
 ];
 
-const CHART_ENTRIES: Entry[] = CHARTS.map((c) => ({
-  href: `/charts/${c.slug}`,
-  title: c.title,
-  category: c.category,
-  description: c.description,
-}));
+// the /charts/* pages, with {name}/{symbol} resolved to Bitcoin as those pages do
+const CHART_ENTRIES: Entry[] = CHARTS.filter(hasChartsPage).map((c) => {
+  const text = chartText(c);
+  return { href: `/charts/${c.slug}`, title: text.title, category: c.category, description: text.description };
+});
 
 /** Rank: exact symbol match > title prefix > title substring > category > description. 0 = no match. */
 function score(entry: Entry, q: string): number {
@@ -48,7 +49,7 @@ function score(entry: Entry, q: string): number {
   let total = 0;
   for (const w of words) {
     if (t.startsWith(w)) total += 100;
-    else if (t.includes(w)) total += 50;
+    else if (t.includes(w) || entry.name?.toLowerCase().includes(w)) total += 50;
     else if (entry.category.toLowerCase().includes(w)) total += 25;
     else if (entry.description.toLowerCase().includes(w)) total += 10;
     else return 0; // every word must match somewhere
@@ -87,6 +88,7 @@ export default function SearchPalette({ suiteIds }: { suiteIds: string[] }) {
           category: a.sector,
           description: text.description,
           symbol: a.symbol,
+          name: a.name,
         });
       }
       return assetEntry;

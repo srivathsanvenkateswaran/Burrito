@@ -657,6 +657,25 @@ export const CHARTS: ChartDef[] = [
     ]),
   },
   {
+    slug: "monthly-returns",
+    title: "Monthly Returns",
+    category: "Returns",
+    scope: "asset",
+    description: "Month-by-month close-to-close returns across the full history.",
+    explanation: [
+      "Each cell is one month's return, measured close-to-close from the prior month's final daily close. Green months closed up, red months closed down, and the color intensity scales with the size of the move (saturating at ±30%).",
+      "Scanning columns reveals crypto's seasonal folklore and how real it is: October (\"Uptober\") and November have historically skewed green, September has skewed red, and the strongest months cluster in Q4. Scanning rows shows each year's character at a glance — the relentless green of 2013 and 2017, the almost unbroken red of 2018 and 2022.",
+      "Seasonality in crypto is a weak effect layered on top of the cycle: a September in a raging bull market is still more likely green than an October in a deep bear. Use this as context, not as a signal on its own.",
+      PHASE_FILTER,
+    ],
+    explanationByClass: forEquities([
+      "Each cell is one month's return, measured close-to-close from the prior month's final daily close. Green months closed up, red months closed down, and the color intensity scales with the size of the move (saturating at ±30%).",
+      "Scanning columns shows the equity seasonal folklore and how real it is: September has been the weakest month for US stocks on average, November through January among the strongest (the year-end rally and the January effect), and \"sell in May\" refers to the historically softer May–October half. Scanning rows shows each year's character at a glance — the near-unbroken green of 2017, the red of 2008 and 2022.",
+      "Seasonality is a weak effect layered on top of the trend: a September in a strong bull market is still more likely green than a November in a bear. Use this as context, not as a signal on its own.",
+      PHASE_FILTER,
+    ]),
+  },
+  {
     slug: "monthly-average-roi",
     title: "Monthly Average ROI",
     category: "Returns",
@@ -1739,7 +1758,7 @@ export const CHARTS: ChartDef[] = [
   {
     slug: "btc-vs-dxy",
     title: "BTC vs. DXY",
-    category: "Other",
+    category: "Macro",
     scope: "btc",
     description: "Bitcoin against the US Dollar Index — historically strongly negatively correlated.",
     explanation: [
@@ -1812,25 +1831,6 @@ export const CHARTS: ChartDef[] = [
     explanationByClass: forEquities([
       "The mirror image of Days Since % Decline: the counter resets whenever a single-day gain of at least the chosen size occurs.",
       "Big green days cluster in two regimes: euphoric rallies and violent bear-market bounces — the largest single-day gains in US equity history landed inside the 2008 and 2020 bear markets, not in bull runs. A very tall counter on {symbol} means it has gone a long time without explosive upside, which for a stock usually means a quiet, trending market rather than a depressed one.",
-    ]),
-  },
-  {
-    slug: "monthly-returns",
-    title: "Monthly Returns",
-    category: "Returns",
-    scope: "asset",
-    description: "Month-by-month close-to-close returns across the full history.",
-    explanation: [
-      "Each cell is one month's return, measured close-to-close from the prior month's final daily close. Green months closed up, red months closed down, and the color intensity scales with the size of the move (saturating at ±30%).",
-      "Scanning columns reveals crypto's seasonal folklore and how real it is: October (\"Uptober\") and November have historically skewed green, September has skewed red, and the strongest months cluster in Q4. Scanning rows shows each year's character at a glance — the relentless green of 2013 and 2017, the almost unbroken red of 2018 and 2022.",
-      "Seasonality in crypto is a weak effect layered on top of the cycle: a September in a raging bull market is still more likely green than an October in a deep bear. Use this as context, not as a signal on its own.",
-      PHASE_FILTER,
-    ],
-    explanationByClass: forEquities([
-      "Each cell is one month's return, measured close-to-close from the prior month's final daily close. Green months closed up, red months closed down, and the color intensity scales with the size of the move (saturating at ±30%).",
-      "Scanning columns shows the equity seasonal folklore and how real it is: September has been the weakest month for US stocks on average, November through January among the strongest (the year-end rally and the January effect), and \"sell in May\" refers to the historically softer May–October half. Scanning rows shows each year's character at a glance — the near-unbroken green of 2017, the red of 2008 and 2022.",
-      "Seasonality is a weak effect layered on top of the trend: a September in a strong bull market is still more likely green than a November in a bear. Use this as context, not as a signal on its own.",
-      PHASE_FILTER,
     ]),
   },
 ];

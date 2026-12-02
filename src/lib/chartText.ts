@@ -79,3 +79,12 @@ export function chartsForAsset(cls: AssetClass, opts: { hasHalvings?: boolean } 
   });
 }
 
+/**
+ * True when the chart has a `/charts/<slug>` page: every BTC and market-wide
+ * chart, plus the asset-scoped charts that apply to Bitcoin's class (so not
+ * `stablecoin-supply`). The route, the chart-data build, the sidebar and the
+ * search palette all list `/charts/*` links through this.
+ */
+export function hasChartsPage(def: ChartDef): boolean {
+  return def.scope !== "asset" || chartAppliesTo(def, DEFAULT_CHART_ASSET.class);
+}

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { CATEGORIES, CHARTS, chartBySlug } from "@/lib/charts";
-import { chartText } from "@/lib/chartText";
+import { chartText, hasChartsPage } from "@/lib/chartText";
 import { assetChartSlugs, getAsset, PAGE_ASSETS, toChartAsset } from "@/lib/assets";
 import { TOOLS } from "@/lib/tools/registry";
 
@@ -131,13 +131,13 @@ export default function Sidebar({
               <div className="mb-1 px-3 font-mono text-[10px] uppercase tracking-[0.15em] text-faint">
                 {cat}
               </div>
-              {CHARTS.filter((c) => c.category === cat).map((c) => (
+              {CHARTS.filter((c) => c.category === cat && hasChartsPage(c)).map((c) => (
                 <NavLink
                   key={c.slug}
                   href={`/charts/${c.slug}`}
                   active={pathname === `/charts/${c.slug}`}
                 >
-                  {c.title}
+                  {chartText(c).title}
                 </NavLink>
               ))}
             </div>

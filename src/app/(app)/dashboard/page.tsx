@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { CHARTS } from "@/lib/charts";
+import { chartText, hasChartsPage } from "@/lib/chartText";
 import { loadMetrics } from "@/lib/data";
 import ChartRenderer from "@/components/chart-page/ChartRenderer";
 
@@ -85,19 +86,22 @@ export default function Home() {
           All charts
         </h2>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {CHARTS.map((c) => (
-            <Link
-              key={c.slug}
-              href={`/charts/${c.slug}`}
-              className="rounded-lg border border-line bg-surface/50 p-4 transition-colors hover:border-faint/60 hover:bg-raise"
-            >
-              <div className="font-mono text-[10px] uppercase tracking-[0.15em] text-faint">
-                {c.category}
-              </div>
-              <div className="mt-1 text-sm font-medium text-fg">{c.title}</div>
-              <p className="mt-1 line-clamp-2 text-xs text-muted">{c.description}</p>
-            </Link>
-          ))}
+          {CHARTS.filter(hasChartsPage).map((c) => {
+            const text = chartText(c);
+            return (
+              <Link
+                key={c.slug}
+                href={`/charts/${c.slug}`}
+                className="rounded-lg border border-line bg-surface/50 p-4 transition-colors hover:border-faint/60 hover:bg-raise"
+              >
+                <div className="font-mono text-[10px] uppercase tracking-[0.15em] text-faint">
+                  {c.category}
+                </div>
+                <div className="mt-1 text-sm font-medium text-fg">{text.title}</div>
+                <p className="mt-1 line-clamp-2 text-xs text-muted">{text.description}</p>
+              </Link>
+            );
+          })}
         </div>
       </section>
     </main>

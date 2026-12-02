@@ -14,7 +14,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { ASSETS, FULL_SUITE, type AssetDef } from "./lib/assets";
 import { CHARTS } from "../src/lib/charts";
-import { chartAppliesTo, chartsForAsset } from "../src/lib/chartText";
+import { chartsForAsset, hasChartsPage } from "../src/lib/chartText";
 import { hasMetrics, loadMetrics } from "../src/lib/data";
 import { chartSpec, priceSpec, type ChartSpec } from "../src/lib/chartSpec";
 import type { ChartPageAsset } from "../src/components/chart-page/types";
@@ -85,7 +85,7 @@ const btcDef = ASSETS.find((a) => a.id === "btc");
 if (!btcDef) throw new Error("btc is missing from the asset registry");
 const btc = toChartAsset(btcDef);
 for (const def of CHARTS) {
-  if (def.scope === "asset" && !chartAppliesTo(def, btc.class)) continue;
+  if (!hasChartsPage(def)) continue;
   emit(btc, def.slug);
 }
 
