@@ -814,7 +814,7 @@ export const ASSETS: AssetDef[] = [
     about:
       "Market-cap-weighted index of 500 large US companies; the default benchmark for equities and for BTC's correlation to risk assets.",
     price: { kind: "yahoo", symbol: "^GSPC", fallback: { kind: "cboe", file: "SPX_History.csv" } },
-    origin: "1975-01-02",
+    origin: "1927-12-30",
     benchmark: "ndx",
   },
   {
