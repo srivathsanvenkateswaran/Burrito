@@ -43,7 +43,7 @@ function main() {
     readJson("onchain-bc/utxo-count.json").rows.map((r: any) => [r.date, r.value]),
   );
 
-  // MVRV-Z needs the running std of (mcap − rcap); Puell needs a 365d MA of
+  // MVRV-Z needs the running std of market cap; Puell needs a 365d MA of
   // issuance; thermocap is cumulative miner revenue. One pass in date order.
   const issUsd = cm.map((r) => r.IssTotUSD as number | null);
   const issMa365 = sma(issUsd.map((v) => v ?? 0), 365);
@@ -52,24 +52,28 @@ function main() {
   const hashSma60 = sma(hashRates, 60);
 
   let thermo = 0;
-  let sumDiff = 0;
-  let sumDiffSq = 0;
-  let nDiff = 0;
+  let sumMcap = 0;
+  let sumMcapSq = 0;
+  let nMcap = 0;
   const rows = cm.map((r, i) => {
     const mcap = r.CapMrktCurUSD as number | null;
     const mvrv = r.CapMVRVCur as number | null;
     const rcap = mcap !== null && mvrv !== null && mvrv > 0 ? mcap / mvrv : null;
     const rev = bcRev.get(r.date) ?? (r.IssTotUSD ?? 0) + (r.FeeTotNtv ?? 0) * (r.PriceUSD ?? 0);
     thermo += rev;
+    // MVRV-Z = (market cap − realized cap) ÷ σ(market cap), the standard
+    // definition. σ is the expanding population std of every market cap from
+    // the first priced day up to this one, so past values never look ahead.
     let mvrvZ: number | null = null;
-    if (mcap !== null && rcap !== null) {
-      const diff = mcap - rcap;
-      sumDiff += diff;
-      sumDiffSq += diff * diff;
-      nDiff++;
-      const mean = sumDiff / nDiff;
-      const std = Math.sqrt(Math.max(sumDiffSq / nDiff - mean * mean, 0));
-      mvrvZ = std > 0 ? diff / std : null;
+    if (mcap !== null) {
+      sumMcap += mcap;
+      sumMcapSq += mcap * mcap;
+      nMcap++;
+    }
+    if (mcap !== null && rcap !== null && nMcap > 1) {
+      const mean = sumMcap / nMcap;
+      const std = Math.sqrt(Math.max(sumMcapSq / nMcap - mean * mean, 0));
+      mvrvZ = std > 0 ? (mcap - rcap) / std : null;
     }
     const price = cmPrice(r);
     const feesUsd = r.FeeTotNtv !== null && price !== null ? r.FeeTotNtv * price : null;
