@@ -17,9 +17,12 @@ means estimates where paid platforms have exact figures (some alt market caps).
 
 ## How often does it update?
 
-Once a day, shortly after the UTC daily close (00:30 UTC cron). The footer of every chart
+When you ask it to. The header shows how far behind the data is ("Data through Nov 28 ·
+4 days behind"); **Update** there (or `npm run data:refresh`) fetches everything from the
+last stored day to now and recomputes. You can also tell it to update by itself whenever
+you open Burrito and the data is behind. See [[data-pipeline]]. The footer of every chart
 shows the data-through date. Intraday moves won't appear — by design; this is a
-daily-granularity site.
+daily-granularity app.
 
 ## Is the risk metric financial advice?
 
@@ -71,6 +74,8 @@ Raw price history never changes.
 
 ## Can I use the data / fork the site?
 
-Yes — MIT-licensed code, and the JSON data files are in the repo. The underlying data
+Yes — MIT-licensed code. The data lives in your local database (`npm run sql` queries it,
+`npm run db:backup` exports it as Parquet); the JSON it started from is in the repo's git
+history. The underlying data
 belongs to its sources (Binance, Coin Metrics, FRED, etc.); check their terms before
 commercial use. Attribution appreciated. 🌯

@@ -149,12 +149,12 @@ or an exchange rate.
   IBA and were withdrawn from FRED, ALFRED and the Bundesbank in 2022, and Stooq's download
   sits behind a browser check. The two sources never overlap, so each is checked against
   the World Bank monthly average on the months it covers: Frankfurt sits 0.25% above it
-  and the futures 0.04%, so they are joined unscaled (`data/raw/gold/history-daily.json`
+  and the futures 0.04%, so they are joined unscaled (`raw/gold/history-daily`, series `bundesbank:gold-fix`
   stores the source, the checks and the rows). Monthly and quarterly returns skip the
   period after the gap, and the fan, risk and cycles are fitted on 1968 onward.
 - **Silver** has no free daily source before 2000; its daily suite starts on 2000-08-30.
 - `data:metals-history` also stores the World Bank Pink Sheet monthly *average* prices from
-  1968-04 (`data/raw/{gold,silver}/monthly-history.json`, CC BY 4.0). The `monthly-trend`
+  1968-04 (`raw/{gold,silver}/monthly-history`, series `worldbank:<metal>-monthly`, CC BY 4.0). The `monthly-trend`
   chart uses them only for months with no daily data (silver before August 2000, gold's
   1999–2000 gap).
 - **DXY** has no growth trend (about 120 in 1971, about 105 today), so no log-regression
