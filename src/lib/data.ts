@@ -399,6 +399,8 @@ export interface TaRow {
   date: string;
   close: number;
   drawdown: number | null;
+  /** Day's low vs the highest high so far, % (the high → low measure). */
+  ddIntraday?: number | null;
   vol30: number | null;
   vol60: number | null;
   vol180: number | null;

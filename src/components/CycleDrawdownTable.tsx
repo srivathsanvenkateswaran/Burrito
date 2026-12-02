@@ -1,3 +1,6 @@
+"use client";
+
+import { useState } from "react";
 import type { CycleDrawdown } from "@/lib/cycleStats";
 
 function price(v: number): string {
@@ -14,11 +17,44 @@ function signed(v: number, unit: string, digits = 1): string {
   return `${v >= 0 ? "+" : ""}${v.toFixed(digits)}${unit}`;
 }
 
-/** One row per cycle: peak, trough, depth, duration, recovery and change vs the prior cycle. */
-export default function CycleDrawdownTable({ cycles }: { cycles: CycleDrawdown[] }) {
+const btn = (active: boolean) =>
+  `rounded px-2.5 py-1 font-mono text-xs transition-colors ${
+    active ? "bg-fg text-ink" : "text-muted hover:bg-raise hover:text-fg"
+  }`;
+
+/**
+ * One row per cycle: peak, trough, depth, duration, recovery and change vs the
+ * prior cycle. With `intraday` the table can switch between close-to-close
+ * and high → low measurement.
+ */
+export default function CycleDrawdownTable({
+  cycles: closeCycles,
+  intraday,
+}: {
+  cycles: CycleDrawdown[];
+  intraday?: CycleDrawdown[];
+}) {
+  const [measure, setMeasure] = useState<"close" | "intraday">("close");
+  const hl = measure === "intraday" && intraday !== undefined;
+  const cycles = hl ? intraday : closeCycles;
   const current = cycles.find((c) => c.inProgress);
   return (
     <div className="rounded-xl border border-line bg-surface/50 p-4 shadow-[inset_0_1px_0_rgba(237,227,212,0.04)]">
+      {intraday && (
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <div className="flex gap-0.5 rounded-md bg-ink p-0.5" role="group" aria-label="Drawdown measure">
+            <button type="button" className={btn(!hl)} aria-pressed={!hl} onClick={() => setMeasure("close")}>
+              closes
+            </button>
+            <button type="button" className={btn(hl)} aria-pressed={hl} onClick={() => setMeasure("intraday")}>
+              intraday high → low
+            </button>
+          </div>
+          <span className="font-mono text-[11px] text-faint">
+            {hl ? "highest daily high to lowest daily low; close-only history uses the close" : "daily close to daily close"}
+          </span>
+        </div>
+      )}
       {current && (
         <div className="mb-4 flex flex-wrap gap-x-8 gap-y-2 font-mono text-xs">
           <div>
@@ -50,9 +86,9 @@ export default function CycleDrawdownTable({ cycles }: { cycles: CycleDrawdown[]
           <thead>
             <tr className="text-faint">
               <th className="px-2 py-1 text-left font-medium">peak</th>
-              <th className="px-2 py-1 text-right font-medium">peak close</th>
+              <th className="px-2 py-1 text-right font-medium">{hl ? "peak high" : "peak close"}</th>
               <th className="px-2 py-1 text-left font-medium">trough</th>
-              <th className="px-2 py-1 text-right font-medium">trough close</th>
+              <th className="px-2 py-1 text-right font-medium">{hl ? "trough low" : "trough close"}</th>
               <th className="px-2 py-1 text-right font-medium">max drawdown</th>
               <th className="px-2 py-1 text-right font-medium" title="Change in percentage points vs the prior cycle (positive = shallower)">
                 vs prior
@@ -61,7 +97,7 @@ export default function CycleDrawdownTable({ cycles }: { cycles: CycleDrawdown[]
               <th className="px-2 py-1 text-right font-medium" title="Change in weeks vs the prior cycle">
                 vs prior
               </th>
-              <th className="px-2 py-1 text-right font-medium" title="Days from the peak to the first close above it">
+              <th className="px-2 py-1 text-right font-medium" title={hl ? "Days from the peak to the first high above it" : "Days from the peak to the first close above it"}>
                 back above peak
               </th>
             </tr>

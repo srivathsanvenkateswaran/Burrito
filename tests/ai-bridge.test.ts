@@ -327,7 +327,7 @@ describe("digestSpec: richer block kinds", () => {
     assert.match(text, /cycle in progress since 2025-10-06: day 421, latest close 59,700 on 2026-12-01 = -51\.9% from the peak/);
   });
 
-  test("analogue: per-anchor path stats, the geometric average and the live episode", () => {
+  test("analogue: per-anchor path stats, the arithmetic average and the live episode", () => {
     // 400 calendar days from 2020-01-01; price 100 except a dip after each anchor
     const closes = Array.from({ length: 400 }, (_, i) => (i === 140 ? 50 : i === 390 ? 80 : 100)) as (number | null)[];
     closes[5] = null; // a day without a close
@@ -360,7 +360,7 @@ describe("digestSpec: richer block kinds", () => {
     assert.match(text, /anchor \| date \| anchor close \| d-10 \| low after \(day, date\) \| high after \(day\) \| \+30d \| \+60d \| latest/);
     assert.match(text, /May 2020 \| 2020-05-10 \| 100 \| \+0% \| -50% \(d\+10, 2020-05-20\) \| \+0% \(d\+0\) \| \+0% \| \+0% \| -/);
     assert.match(text, /Jan 2021 \[in progress, today = day 33\] \| 2021-01-01 .* \| \+0% now/);
-    assert.match(text, /geometric average of finished episodes \(n=1\): \+30d \+0% · \+60d \+0% · at d\+33 \+0% vs Jan 2021 \+0%/);
+    assert.match(text, /arithmetic average of finished episodes \(n=1\): \+30d \+0% · \+60d \+0% · at d\+33 \+0% vs Jan 2021 \+0%/);
   });
 
   test("stat tiles and tables render as compact text", () => {

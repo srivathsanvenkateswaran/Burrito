@@ -66,7 +66,7 @@ export const TOOLS: ToolDef[] = [
     assumptions: [
       "Horizons are calendar days. The forward close is the first close on or after the event date plus the horizon.",
       "Moving averages, RSI and the all-time high are computed on the full history; the date window only limits which events are listed.",
-      "Weekly lengths use 7 rows per week for crypto and 5 for stocks and indices, matching the price chart's 20W and 200W lines.",
+      "Weekly averages are taken over weekly closes (Monday to Sunday weeks, so Sunday for crypto and the last trading day for stocks and indices), with the day's close standing in for the week still in progress, matching the price chart's 20W and 200W lines.",
       "RSI is Wilder's. Returns are price-only: no dividends, fees or taxes.",
     ],
   },

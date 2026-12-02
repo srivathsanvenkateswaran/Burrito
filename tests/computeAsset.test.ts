@@ -119,12 +119,12 @@ describe("computeAsset (integration, synthetic 800-row series)", () => {
     assert.ok(Array.isArray(events.piCycle));
 
     const daysSince = JSON.parse(fs.readFileSync(path.join(dir, "days-since.json"), "utf8"));
-    assert.ok(Array.isArray(daysSince.declines) && daysSince.declines.length === 3);
-    assert.ok(Array.isArray(daysSince.gains) && daysSince.gains.length === 3);
+    assert.deepEqual(daysSince.declines.map((d: { threshold: number }) => d.threshold), [10, 20, 25, 30, 40, 50, 60]);
+    assert.deepEqual(daysSince.gains.map((d: { threshold: number }) => d.threshold), [10, 20, 25, 30, 40, 50, 60]);
     assert.equal(daysSince.dates.length, ROW_COUNT);
 
     const roiBands = JSON.parse(fs.readFileSync(path.join(dir, "roi-bands.json"), "utf8"));
-    assert.equal(roiBands.length, 4);
+    assert.deepEqual(roiBands.map((b: { multiple: number }) => b.multiple), [2, 4, 6, 8, 10, 20, 50, 100]);
     for (const band of roiBands) {
       assert.ok(typeof band.multiple === "number");
       assert.equal(band.days.length, ROW_COUNT);

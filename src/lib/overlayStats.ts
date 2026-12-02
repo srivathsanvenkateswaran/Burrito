@@ -33,16 +33,23 @@ function monthStart(startMonth: number): string {
 
 /**
  * A YTD path re-based to start at `startMonth` (1 = January = unchanged): the
- * points from the 1st of that month on, as % change from the first close in
- * the window — the same convention the YTD series use for 1 January.
+ * points from the 1st of that month on, as % change from the price on the 1st,
+ * the same convention the YTD series use for 1 January. That price is the
+ * last close on or before the 1st: the close on the 1st itself when there is
+ * one (crypto), otherwise the previous month's last close, which then gets a
+ * 0% point on the 1st. A path with no close before the 1st starts from its
+ * first close in the window.
  */
 export function rebaseYtd(points: MdPoint[], startMonth: number): MdPoint[] {
   if (startMonth <= 1) return points;
   const from = monthStart(startMonth);
-  const kept = points.filter((p) => p.md >= from);
-  if (kept.length === 0) return [];
-  const base = 1 + kept[0].pct / 100;
-  return kept.map((p) => ({ md: p.md, pct: Number((((1 + p.pct / 100) / base - 1) * 100).toFixed(2)) }));
+  const first = points.findIndex((p) => p.md >= from);
+  if (first === -1) return [];
+  const kept = points.slice(first);
+  const carried = kept[0].md !== from && first > 0;
+  const base = 1 + (carried ? points[first - 1].pct : kept[0].pct) / 100;
+  const out = kept.map((p) => ({ md: p.md, pct: Number((((1 + p.pct / 100) / base - 1) * 100).toFixed(2)) }));
+  return carried ? [{ md: from, pct: 0 }, ...out] : out;
 }
 
 export interface BandPoint {
@@ -132,11 +139,12 @@ export interface DayBandPoint {
  * Average of several day-indexed paths with a ±1σ envelope, on every integer
  * day that all paths cover (and inside [from, to] when given).
  *
- * Multiples are averaged geometrically — mean and σ of ln(multiple), so the
- * line is exp(mean) and the band exp(mean ± σ) — because they are drawn on a
- * log axis and range from 0.1× to 100×; an arithmetic mean would be the
- * largest cycle alone and its lower band could go negative. % paths are
- * averaged arithmetically.
+ * Both multiples and % paths use the arithmetic mean and the population σ
+ * (divide by n), the convention of the reference charts these overlays
+ * reproduce: the average of 2013, 2017 and 2021 peak paths is 0.80
+ * (0.67–0.93) at day 1061 this way. A geometric mean (of ln multiples) would
+ * read 0.78. A lower band that would fall to 0× or below is dropped from the
+ * log-axis chart by the caller; the mean itself is always positive.
  */
 export function averagePaths(
   paths: DayPoint[][],
@@ -151,14 +159,8 @@ export function averagePaths(
   const out: DayBandPoint[] = [];
   for (let d = Math.ceil(start); d <= end; d++) {
     const vals = usable.map((p) => valueAt(p, d)) as number[];
-    if (kind === "multiple") {
-      if (vals.some((v) => v <= 0)) continue;
-      const s = meanStd(vals.map(Math.log))!;
-      out.push({ day: d, mean: Math.exp(s.mean), lo: Math.exp(s.mean - s.std), hi: Math.exp(s.mean + s.std) });
-    } else {
-      const s = meanStd(vals)!;
-      out.push({ day: d, mean: s.mean, lo: s.mean - s.std, hi: s.mean + s.std });
-    }
+    const s = meanStd(vals)!;
+    out.push({ day: d, mean: s.mean, lo: s.mean - s.std, hi: s.mean + s.std });
   }
   return out;
 }

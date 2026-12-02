@@ -10,14 +10,16 @@
  * - indicators (SMA/EMA/RSI/ATH) use the asset's full history, so the first
  *   window row already has a defined moving average; the date window only
  *   filters which events are listed;
- * - weekly lengths convert to rows with 7 rows/week for crypto, 5 for
- *   exchange-traded assets (same rule as the price chart's 20W/200W lines);
+ * - weekly averages are taken over weekly closes (Mon–Sun weeks, the last
+ *   row of each week), with the current row standing in for the close of the
+ *   week in progress (same rule as the price chart's 20W/200W lines);
  * - horizons are calendar days; the forward close is the first row on or
  *   after event date + horizon (so 1d after a Friday equity close is Monday);
  * - an optional cooldown suppresses events within N days of the previous one.
  */
 import { ema, rsi, sma } from "../../../scripts/lib/metrics";
-import { rowsPerWeek, windowIndices } from "./series";
+import { weeklyMa } from "../../../scripts/lib/seriesMath";
+import { windowIndices } from "./series";
 import { distribution, type Distribution } from "./stats";
 
 export const HORIZONS = [
@@ -43,13 +45,22 @@ export interface SeriesInput {
   ppy: number;
 }
 
+/** The moving average an `ma-cross` condition compares against, per row. */
+export function maLine(
+  s: Pick<SeriesInput, "dates" | "close">,
+  cond: { ma: "sma" | "ema"; length: number; unit: "days" | "weeks" },
+): (number | null)[] {
+  const len = Math.max(1, Math.round(cond.length));
+  if (cond.unit === "weeks") return weeklyMa(s.dates, s.close, len, cond.ma);
+  return cond.ma === "sma" ? sma(s.close, len) : ema(s.close, len);
+}
+
 /** Per-row condition state: true / false, or null where the indicator is undefined. */
 export function conditionState(s: SeriesInput, cond: Condition): (boolean | null)[] {
   const n = s.close.length;
   switch (cond.kind) {
     case "ma-cross": {
-      const len = Math.max(1, Math.round(cond.unit === "weeks" ? cond.length * rowsPerWeek(s.ppy) : cond.length));
-      const ma = cond.ma === "sma" ? sma(s.close, len) : ema(s.close, len);
+      const ma = maLine(s, cond);
       return s.close.map((c, i) => {
         const m = ma[i];
         if (m === null) return null;

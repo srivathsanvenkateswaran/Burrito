@@ -623,8 +623,12 @@ export function daysToMultipleByDate(
   multiple: number,
 ): (number | null)[] {
   const out: (number | null)[] = new Array(closes.length).fill(null);
+  // highest close after each row: skips the scan when the target is never reached
+  const maxAfter: number[] = new Array(closes.length).fill(-Infinity);
+  for (let i = closes.length - 2; i >= 0; i--) maxAfter[i] = Math.max(maxAfter[i + 1], closes[i + 1]);
   for (let i = 0; i < closes.length; i++) {
     const target = closes[i] * multiple;
+    if (maxAfter[i] < target) continue;
     for (let j = i + 1; j < closes.length; j++) {
       if (closes[j] >= target) {
         out[i] = daysBetween(dates[i], dates[j]);

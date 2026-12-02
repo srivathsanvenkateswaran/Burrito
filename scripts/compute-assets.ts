@@ -13,6 +13,7 @@ import { ASSETS, CRYPTO_TRADEABLE, STABLES, TRADEABLE } from "./lib/assets";
 import { readSeries } from "./lib/marketData";
 import { aggregateMcaps } from "./lib/mcapAggregates";
 import { fanPosition, quantileFan, sma } from "./lib/metrics";
+import { weeklyMa } from "./lib/seriesMath";
 
 const TAUS = [0.01, 0.05, 0.15, 0.3, 0.5, 0.7, 0.85, 0.95, 0.99];
 const dir = path.join(process.cwd(), "data", "metrics");
@@ -131,7 +132,7 @@ function main() {
       risk = Number(fanPosition(closes[n - 1], todayLevels, TAUS).toFixed(3));
     }
 
-    const sma20w = sma(closes, 140);
+    const sma20w = weeklyMa(rows.map((r) => r.date), closes, 20, "sma");
     const sma200d = sma(closes, 200);
     const sma20d = sma(closes, 20);
     const sma50d = sma(closes, 50);
@@ -360,7 +361,7 @@ function main() {
     const series = readSeries(asset.id);
     if (!series || series.rows.length < 150) continue;
     const closes = series.rows.map((r) => r.close);
-    const s20 = sma(closes, 140);
+    const s20 = weeklyMa(series.rows.map((r) => r.date), closes, 20, "sma");
     const byDate = new Map(
       series.rows.map((r, i) => [
         r.date,

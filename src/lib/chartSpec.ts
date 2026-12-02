@@ -74,6 +74,7 @@ import type { CompositeRiskInput } from "../components/CompositeRiskChart";
 import { onchainRiskSpec, realizedPriceSpec, withRealizedPrice } from "./onchainSpec";
 import type { StatTableColumn, StatTableRow, StatTileDef } from "../components/StatTable";
 import { priceRows, smaDistanceSpec, weeklyStreaksSpec } from "./weeklySpecs";
+import { benchmarkRatio, displayRows, flippeningSpec, runningRoiSpec } from "./returnSpecs";
 import { drawdownFromRollingHigh } from "./weeklyStats";
 
 export interface Threshold {
@@ -174,6 +175,8 @@ export interface CyclePhaseBarsProps {
 
 export interface CycleDrawdownProps {
   cycles: CycleDrawdown[];
+  /** The same cycles measured high → low (daily highs and lows), when the series has them. */
+  intraday?: CycleDrawdown[];
 }
 
 export interface AnalogueProps {
@@ -246,6 +249,7 @@ export interface ChartSpec {
 }
 
 const one = (block: Block): ChartSpec => ({ blocks: [block] });
+const INTRADAY_DD_LABEL = "intraday: low vs highest high";
 const note = (text: string): ChartSpec => one({ kind: "note", props: { text } });
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -261,23 +265,27 @@ function daysSinceSpec(direction: "declines" | "gains", asset: ChartPageAsset): 
   const ds = loadDaysSince(asset.id);
   const groups = ds[direction];
   const priceRows = loadMetrics(asset.id).rows;
-  const colors = ["#e6a144", "#8ba7c9", "#de6b5a"];
+  const colors = ["#e6a144", "#8ba7c9", "#82b57a", "#de6b5a", "#b391bf", "#5fb3b3", "#c9a36b"];
+  const label = (t: number) => `since ${t}% ${direction === "declines" ? "drawdown" : "rally"}`;
+  const keep = displayRows(ds.dates);
   return one({
     kind: "multi-series",
     props: {
       leftLog: true,
+      // three thresholds on by default; the rest are a click away in the legend
+      defaultHidden: groups.filter((g) => ![10, 20, 30].includes(g.threshold)).map((g) => label(g.threshold)),
       series: [
         ...groups.map((g, i) => ({
-          label: `since ${g.threshold}% ${direction === "declines" ? "drop" : "gain"}`,
+          label: label(g.threshold),
           color: colors[i % colors.length],
-          points: ds.dates.map((date, j) => ({ date, value: g.days[j] })),
+          points: ds.dates.flatMap((date, j) => (keep[j] ? [{ date, value: g.days[j] }] : [])),
         })),
         {
           label: `${asset.symbol} price (log, left)`,
           color: "rgba(162,147,130,0.45)",
           scale: "left" as const,
           lineWidth: 1,
-          points: priceRows.map((r) => ({ date: r.date, value: r.close })),
+          points: priceRows.flatMap((r, j) => (ds.dates[j] !== r.date || keep[j] ? [{ date: r.date, value: r.close }] : [])),
         },
       ],
     },
@@ -467,12 +475,7 @@ export function chartSpec(slug: string, asset: ChartPageAsset): ChartSpec | null
       if (!benchId) return note(`No benchmark is configured for ${asset.symbol}.`);
       const benchSymbol =
         loadAssetsSummary().assets.find((a) => a.id === benchId)?.symbol ?? benchId.toUpperCase();
-      const benchRows = loadMetrics(benchId).rows;
-      const benchMap = new Map(benchRows.map((r) => [r.date, r.close]));
-      const common = rows.flatMap((r) => {
-        const b = benchMap.get(r.date);
-        return b ? [{ date: r.date, ratio: r.close / b }] : [];
-      });
+      const common = benchmarkRatio(rows, loadMetrics(benchId).rows);
       if (common.length === 0) {
         return note(`No overlapping history between ${asset.symbol} and ${benchSymbol} yet.`);
       }
@@ -541,15 +544,7 @@ export function chartSpec(slug: string, asset: ChartPageAsset): ChartSpec | null
         },
       });
     case "running-roi":
-      return one({
-        kind: "metric",
-        props: {
-          points: metricPoints(rows, (r) => r.roi1y, "2013-01-01"),
-          color: "#82b57a",
-          height: 460,
-          thresholds: [{ value: 0, color: "rgba(162,147,130,0.5)", label: "breakeven" }],
-        },
-      });
+      return runningRoiSpec(rows);
     case "ytd-roi":
       return one({
         kind: "ytd-roi",
@@ -618,21 +613,38 @@ export function chartSpec(slug: string, asset: ChartPageAsset): ChartSpec | null
     }
     case "price-drawdown-ath": {
       const ta = loadTa(asset.id).rows;
+      const hasIntraday = ta.some((r) => r.ddIntraday != null);
+      // long histories draw weekly closes before the last ten years
+      const keep = displayRows(ta.map((r) => r.date));
+      const shown = new Set(ta.flatMap((r, j) => (keep[j] ? [r.date] : [])));
+      const thin = <T extends { date: string }>(pts: T[]) => pts.filter((p) => shown.has(p.date));
       return one({
         kind: "multi-series",
         props: {
+          // the high → low line is off by default; the legend toggles it
+          defaultHidden: hasIntraday ? [INTRADAY_DD_LABEL] : undefined,
           series: [
             {
               label: "drawdown from ATH",
               color: "#de6b5a",
               type: "area",
-              points: taPoints(ta, (r) => r.drawdown),
+              points: thin(taPoints(ta, (r) => r.drawdown)),
             },
+            ...(hasIntraday
+              ? [
+                  {
+                    label: INTRADAY_DD_LABEL,
+                    color: "#b391bf",
+                    lineWidth: 1,
+                    points: thin(taPoints(ta, (r) => r.ddIntraday ?? null)),
+                  },
+                ]
+              : []),
             {
               label: "drawdown from 52-week high",
               color: "#e6a144",
               lineWidth: 1,
-              points: drawdownFromRollingHigh(ta, 365),
+              points: thin(drawdownFromRollingHigh(ta, 365)),
             },
           ],
           thresholds: [
@@ -881,6 +893,9 @@ export function chartSpec(slug: string, asset: ChartPageAsset): ChartSpec | null
         props: {
           log: true,
           series,
+          // Bitcoin's 2011 top (a 50× round trip within two years) starts hidden,
+          // so the default average is the 2013, 2017 and 2021 cycles
+          defaultHidden: asset.id === "btc" ? series.filter((s) => s.label.startsWith("2011")).map((s) => s.label) : undefined,
           thresholds: [{ value: 1, color: "rgba(162,147,130,0.5)", label: "1× (break even)" }],
           analysis: overlayAnalysis(series, underwater, "avg of prior cycles"),
         },
@@ -890,16 +905,25 @@ export function chartSpec(slug: string, asset: ChartPageAsset): ChartSpec | null
       const d = loadDistributions(asset.id);
       const cycles = cycleDrawdownStats(rows, d.cyclePeaks, d.cycleBottoms);
       if (cycles.length === 0) return note(`No cycle peaks detected for ${asset.symbol} yet.`);
+      const raw = loadAssetDaily(asset.id).rows;
+      const hasRange = raw.some((r) => r.high != null && r.low != null && r.high !== r.low);
+      const intraday = hasRange ? cycleDrawdownStats(raw, d.cyclePeaks, d.cycleBottoms, "intraday") : undefined;
       const labels = cycles.map((c) => (c.inProgress ? `${c.peakDate.slice(0, 4)} (so far)` : c.peakDate.slice(0, 4)));
+      const ddValues = (list: CycleDrawdown[]) => list.map((c) => Number(c.drawdownPct.toFixed(1)));
       return {
         blocks: [
-          { kind: "cycle-drawdown", props: { cycles } },
-          { kind: "heading", props: { text: "max drawdown per cycle, peak close to trough close (%)" } },
+          { kind: "cycle-drawdown", props: intraday && intraday.length === cycles.length ? { cycles, intraday } : { cycles } },
+          { kind: "heading", props: { text: "max drawdown per cycle, peak to trough (%)" } },
           {
             kind: "category-bars",
             props: {
               categories: labels,
-              series: [{ label: "max drawdown", color: "#de6b5a", values: cycles.map((c) => Number(c.drawdownPct.toFixed(1))) }],
+              series: [
+                { label: "closes", color: "#de6b5a", values: ddValues(cycles) },
+                ...(intraday && intraday.length === cycles.length
+                  ? [{ label: "intraday high → low", color: "#b391bf", values: ddValues(intraday) }]
+                  : []),
+              ],
               showValues: true,
               height: 260,
             },
@@ -968,7 +992,8 @@ export function chartSpec(slug: string, asset: ChartPageAsset): ChartSpec | null
     case "roi-bands": {
       const bands = loadRoiBands(asset.id);
       const dates = rows.map((r) => r.date);
-      const colors = ["#82b57a", "#8ba7c9", "#e6a144", "#de6b5a"];
+      const keep = displayRows(dates);
+      const colors = ["#82b57a", "#5fb3b3", "#8ba7c9", "#b391bf", "#e6a144", "#c9a36b", "#de6b5a", "#a29382"];
       // a multiple the asset has never reached in any window (100× for most stocks) draws nothing
       const reached = bands
         .map((b, i) => ({ b, color: colors[i % colors.length] }))
@@ -978,11 +1003,12 @@ export function chartSpec(slug: string, asset: ChartPageAsset): ChartSpec | null
         kind: "multi-series",
         props: {
           rightLog: true,
+          defaultHidden: [], // legend entries toggle the multiples
           series: reached.map(({ b, color }) => ({
             label: `days to ${b.multiple}×`,
             color,
             lineWidth: 1,
-            points: dates.map((date, j) => ({ date, value: b.days[j] })),
+            points: dates.flatMap((date, j) => (keep[j] ? [{ date, value: b.days[j] }] : [])),
           })),
         },
       });
@@ -1589,6 +1615,8 @@ export function chartSpec(slug: string, asset: ChartPageAsset): ChartSpec | null
         },
       });
     }
+    case "flippening-index":
+      return flippeningSpec();
     case "btc-usdt-dominance": {
       // USDT's early caps are a rounding error of the market (<0.005% before Feb 2015)
       const agg = loadMcapAggregates().rows.filter((r) => r.date >= "2015-02-01" && r.btcUsdtDom != null);
