@@ -147,11 +147,19 @@ describe("math batch: YTD base = last close on or before 1 January", () => {
     near(y2026.points.find((p) => p.md === "01-02")!.pct, (jan2 / base - 1) * 100, 1e-9);
   });
 
-  test("BTC keeps its 1 January close base (2026: 88,839)", () => {
+  test("BTC keeps its 1 January close base and reproduces ITC's 2026 tooltips", () => {
     const btc = rawRows("btc");
     const y = ytdPaths(btc).find((x) => x.year === 2026)!;
-    const nov27 = valueOn(btc, "2026-11-27").close;
-    near(y.points.find((p) => p.md === "11-27")!.pct, (nov27 / 88839.04 - 1) * 100, 0.01);
+    const base = valueOn(btc, "2026-01-01").close;
+    near(y.points.find((p) => p.md === "11-27")!.pct, (valueOn(btc, "2026-11-27").close / base - 1) * 100, 1e-9);
+    // ITC tooltips: 0.868 on 05-24 (Kx7sy1Evczk #24), 0.768 on 11-13
+    // (7XTLBzDzOHA #14). ITC's live 0.655 at 58,117.17 implies a base of
+    // 88,728; the Coin Metrics 1 Jan close is 88,684 (−0.05%; Binance's,
+    // used before, 88,839, +0.13%). ±0.001 = the 3-decimal display (±0.0005)
+    // plus that 0.05% base gap on a ~0.87 multiple (0.0004).
+    const at = (md: string) => 1 + y.points.find((p) => p.md === md)!.pct / 100;
+    near(at("05-24"), 0.868, 0.001, "05-24");
+    near(at("11-13"), 0.768, 0.001, "11-13");
   });
 });
 
@@ -240,32 +248,38 @@ describe("math batch: cycle-overlay averages are arithmetic with population σ",
     return (day: number) => avg.find((a) => a.day === day)!;
   }
 
+  /**
+   * ITC shows two decimals, so ±0.005 is display rounding. On top of that,
+   * the 2017 path's base is the 2017-12-17 close: Coin Metrics 19,250.47,
+   * CoinMarketCap (Yahoo BTC-USD) 19,140.80, Binance 18,860.02. ITC's other
+   * BTC headers agree with CoinMarketCap's closes to ≤0.01% (2026 YTD base
+   * 88,728 vs 88,731.98; 1y base 90,384 vs 90,394.31), so the 0.57% CM–CMC
+   * gap on that one day is a source difference. Swapping it in moves each
+   * statistic by: 420 mean +0.0003, lo +0.0007; 1061 mean +0.0017, lo
+   * +0.0010, hi +0.0024. Each tolerance is 0.005 plus that shift, rounded up.
+   */
+  const ITC_PEAK_AVG: [number, "mean" | "lo" | "hi", number, number][] = [
+    [420, "mean", 0.22, 0.006],
+    [420, "lo", 0.19, 0.006],
+    [420, "hi", 0.24, 0.005],
+    [427, "hi", 0.25, 0.01], // 0.2427 with either close: ITC's band is wider here
+    [1061, "mean", 0.8, 0.007],
+    [1061, "lo", 0.67, 0.006],
+    [1061, "hi", 0.93, 0.008],
+  ];
+
   test("ITC's peak average: 0.22 (0.19–0.24) at day 420, 0.80 (0.67–0.93) at day 1061", () => {
-    // Until the data fix lands, re-date the pre-2017 blockchain.info rows by
-    // one day here, which is what the fix does to the raw file.
-    const raw = rawRows("btc");
-    const fixed = !AFTER_DATA_FIX;
-    const prevDay = (d: string) => new Date(Date.parse(`${d}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
-    const rows = fixed
-      ? raw
-      : raw.map((r) => ({ date: r.date < "2017-08-17" ? prevDay(r.date) : r.date, close: r.close }));
-    const at = peakAverage(rows);
-    near(at(420).mean, 0.22, 0.005, "day 420 mean");
-    near(at(420).lo, 0.19, 0.006, "day 420 lo");
-    near(at(420).hi, 0.24, 0.005, "day 420 hi");
-    near(at(427).hi, 0.25, 0.01, "day 427 hi");
-    near(at(1061).mean, 0.8, 0.005, "day 1061 mean");
-    near(at(1061).lo, 0.67, 0.006, "day 1061 lo");
-    near(at(1061).hi, 0.93, 0.005, "day 1061 hi");
+    const at = peakAverage(rawRows("btc"));
+    for (const [day, k, ben, tol] of ITC_PEAK_AVG) near(at(day)[k], ben, tol, `day ${day} ${k}`);
   });
 
-  test("the published event-roi.json gives ITC's day-1061 average", { skip: AFTER_DATA_FIX }, () => {
+  test("the published event-roi.json gives ITC's day-1061 average", () => {
     const ev = json("metrics", "btc", "event-roi.json");
     const paths = ev.peaks
       .filter((p: { label: string }) => ["2013", "2017", "2021"].includes(p.label))
       .map((p: { points: { day: number; pct: number }[] }) => p.points.map((q) => ({ day: q.day, value: 1 + q.pct / 100 })));
     const a = averagePaths(paths, "multiple").find((x) => x.day === 1061)!;
-    near(a.mean, 0.8, 0.005);
+    near(a.mean, 0.8, 0.007);
   });
 });
 
@@ -298,9 +312,12 @@ describe("math batch: weekly moving averages from weekly closes", () => {
     const rows = json("metrics", "btc", "daily.json").rows as { date: string; sma20w: number; sma50w: number; sma200w: number }[];
     near(valueOn(rows, "2023-06-25").sma200w / 26631.66 - 1, 0, 0.005, "200W 2023-06-25");
     near(valueOn(rows, "2026-03-15").sma200w / 58861.36 - 1, 0, 0.005, "200W 2026-03-15");
-    // week of 2026-11-02 (closes Sunday 11-08): TV 50W ≈ 75.5k, 20W ≈ 73.6k
-    near(valueOn(rows, "2026-11-08").sma50w, 75535, 10, "50W week of 11-02");
-    near(valueOn(rows, "2026-11-08").sma20w, 73626, 10, "20W week of 11-02");
+    // Week of 2026-11-02 (closes Sunday 11-08), read off Ben's TradingView
+    // chart: 50W ≈ 75.5k, 20W ≈ 73.6k (j-JVi02_C88 #2, #28). ±0.15%: the
+    // read is to 0.1k (±50, 0.07%), and moving the closes from Binance to
+    // Coin Metrics alone shifted the 50W by 0.06% (75,535 → 75,488).
+    near(valueOn(rows, "2026-11-08").sma50w / 75500 - 1, 0, 0.0015, "50W week of 11-02");
+    near(valueOn(rows, "2026-11-08").sma20w / 73600 - 1, 0, 0.0015, "20W week of 11-02");
   });
 
   test("BTC: 32 weekly closes crossing below the 20W SMA (ITC metric analyzer)", () => {
@@ -317,8 +334,12 @@ describe("math batch: weekly moving averages from weekly closes", () => {
   });
 
   test("gold 200W SMA ≈ ITC's risk-0 level ($3,055.51), not the 1,000-session SMA ($3,013)", () => {
+    // ITC's ladder is stamped 2026-11-23, the date the audit compared
+    // (81PqhlATQSo M1). That risk 0 sits on the 200W SMA is an observation,
+    // not ITC's stated formula: on futures it read +0.25%, on GLD-derived
+    // spot −0.22%.
     const rows = json("metrics", "gold", "daily.json").rows as { date: string; sma200w: number }[];
-    near(valueOn(rows, "2026-11-20").sma200w / 3055.51 - 1, 0, 0.0025);
+    near(valueOn(rows, "2026-11-23").sma200w / 3055.51 - 1, 0, 0.0025);
   });
 });
 
@@ -376,8 +397,8 @@ describe("math batch: days since an X% decline from a resetting peak", () => {
     assert.equal(at(30), 422);
     assert.equal(at(40), 422);
     assert.equal(at(60), 572);
-    // 50%: ITC 422, this rule 410 (a 12-day gap the audit could not close)
-    assert.equal(at(50), 410);
+    // 50%: ITC 422. Binance closes gave 410; Coin Metrics closes give 422.
+    assert.equal(at(50), 422);
   });
 });
 
@@ -412,13 +433,18 @@ describe("math batch: running ROI as a multiple over calendar windows", () => {
     assert.deepEqual(r, [null, null, 3, 2]);
   });
 
-  test("BTC 1y ROI 2026-11-29 = 0.661 (ITC 0.643 at its intraday 58.1k)", () => {
+  test("BTC 1y ROI on 2026-11-30: ITC 0.643 at its live 58,117.17 (Kx7sy1Evczk #10)", () => {
     const btc = rawRows("btc");
     const dates = btc.map((r) => r.date);
+    const i = dates.indexOf("2026-11-30");
     const r = runningRoi(dates, btc.map((r) => r.close), 365);
-    near(r[dates.indexOf("2026-11-29")]!, 0.661, 0.001);
-    // same formula at ITC's price and base: 58,117.17 / the 2025-11-30 close
-    near(58117.17 / valueOn(btc, "2025-11-30").close, 0.643, 0.0005);
+    // runningRoi's base for 11-30 is the 2025-11-30 close; apply it to ITC's price.
+    const base = btc[i].close / r[i]!;
+    assert.equal(base, valueOn(btc, "2025-11-30").close);
+    // ITC's base is 58,117.17 / 0.643 ≈ 90,384, CoinMarketCap's close
+    // (90,394.31). Coin Metrics' 90,607.70 sits 0.24% above it, worth 0.0016
+    // on the multiple; ±0.0025 = that plus the 3-decimal display.
+    near(58117.17 / base, 0.643, 0.0025);
   });
 });
 
@@ -454,16 +480,25 @@ describe("math batch: intraday (high → low) drawdowns", () => {
     near(dd("eth", "2026-06-06"), -69.22, 0.5, "ETH 2026");
     near(dd("eth", "2022-06-18"), -82.54, 0.8, "ETH 2022");
     near(dd("gold", "2026-11-25"), -38.29, 0.5, "gold 2026");
-    near(dd("gold", "2008-10-24"), -33.93, 1.1, "gold 2008 (futures high vs spot)");
+    // 2008: TradingView spot −33.93% high to low (81PqhlATQSo #21). The
+    // GLD-derived low falls on 10-22, so take the deepest 2008 reading. ±1 as
+    // in the data batch's raw-price check of the same move.
+    const gold2008 = (json("metrics", "gold", "ta.json").rows as { date: string; ddIntraday: number }[]).filter((r) =>
+      r.date.startsWith("2008"),
+    );
+    near(Math.min(...gold2008.map((r) => r.ddIntraday)), -33.93, 1, "gold 2008");
   });
 
-  test("cycle table in intraday mode: BTC 2017 −84.1%, 2021 −77.6% (69,000 → 15,476)", () => {
+  test("cycle table in intraday mode: Ben's 2017–18 84% and 2021–22 77% (Ta3ZE0k3XgA #7, #10)", () => {
+    // Same figures and tolerances as the ta.json checks above.
     const raw = rawRows("btc");
     const d = json("metrics", "btc", "distributions.json");
     const c = cycleDrawdownStats(raw, d.cyclePeaks, d.cycleBottoms, "intraday");
     const y2021 = c.find((x) => x.peakDate.startsWith("2021"))!;
-    assert.equal(y2021.peakPrice, 69000);
-    near(y2021.drawdownPct, -77.6, 0.05);
-    near(c.find((x) => x.peakDate.startsWith("2017"))!.drawdownPct, -84.1, 0.05);
+    const y2017 = c.find((x) => x.peakDate.startsWith("2017"))!;
+    const closes = cycleDrawdownStats(raw, d.cyclePeaks, d.cycleBottoms);
+    assert.ok(y2021.peakPrice > closes.find((x) => x.peakDate.startsWith("2021"))!.peakPrice, "intraday peak above the top close");
+    near(y2021.drawdownPct, -77, 0.8, "2021–22");
+    near(y2017.drawdownPct, -84, 0.5, "2017–18");
   });
 });

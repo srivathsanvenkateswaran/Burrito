@@ -119,8 +119,11 @@ Other assets on 2026-11-30 (ITC value, then Burrito):
 
 The seven coins average 0.087 absolute error, and TRX is off by 0.22. Some of it comes from
 history: Burrito's ETH, DOGE and several other series start years after ITC's, which moves
-`lo` and `hi`. Gold on 2026-11-23 reads 0.410 against ITC's 0.404, and on 2024-10-22 reads 0.77
-against 0.688. `tests/cowen-calibration.test.ts` asserts these against the data files.
+`lo` and `hi`. Gold on 2026-11-23 reads 0.413 against ITC's 0.404, and on 2024-10-22 reads 0.77
+against 0.688. The bounds were fitted on COMEX front-month futures (0.410 there); gold is now
+spot derived from GLD, which sits ~0.5% lower and moves the ladder down by the same amount
+(risk 0 at $3,039 against ITC's $3,055.51). `tests/cowen-calibration-price-risk.test.ts`
+asserts these against the data files.
 
 ## What else is published
 

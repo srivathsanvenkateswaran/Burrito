@@ -50,8 +50,8 @@ USDC, DAI) gets a lighter treatment; see the notes below the table.
 | IXIC | Nasdaq Composite | index | Indices | Yahoo, fallback Nasdaq.com | 1971-02-05 | All Nasdaq-listed common stock, broader than the Nasdaq-100. |
 | COIN | Coinbase | equity | Crypto equities | Yahoo, fallback Nasdaq.com | 2021-04-14 (direct listing) | Largest US crypto exchange and custodian for most spot BTC ETFs; a leveraged read on crypto activity. |
 | MSTR | Strategy | equity | Crypto equities | Yahoo, fallback Nasdaq.com | 1998-06-11 | Formerly MicroStrategy; the largest corporate BTC holder, trades as a leveraged BTC proxy. |
-| XAU | Gold | commodity | Metals | Bundesbank Frankfurt fixing to 1998, then Yahoo `GC=F` (COMEX front-month future) | 1968-06-18 daily (no data 1999-01 → 2000-08); futures from 2000-08-30 | Benchmark: S&P 500. |
-| XAG | Silver | commodity | Metals | Yahoo `SI=F` (COMEX front-month future) | 2000-08-30 daily; monthly back to 1968-04 (World Bank) | Benchmark: gold, so its vs-benchmark chart is the silver/gold ratio. |
+| XAU | Gold | commodity | Metals | Bundesbank Frankfurt fixing to 1998, Yahoo `GC=F` (COMEX front-month future) 2000-08-30 → 2004-11-17, then spot derived from the SPDR Gold Trust (GLD price ÷ gold per share) | 1968-06-18 daily (no data 1999-01 → 2000-08) | Benchmark: S&P 500. |
+| XAG | Silver | commodity | Metals | Yahoo `SI=F` (COMEX front-month future) to 2006-04, then spot derived from the iShares Silver Trust (SLV price ÷ silver per share) | 2000-08-30 daily; monthly back to 1968-04 (World Bank) | Benchmark: gold, so its vs-benchmark chart is the silver/gold ratio. |
 | DXY | US Dollar Index | fx | Currencies | Yahoo `DX-Y.NYB` | 1971-01-04 | The dollar against a fixed six-currency basket. No benchmark. |
 
 USDT (stablecoin, `suite: "supply"`) tracks circulating supply only, from DefiLlama, back

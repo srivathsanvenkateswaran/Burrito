@@ -1,6 +1,6 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { composeReferenceSeries, sig7 } from "../scripts/lib/referenceSeries";
+import { composeReferenceSeries, levelRatios, sig7 } from "../scripts/lib/referenceSeries";
 import type { DailyRow } from "../scripts/lib/marketData";
 
 const candle = (date: string, open: number, high: number, low: number, close: number, volumeUsd = 1000): DailyRow => ({
@@ -21,6 +21,36 @@ describe("composeReferenceSeries", () => {
     assert.equal(r.high, 110); // 113.3 / 1.03
     assert.equal(r.low, 90); // 92.7 / 1.03
     assert.equal(r.volumeUsd, 1000); // volume is not rescaled
+  });
+
+  test("wicks follow the venue's seven-day level, not one day's close gap", () => {
+    // The venue sits 1% under the reference all week, except on 01-04, when
+    // its close is 5% under (a fast move around the fixing). Day 01-04's
+    // wicks are scaled by the weekly 1%, not by that day's 5%.
+    const dates = ["2021-01-01", "2021-01-02", "2021-01-03", "2021-01-04", "2021-01-05", "2021-01-06", "2021-01-07"];
+    const ref = new Map(dates.map((d) => [d, 101] as [string, number]));
+    const candles = dates.map((d) => (d === "2021-01-04" ? candle(d, 96.19, 105, 95, 96.19) : candle(d, 100, 102, 98, 100)));
+    const level = levelRatios(ref, candles);
+    assert.equal(level.get("2021-01-04"), 1.01);
+    const r = composeReferenceSeries(ref, candles, "2021-01-01").find((x) => x.date === "2021-01-04")!;
+    assert.equal(r.close, 101);
+    assert.equal(r.high, 106.05); // 105 × 1.01, not 105 × 101/96.19 = 110.25
+    assert.equal(r.low, 95.95);
+  });
+
+  test("candles before `from` count toward the level but are not output", () => {
+    const ref = new Map([
+      ["2021-01-01", 102],
+      ["2021-01-02", 102],
+      ["2021-01-03", 102],
+      ["2021-01-04", 102],
+    ]);
+    const candles = ["2021-01-01", "2021-01-02", "2021-01-03"].map((d) => candle(d, 100, 100, 100, 100));
+    candles.push(candle("2021-01-04", 100, 110, 90, 102 / 1.1));
+    const rows = composeReferenceSeries(ref, candles, "2021-01-04");
+    assert.equal(rows.length, 1);
+    // median of 1.02, 1.02, 1.02, 1.1 → 1.02
+    assert.equal(rows[0].high, 112.2);
   });
 
   test("a day without a candle is close-only with zero volume", () => {

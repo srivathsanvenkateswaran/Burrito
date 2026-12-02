@@ -3,7 +3,7 @@
  *
  * Close: Coin Metrics `PriceUSD` (USD reference rate) from 2010-08-18. Wicks:
  * Binance BTC/USDT candles from 2017-08-17 and Yahoo BTC-USD candles from
- * 2014-09-17 to 2017-08-16, each rescaled to that day's reference close
+ * 2014-09-17 to 2017-08-16, each rescaled to the reference close's level
  * (see lib/referenceSeries.ts). Earlier days are close-only. Only fully
  * closed UTC days are stored.
  */

@@ -117,6 +117,32 @@ describe("data batch: BTC closes are Coin Metrics' USD reference rate", () => {
     near(at("2018-11-20"), 9, 2, "11-20");
   });
 
+  test("wicks keep the exchange prints: TradingView BTCUSD weekly highs and lows within 0.3% (Ta3ZE0k3XgA #36, j-JVi02_C88 #3)", () => {
+    // Candles are rescaled by the venue's 7-day median level against the
+    // reference close, not by one day's close gap. With the one-day ratio the
+    // week of 2021-03-15 read H 61,196 / L 52,897 (+1.0% / −0.6%) because the
+    // 2021-03-14 fixing sat 1.6% above Binance's close.
+    const wk = (from: string) => {
+      const to = new Date(Date.parse(`${from}T00:00:00Z`) + 6 * 86_400_000).toISOString().slice(0, 10);
+      const seg = btc.filter((r) => r.date >= from && r.date <= to);
+      return { h: Math.max(...seg.map((r) => r.high)), l: Math.min(...seg.map((r) => r.low)) };
+    };
+    const tv: [string, number, number][] = [
+      ["2021-03-15", 60583.2, 53236.99],
+      ["2026-03-23", 71981.87, 64955.93],
+      ["2026-06-29", 63938.9, 57736.97],
+    ];
+    for (const [w, h, l] of tv) {
+      nearPct(wk(w).h, h, 0.3, `${w} high`);
+      nearPct(wk(w).l, l, 0.3, `${w} low`);
+    }
+    // 2026-07-20's low (TV 63,694.58) is ~1% under every venue we have, so
+    // only the high is checked.
+    nearPct(wk("2026-07-20").h, 66890.94, 0.3, "2026-07-20 high");
+    const year = btc.filter((r) => r.date >= "2025-11-11" && r.date <= "2026-11-11");
+    nearPct(Math.min(...year.map((r) => r.low)), 57736.97, 0.3, "52-week low");
+  });
+
   test("pre-2017 days carry their own close, with intraday ranges from 2014-09", () => {
     nearPct(close.get("2014-11-15")!, 376.2, 1, "2014-11-15");
     // week of 2015-08-31 on TradingView: H 248.48 L 225.31 C 240.97

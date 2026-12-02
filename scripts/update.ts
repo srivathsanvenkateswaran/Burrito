@@ -22,7 +22,7 @@ import {
   writeSeries,
   type DailyRow,
 } from "./lib/marketData";
-import { composeReferenceSeries } from "./lib/referenceSeries";
+import { composeReferenceSeries, LEVEL_HALF_WINDOW } from "./lib/referenceSeries";
 
 const REFRESH_DAYS = 10;
 
@@ -40,25 +40,28 @@ async function main() {
   const refreshFrom = shiftDate(lastStored, -REFRESH_DAYS);
   const fetchFrom = closeOnlyFrom && closeOnlyFrom < refreshFrom ? closeOnlyFrom : refreshFrom;
   if (closeOnlyFrom) console.log(`BTC has close-only rows from ${closeOnlyFrom}; refetching them.`);
+  // The level ratio is a centred median, so fetch a few days before the
+  // rebuilt window as context.
+  const contextFrom = shiftDate(fetchFrom, -LEVEL_HALF_WINDOW);
   console.log(`BTC stored through ${lastStored}; rebuilding from ${fetchFrom} through ${cutoff}…`);
 
   let candles: DailyRow[] = [];
   try {
-    candles = await fetchBinanceDaily("BTCUSDT", fetchFrom);
+    candles = await fetchBinanceDaily("BTCUSDT", contextFrom);
   } catch (err) {
     console.warn(`Binance unavailable (${err}); days without candles will be close-only.`);
   }
   let reference = new Map<string, number>();
   try {
-    reference = await fetchCoinMetricsPrice("btc", fetchFrom);
+    reference = await fetchCoinMetricsPrice("btc", contextFrom);
   } catch (err) {
     console.warn(`Coin Metrics unavailable (${err}); new days keep the raw Binance close for now.`);
   }
 
   // Stored rows are the fallback candles: rescaling an already-composed row
-  // to its own reference close leaves it unchanged, and a provisional raw
-  // Binance row gets rescaled once its reference close appears.
-  const stored = existing.rows.filter((r) => r.date >= fetchFrom);
+  // to its own reference close leaves it close to unchanged, and a provisional
+  // raw Binance row gets rescaled once its reference close appears.
+  const stored = existing.rows.filter((r) => r.date >= contextFrom);
   let fresh = composeReferenceSeries(reference, mergeRows(stored, candles), fetchFrom);
   if (candles.length === 0 && reference.size === 0) fresh = [];
   if (fresh.length === 0) {

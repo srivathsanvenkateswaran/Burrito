@@ -11,7 +11,7 @@ site redeploys. This page documents each link in that chain.
 
 ## The daily loop
 
-1. `data:update` — rebuild BTC's last 10 days: close = Coin Metrics' USD reference rate (`PriceUSD`), candle = Binance BTC/USDT rescaled to that close; the newest day keeps the raw Binance candle until Coin Metrics publishes it, and blockchain.info is the last resort
+1. `data:update` — rebuild BTC's last 10 days: close = Coin Metrics' USD reference rate (`PriceUSD`), candle = Binance BTC/USDT rescaled by its 7-day median level against that close; the newest day keeps the raw Binance candle until Coin Metrics publishes it, and blockchain.info is the last resort
 2. `data:assets` — same for the other 26 tracked coins (TON continues from Kraken since Binance halted TONUSDT)
 3. `data:external` — Fear & Greed, Fed balance sheet (FRED)
 4. `data:fred` — 24 US macro series
@@ -44,11 +44,11 @@ full-history backfill from a GitHub-hosted (US) runner, where Yahoo answers inst
 
 | Source | Provides | Caveat |
 |---|---|---|
-| Binance spot | daily OHLCV, 27 assets + SOL | listings start 2017+ (SOL 2020-08-11). For BTC only the candle shape is used: each candle is rescaled to Coin Metrics' USD close, because BTC/USDT ran 1.5–6% above USD while USDT traded below par (Oct–Nov 2018). Fetched from `data-api.binance.vision` (public market-data mirror) first, `api.binance.com` second: the latter returns **HTTP 451 to US IPs**, including GitHub-hosted runners, which froze every alt from 2026-09-14 to 2026-12-01 |
+| Binance spot | daily OHLCV, 27 assets + SOL | listings start 2017+ (SOL 2020-08-11). For BTC only the candle shape is used: each candle is rescaled by the 7-day median of Coin Metrics' close ÷ Binance's (one day's gap would move real wicks by up to 12%), because BTC/USDT ran 1.5–6% above USD while USDT traded below par (Oct–Nov 2018). Fetched from `data-api.binance.vision` (public market-data mirror) first, `api.binance.com` second: the latter returns **HTTP 451 to US IPs**, including GitHub-hosted runners, which froze every alt from 2026-09-14 to 2026-12-01 |
 | Kraken | TON/USD daily OHLCV after 2026-06-30 | Binance halted TONUSDT (status `BREAK`); Kraken volume is far smaller than Binance's was, so TON's volume steps down at the seam |
 | Binance futures | OI, long/short | **only 30 days retro** — burrito accumulates history forward from July 2026. `fapi.binance.com` also returns 451 to US runners and has no unblocked mirror, so the cron cannot update these; history after 2026-07-04 only exists where a non-US run filled the trailing 30 days |
 | Coin Metrics (community) | BTC's daily close (`PriceUSD` reference rate, 2010 →); circulating market caps (`CapMrktEstUSD`) for the registry coins and the top-150 universe; MVRV, addresses, fees, exchange flows | CC BY-NC 4.0. Free tier lacks SOPR/CDD/HODL; realized cap derived as mcap ÷ MVRV. `CapMrktEstUSD` starts 2019-06-22: earlier market caps are backcast from `CapMrktCurUSD` (or price) times the first Est/Cur ratio, which keeps XRP's escrow out. `CapMrktCurUSD` alone counted total supply (XRP $94.7B vs $59B circulating) |
-| Yahoo BTC-USD | BTC intraday range 2014-09-17 → 2017-08-16 | candle shape only, rescaled to Coin Metrics' close; before 2014-09 BTC is close-only |
+| Yahoo BTC-USD | BTC intraday range 2014-09-17 → 2017-08-16 | candle shape only, rescaled to Coin Metrics' level (7-day median ratio); before 2014-09 BTC is close-only |
 | Yahoo Finance | daily OHLCV + adjusted close for all 29 equities and 3 indices, the GLD and SLV trusts (gold and silver spot: share price ÷ metal per share, which decays at the 0.40% / 0.50% fee; GLD from 2004-11-18, SLV from 2006-04-28, COMEX front month before that) and DXY, full listing history | **429s from non-US IPs**, including this repo's local dev; GitHub-hosted runners are US-Azure IPs and work — see [[faq]]. Full history is requested with `period1/period2`: `range=max` silently returns weekly/monthly bars. The spoofed-browser UA is throttled first, so a 429 is retried once with a plain UA |
 | World Bank Pink Sheet | gold and silver monthly average prices, 1968-04 onward (`data:metals-history`, one-off) | monthly averages, not closes; CC BY 4.0; used only before the futures history starts (2000-08) |
 | Deutsche Bundesbank | gold 1968-06-18 → 1998-12-30: Frankfurt gold fixing (DEM/kg) ÷ Frankfurt USD fixing (`data:metals-history`, one-off) | series discontinued end-1998; no free daily gold for 1999-01 → 2000-08, so the daily file has a gap there |
