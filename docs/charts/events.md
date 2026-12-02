@@ -19,7 +19,7 @@ Read the average's low and the day it printed with care. Both earlier Bitcoin ca
 
 **Available for:** crypto · indices · metals · DXY
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/roi-after-first-rate-hike)
+[Open in the local app →](http://localhost:3000/charts/roi-after-first-rate-hike)
 
 ## ROI After a September Hike in a Midterm Year
 
@@ -33,7 +33,7 @@ The overlap with the midterm cycle is the reason the chart exists: midterm years
 
 **Available for:** crypto · indices · metals · DXY
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/roi-after-september-midterm-hike)
+[Open in the local app →](http://localhost:3000/charts/roi-after-september-midterm-hike)
 
 ## ROI After the First Rate Cut
 
@@ -45,7 +45,7 @@ A first cut means different things depending on why it came. Cuts that fine-tune
 
 **Available for:** crypto · indices · metals · DXY
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/roi-after-first-rate-cut)
+[Open in the local app →](http://localhost:3000/charts/roi-after-first-rate-cut)
 
 ## ROI Around Major IPOs
 
@@ -59,7 +59,7 @@ The sample is small and the listings sit in very different markets — Facebook 
 
 **Available for:** crypto · indices
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/roi-around-ipo)
+[Open in the local app →](http://localhost:3000/charts/roi-around-ipo)
 
 ## ROI Around Government Shutdowns
 
@@ -73,7 +73,7 @@ Shutdowns themselves rarely change much for markets — the government reopens a
 
 **Available for:** crypto · indices · metals · DXY
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/roi-around-government-shutdown)
+[Open in the local app →](http://localhost:3000/charts/roi-around-government-shutdown)
 
 ## ROI Around Thanksgiving
 
@@ -87,7 +87,7 @@ Thanksgiving is a calendar anchor rather than a cause: it stands in for late Nov
 
 **Available for:** crypto · indices
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/roi-around-thanksgiving)
+[Open in the local app →](http://localhost:3000/charts/roi-around-thanksgiving)
 
 ## Presidential Term ROI
 
@@ -101,4 +101,4 @@ The 'Trump terms' filter puts 2017 and 2025 side by side, the comparison people 
 
 **Available for:** crypto · indices · metals · DXY
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/presidential-term-roi)
+[Open in the local app →](http://localhost:3000/charts/presidential-term-roi)

@@ -17,7 +17,7 @@ Honest framing: the differences are tiny — fractions of a percent against dail
 
 **Available for:** crypto · equities · indices
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/best-day-to-dca)
+[Open in the local app →](http://localhost:3000/charts/best-day-to-dca)
 
 ## Running ROI
 
@@ -31,7 +31,7 @@ Note the diminishing amplitude across cycles: Bitcoin's 1-year multiple peaked n
 
 **Available for:** crypto · equities · indices · metals · DXY
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/running-roi)
+[Open in the local app →](http://localhost:3000/charts/running-roi)
 
 ## YTD ROI
 
@@ -47,7 +47,7 @@ The overlay row adds the average of the selected years, a dashed ±1σ band and 
 
 **Available for:** crypto · equities · indices · metals · DXY
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/ytd-roi)
+[Open in the local app →](http://localhost:3000/charts/ytd-roi)
 
 ## Quarterly Returns
 
@@ -61,7 +61,7 @@ The cycle-year pills keep only election, post-election, midterm or pre-election 
 
 **Available for:** crypto · equities · indices · metals · DXY
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/quarterly-returns)
+[Open in the local app →](http://localhost:3000/charts/quarterly-returns)
 
 ## Monthly Returns
 
@@ -77,7 +77,7 @@ The cycle-year pills keep only election, post-election, midterm or pre-election 
 
 **Available for:** crypto · equities · indices · metals · DXY
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/monthly-returns)
+[Open in the local app →](http://localhost:3000/charts/monthly-returns)
 
 ## Monthly Average ROI
 
@@ -91,7 +91,7 @@ The cycle-year pills keep only election, post-election, midterm or pre-election 
 
 **Available for:** crypto · equities · indices
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/monthly-average-roi)
+[Open in the local app →](http://localhost:3000/charts/monthly-average-roi)
 
 ## Historical Monthly ROI by Year
 
@@ -105,7 +105,7 @@ The cycle-year pills keep only election, post-election, midterm or pre-election 
 
 **Available for:** crypto · equities · indices · metals · DXY
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/historical-monthly-average-roi)
+[Open in the local app →](http://localhost:3000/charts/historical-monthly-average-roi)
 
 ## Average Daily Returns
 
@@ -117,7 +117,7 @@ This is the chart behind "best day to DCA" folklore. The honest reading: differe
 
 **Available for:** crypto · equities · indices
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/average-daily-returns)
+[Open in the local app →](http://localhost:3000/charts/average-daily-returns)
 
 ## Price Drawdown From ATH
 
@@ -131,7 +131,7 @@ The orange line measures the same drop from the highest close of the trailing 52
 
 **Available for:** crypto · equities · indices · metals · DXY
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/price-drawdown-ath)
+[Open in the local app →](http://localhost:3000/charts/price-drawdown-ath)
 
 ## Altcoin Season Index
 
@@ -141,4 +141,4 @@ For each day, the index asks: of the 50 largest coins by circulating market cap 
 
 Alt seasons are the euphoric late phase of bull markets — capital rotating down the risk curve — and they historically cluster just before cycle tops, which makes this as much a warning gauge as a celebration. Membership is decided on each day, so a coin that pumped its way into the top 50 is counted while it is there; a list fixed at today's top 50 would bias the history toward coins that survived.
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/altcoin-season-index)
+[Open in the local app →](http://localhost:3000/charts/altcoin-season-index)

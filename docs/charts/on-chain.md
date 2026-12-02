@@ -17,7 +17,7 @@ Price below realized price means the average holder is underwater, and that has 
 
 The Ethereum panel applies the same arithmetic to ETH. Ethereum's realized price is noisier as a floor: its supply schedule changed twice (fee burning from August 2021, then the 2022 move to proof of stake), and a large share of ETH sits in staking and contracts where it rarely moves, which slows the line. Read it the same way, as the market's average entry, but expect price to spend longer away from it in either direction.
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/realized-price)
+[Open in the local app →](http://localhost:3000/charts/realized-price)
 
 ## On-Chain Risk Composite
 
@@ -29,7 +29,7 @@ The current cycle has no finished top, so its floor and ceiling are fixed consta
 
 Read it like the other 0–1 risk scores on the site. The 2011, 2015, 2018 and 2022 lows all scored under 0.1, and the 2011, 2013, 2017 and early-2021 tops above 0.8. The reference version also includes terminal price and miner cap ÷ thermocap, which need coin-days-destroyed and miner-balance data that are not available for free with full history, so they are left out rather than approximated. Both have read near zero through late 2026, so this five-input average runs about 0.02 above that seven-input version at current levels. It is a valuation gauge, not a timer: it can sit near the floor for months.
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/onchain-risk)
+[Open in the local app →](http://localhost:3000/charts/onchain-risk)
 
 ## MVRV
 
@@ -39,7 +39,7 @@ Realized cap values every coin at the price it last moved on-chain, making it th
 
 Historically, MVRV above ~3.5 marked euphoric tops (2013, 2017, 2021) and dips below 1 marked capitulation bottoms where the average market participant held at a loss. Today's reading near 1.2 sits in the low accumulation band. Realized cap here is derived as market cap ÷ Coin Metrics' MVRV series, since the raw series is paywalled — same number, different arithmetic.
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/mvrv)
+[Open in the local app →](http://localhost:3000/charts/mvrv)
 
 ## MVRV Z-Score
 
@@ -49,7 +49,7 @@ The Z-score version of MVRV: instead of a ratio, it takes the gap between market
 
 The tops of 2011, 2013, 2017 and early 2021 all printed above 7 (10.7 in April 2013, 10.1 in December 2017, 7.2 in February 2021); the November 2021 high reached only 3.5 and the December 2024 one 3.4, so the later tops have come in lower. Readings below 0 marked the deep-value zones of 2011, 2015, 2018 and 2022, when market cap sat under the aggregate cost basis. It's slower and steadier than price-based oscillators because realized cap only moves when coins actually change hands.
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/mvrv-z-score)
+[Open in the local app →](http://localhost:3000/charts/mvrv-z-score)
 
 ## NUPL
 
@@ -59,7 +59,7 @@ NUPL is (market cap − realized cap) ÷ market cap: the fraction of Bitcoin's v
 
 The classic band labels — belief above 0.5, optimism 0.25–0.5, hope/fear around 0–0.25, capitulation below 0 — map cleanly onto past cycles. NUPL is algebraically 1 − 1/MVRV, so the two charts always agree; NUPL just reads more intuitively as "percent of the market that is profit."
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/nupl)
+[Open in the local app →](http://localhost:3000/charts/nupl)
 
 ## Puell Multiple
 
@@ -69,7 +69,7 @@ The Puell Multiple measures miner revenue stress: the USD value of newly issued 
 
 Sub-0.5 readings marked the 2015, 2018 and 2022 bottoms; readings above ~4 flagged tops. Halvings mechanically cut the numerator in half, which is why each halving briefly craters the multiple — the market has historically re-rated price upward over the following year, restoring it.
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/puell-multiple)
+[Open in the local app →](http://localhost:3000/charts/puell-multiple)
 
 ## Stock to Flow (S2F)
 
@@ -79,7 +79,7 @@ Stock-to-flow divides what exists (supply) by what's produced per year (flow). E
 
 The infamous S2F price model (scarcity → price power law) overshot badly after 2021 and is widely considered broken; we chart the ratio itself, which is just arithmetic fact, alongside price for context — scarcity rises on schedule regardless of what price does with it.
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/stock-to-flow)
+[Open in the local app →](http://localhost:3000/charts/stock-to-flow)
 
 ## Supply Issued & Inflation
 
@@ -89,7 +89,7 @@ Two views of new supply: the dollar value of coins issued each day (what miners 
 
 The issuance line in USD is what actually pressures price: it's the daily sell-side flow the market must absorb at worst. Post-2024-halving it runs around $20–30M/day — down from over $50M equivalent at the 2021 cycle's rate.
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/issuance)
+[Open in the local app →](http://localhost:3000/charts/issuance)
 
 ## Ethereum Supply Dynamics vs Bitcoin
 
@@ -99,7 +99,7 @@ BTC's supply follows a fixed asymptote toward 21M — the smooth flattening curv
 
 The contrast is the point: one asset's monetary policy is an algorithm frozen in 2009; the other's is an evolving social agreement. Both charts are plain supply counts — no USD anywhere.
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/supply-eth-btc)
+[Open in the local app →](http://localhost:3000/charts/supply-eth-btc)
 
 ## Address Activity
 
@@ -109,7 +109,7 @@ Active addresses are the closest thing to a daily-users metric that a public led
 
 Divergences are the signal: usage holding firm through a price crash (2019, 2023) has marked durable bottoms, while price rallying on flat activity is the on-chain version of low-volume rallies. Caveats: one entity can control thousands of addresses, and exchange batching distorts levels — trends matter, absolutes don't.
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/address-activity)
+[Open in the local app →](http://localhost:3000/charts/address-activity)
 
 ## Transfer Count Statistics
 
@@ -119,7 +119,7 @@ Two counts: total transactions (every on-chain operation) and transfers (those t
 
 Throughput on Bitcoin's base layer is capacity-bound (~300–700k tx/day), so this chart saturates rather than trends — spikes above the band usually mean fee events (2017, 2023 inscriptions), while collapses mark demand droughts.
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/transfer-count-statistics)
+[Open in the local app →](http://localhost:3000/charts/transfer-count-statistics)
 
 ## Transaction Fees
 
@@ -129,4 +129,4 @@ Fees are the purest demand signal a chain has: what users actually pay for block
 
 The two chains tell different stories: Bitcoin fees spike episodically (bull manias, inscription waves) on an otherwise low base; Ethereum's fee floor is structurally higher from DeFi/NFT activity but has fallen an order of magnitude since L2s absorbed volume. Fee droughts historically coincide with bear-market apathy phases.
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/transaction-fees)
+[Open in the local app →](http://localhost:3000/charts/transaction-fees)

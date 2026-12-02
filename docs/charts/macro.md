@@ -17,7 +17,7 @@ PCE is the Commerce Department's measure of the same thing, and core PCE is the 
 
 The 2021–2023 spike to 9% and its aftermath created the QT regime that defined crypto's last bear market. Inflation returning toward 2% is what allows easing, which is why this unglamorous chart sits upstream of most charts on this site. Grey bands are NBER recessions: inflation tends to peak late in an expansion and fall hardest during and just after a recession.
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/inflation-yoy)
+[Open in the local app →](http://localhost:3000/charts/inflation-yoy)
 
 ## Crude Oil & BTC Priced in Oil
 
@@ -29,7 +29,7 @@ The bottom panel divides Bitcoin's price by the oil price, so it reads as how ma
 
 The note under the chart gives the year-to-date change of both and of the ratio. WTI printed −$37 on 20 April 2020, when storage at the delivery point ran out; that day has no ratio and shows as a gap. FRED's spot series updates several days behind the futures market.
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/oil)
+[Open in the local app →](http://localhost:3000/charts/oil)
 
 ## M1 / M2 Money Supply
 
@@ -39,7 +39,7 @@ M1 is money you can spend now (currency + checking); M2 adds savings and money-m
 
 Bitcoin's entire pitch is legible against this backdrop: a fixed-supply asset priced in an expanding unit. The 2022–2023 stretch was the first meaningful M2 *contraction* since the 1940s — precisely the crypto bear — before growth resumed.
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/money-supply)
+[Open in the local app →](http://localhost:3000/charts/money-supply)
 
 ## BTC vs. Money Supply
 
@@ -51,7 +51,7 @@ Read the M2 line for the long history. M1 has a break in May 2020 (marked): the 
 
 On a log scale the ratio has kept Bitcoin's cycle shape: bull markets add far more than the money supply grows and bear markets give a large share back. Money supply moves a few percent a year, so over any single cycle this chart looks much like the price chart; the gap shows over a decade: M2 grew about 1.8× from 2016 to 2026, and that much is taken out of the price.
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/btc-vs-m1)
+[Open in the local app →](http://localhost:3000/charts/btc-vs-m1)
 
 ## Fed Balance Sheet & ON RRP
 
@@ -61,7 +61,7 @@ Two plumbing gauges: the Fed's total assets (the QE/QT dial) and the overnight r
 
 Net-liquidity thinking (balance sheet minus RRP and the Treasury's account) is why 2023 equities rallied through QT. With RRP empty, QT bites directly — and its end, visible in the balance sheet flattening, is the regime change the QT chart tracks against BTC.
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/fed-liquidity)
+[Open in the local app →](http://localhost:3000/charts/fed-liquidity)
 
 ## Global Net Liquidity
 
@@ -73,7 +73,7 @@ Every input is taken as of the Fed's weekly Wednesday reporting date. The BoJ, P
 
 Bitcoin is drawn on the left log axis (toggle the S&P 500 in the legend). Liquidity's rise from 2020 to a peak near $31 trillion in late 2021 and the drawdown through 2022 line up with the last crypto cycle; the second panel shows the year-over-year change, which is where turning points appear first. The relationship is loose week to week and has held better at the scale of a cycle. Grey bands are NBER recessions.
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/global-net-liquidity)
+[Open in the local app →](http://localhost:3000/charts/global-net-liquidity)
 
 ## Treasury Yield Spreads
 
@@ -83,7 +83,7 @@ When short rates exceed long rates (spread below zero), the curve is inverted: m
 
 The nuance the chart shows: recessions (grey bands) historically start not at inversion but at the re-steepening — when the spread races back above zero as the Fed cuts into weakness. For crypto, the steepening phase has coincided with the liquidity turns that end bear markets.
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/yield-curves)
+[Open in the local app →](http://localhost:3000/charts/yield-curves)
 
 ## 10-Year Treasury Yield
 
@@ -95,7 +95,7 @@ The Nasdaq-100 is overlaid on a log scale (left axis) because long-duration grow
 
 The pattern to look for is the yield turning down near equity lows: falling long yields ease financial conditions and have marked the end of several sell-offs. Yields falling quickly at the same time as stocks, during a recession (grey bands), is the opposite case: a flight to safety. Which one it is depends on whether the 2-year is falling too because the market expects cuts.
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/ten-year-yield)
+[Open in the local app →](http://localhost:3000/charts/ten-year-yield)
 
 ## Fed Funds Rate
 
@@ -107,7 +107,7 @@ The dashed line with dots is the median of the FOMC's own projections for the ra
 
 Bitcoin has lived through one full hiking cycle, and the timing was clear: crypto's 2021 top arrived as hikes were priced in, the bottom as they peaked. The S&P 500 and BTC can be switched on in the legend (log scale, left axis) to compare each cycle's first cut or first hike with what risk assets did next. Grey bands are NBER recessions; the easing cycles that began in January 2001 and September 2007 came shortly before one and did not prevent it.
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/fed-funds-rate)
+[Open in the local app →](http://localhost:3000/charts/fed-funds-rate)
 
 ## Unemployment & Payrolls
 
@@ -119,7 +119,7 @@ For markets the rule of thumb inverts intuition: deteriorating employment histor
 
 The second panel divides JOLTS job openings by the number of unemployed people, the labour-tightness gauge the Fed has leaned on since 2021. Above 1, there are more open jobs than people looking for one, and employers have to compete on wages; the ratio peaked at 2.0 in 2022. A fall back toward 1 cools wage growth without job losses, which is the soft landing; a fall below 1 with unemployment rising is how a slowdown looks in this data. JOLTS starts in December 2000.
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/employment)
+[Open in the local app →](http://localhost:3000/charts/employment)
 
 ## GDP & Debt-to-GDP
 
@@ -129,7 +129,7 @@ Output and the leverage carried against it. Debt-to-GDP crossing 100% and stayin
 
 This is the slowest-moving chart on the site and the one underpinning the longest-horizon Bitcoin thesis: fixed-supply assets as insurance against fiscal dominance. Quarterly data; decades matter here, not months.
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/gdp-and-debt)
+[Open in the local app →](http://localhost:3000/charts/gdp-and-debt)
 
 ## Personal Income & Saving Rate
 
@@ -139,7 +139,7 @@ Real income ex-transfers is the organic earning power of households — one of t
 
 A saving rate scraping historic lows alongside flat real income is the squeezed-consumer signature — historically late-cycle, and part of why discretionary risk appetite (the fuel of alt seasons) has been thin this cycle.
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/personal-income)
+[Open in the local app →](http://localhost:3000/charts/personal-income)
 
 ## Consumer Sentiment (MCSI)
 
@@ -149,7 +149,7 @@ Seven decades of how Americans feel about the economy. The 2022 print was the lo
 
 Sentiment is contrarian at extremes: historic lows have been better buying moments than selling ones, for equities and (in its short history) crypto alike. The interesting divergence is sentiment versus spending — people who feel terrible but keep spending have repeatedly postponed predicted recessions.
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/consumer-sentiment)
+[Open in the local app →](http://localhost:3000/charts/consumer-sentiment)
 
 ## Housing Starts & New Home Sales
 
@@ -159,7 +159,7 @@ Housing is the economy's most interest-rate-sensitive sector and its most reliab
 
 The post-2022 freeze is textbook: 7% mortgages froze both construction and sales. Housing turning up while the Fed still holds tight would be the classic early-recovery divergence to watch for.
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/housing)
+[Open in the local app →](http://localhost:3000/charts/housing)
 
 ## House Prices & Mortgage Rates
 
@@ -169,7 +169,7 @@ The affordability vice: prices (Case-Shiller, left) against the cost of financin
 
 For the macro picture, shelter is the stickiest large component of CPI, so this chart feeds the inflation chart with a ~12-month lag. Falling rates with resilient prices re-ignites the wealth effect; falling prices would be the deflationary tail risk.
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/home-prices-and-mortgages)
+[Open in the local app →](http://localhost:3000/charts/home-prices-and-mortgages)
 
 ## Bank Loans
 
@@ -179,7 +179,7 @@ Credit creation is the economy's private money supply — most money is born as 
 
 Composition matters: business lending leads investment cycles, consumer credit tracks household stress (watch it accelerate late-cycle as savings run out), and real-estate lending is the slow giant that broke in 2008.
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/bank-loans)
+[Open in the local app →](http://localhost:3000/charts/bank-loans)
 
 ## Financial Conditions (NFCI)
 
@@ -189,7 +189,7 @@ The NFCI compresses 105 indicators of risk, credit, and leverage into one weekly
 
 Spikes mark every crisis — 2008 dominating, March 2020 second. For crypto, the regime reading matters most: risk assets rally when conditions loosen (NFCI falling), and the index loosening during 2023's Fed tightening explained that year's "impossible" rally.
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/nfci)
+[Open in the local app →](http://localhost:3000/charts/nfci)
 
 ## High-Yield Credit Spread
 
@@ -201,7 +201,7 @@ Credit tends to move before equities at turning points. Spreads widening while s
 
 FRED only distributes about the last three years of this index (from December 2023) under ICE's licence, so the chart cannot show the 2008 or 2020 spikes. For a long-history read of credit conditions, use the NFCI chart, whose credit sub-index goes back to 1971.
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/high-yield-spread)
+[Open in the local app →](http://localhost:3000/charts/high-yield-spread)
 
 ## Macro Recession Risk
 
@@ -213,7 +213,7 @@ Every input except the yield curve is turned into a 0–1 score by the same rule
 
 The result sits near 0 through expansions and peaked between about 0.5 and 1 in every recession since 1948 except the shallow 1990–91 one, which reached 0.36. In 2023 it rose to about 0.13, as real investment, imports and tax receipts fell year over year and the curve was deeply inverted, without a recession following. The calibration uses NBER's recession dates, which are only known in hindsight, so treat history as a fit rather than a forecast record. For signals that tend to move before a recession, see the leading recession signals chart. Grey bands are NBER recessions.
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/recession-risk)
+[Open in the local app →](http://localhost:3000/charts/recession-risk)
 
 ## Leading Recession Signals
 
@@ -225,7 +225,7 @@ This is a leading gauge, unlike the coincident macro recession risk: half its we
 
 Expect it to be early, late or wrong around shocks and when a single input is distorted (the curve was inverted for two years with no recession). It uses revised data, so past readings look cleaner than they did in real time, especially the Sahm component. The second panel shows each component so you can see which one is driving the reading. Grey bands are NBER recessions.
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/recession-risk-leading)
+[Open in the local app →](http://localhost:3000/charts/recession-risk-leading)
 
 ## Liquidity Risk
 
@@ -237,7 +237,7 @@ Low readings are loose regimes and high readings tight ones; the reference lines
 
 Every scale uses the whole 2004–2026 range, so a new extreme rescales past readings. Funding stress mostly shows the 2007–08 crisis and the March 2020 dash for cash, while the policy rate and yields drive most of the rest. Bitcoin is on the left log axis for comparison: crypto's big rallies have come from loose regimes, and 2022's bear market from the fastest move into a tight one. Grey bands are NBER recessions.
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/liquidity-risk)
+[Open in the local app →](http://localhost:3000/charts/liquidity-risk)
 
 ## Business Cycle Indicator
 
@@ -249,7 +249,7 @@ The macro inputs are the latest figures published by the end of each month, so t
 
 It is a description of the cycle's stage, not a timing tool: the line can stay high for years in a long expansion, and its sharpest falls come once a recession is already under way. Grey bands are NBER recessions.
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/business-cycles)
+[Open in the local app →](http://localhost:3000/charts/business-cycles)
 
 ## Bear Markets & Quantitative Tightening
 
@@ -261,7 +261,7 @@ The pattern this chart is named for: both of Bitcoin's deepest modern bears happ
 
 The current setup is why this chart matters now: the balance sheet stopped shrinking around late 2025 and has begun ticking up — QT2 is effectively over — while BTC sits deep in a drawdown. If the 2019 rhyme holds, this is the part of the cycle where liquidity stops being a headwind. A rhyme, not a law.
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/qt-ending-bear-markets)
+[Open in the local app →](http://localhost:3000/charts/qt-ending-bear-markets)
 
 ## BTC vs. DXY
 
@@ -273,4 +273,4 @@ The big alignments are striking: the 2021 crypto top formed as DXY bottomed, the
 
 BTC is on the log scale (right axis), DXY linear (left). The correlation is a regime, not a law — it weakens in quiet macro periods and tightens when the Fed dominates the narrative.
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/btc-vs-dxy)
+[Open in the local app →](http://localhost:3000/charts/btc-vs-dxy)

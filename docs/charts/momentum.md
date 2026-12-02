@@ -17,7 +17,7 @@ Because ATR widens with volatility, the stop gives more room in wild markets and
 
 **Available for:** crypto · equities · indices
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/supertrend)
+[Open in the local app →](http://localhost:3000/charts/supertrend)
 
 ## RSI (14d)
 
@@ -31,7 +31,7 @@ RSI is a fast momentum gauge, best for timing within a trend. It says nothing ab
 
 **Available for:** crypto · equities · indices · metals · DXY
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/rsi)
+[Open in the local app →](http://localhost:3000/charts/rsi)
 
 ## Monthly Trend Band + RSI
 
@@ -45,7 +45,7 @@ Gold and silver reach back to 1968. Months with no daily data — silver before 
 
 **Available for:** crypto · indices · metals · DXY
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/monthly-trend)
+[Open in the local app →](http://localhost:3000/charts/monthly-trend)
 
 ## Volatility
 
@@ -57,7 +57,7 @@ Volatility clusters: calm periods and violent periods each persist. Historically
 
 **Available for:** crypto · equities · indices · metals · DXY
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/volatility)
+[Open in the local app →](http://localhost:3000/charts/volatility)
 
 ## Golden/Death Crosses
 
@@ -69,7 +69,7 @@ The classical reading — golden bullish, death bearish — is right about half 
 
 **Available for:** crypto · equities · indices · metals · DXY
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/golden-death-crosses)
+[Open in the local app →](http://localhost:3000/charts/golden-death-crosses)
 
 ## Distance From 50W / 200W SMA
 
@@ -83,7 +83,7 @@ The last table looks at reclaims: the first weekly close back above the 50W afte
 
 **Available for:** crypto · indices · metals · DXY
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/sma-distance)
+[Open in the local app →](http://localhost:3000/charts/sma-distance)
 
 ## MACD
 
@@ -95,7 +95,7 @@ The standard signals: MACD crossing its signal line (short-term momentum shifts)
 
 **Available for:** crypto · equities · indices
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/moving-average-convergence-divergence)
+[Open in the local app →](http://localhost:3000/charts/moving-average-convergence-divergence)
 
 ## Bollinger Bands
 
@@ -107,7 +107,7 @@ Two classic reads: the squeeze (unusually narrow bands mark volatility compressi
 
 **Available for:** crypto · equities · indices
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/bollinger-bands)
+[Open in the local app →](http://localhost:3000/charts/bollinger-bands)
 
 ## Pi Cycle Bottom/Top
 
@@ -119,4 +119,4 @@ It is a curve-fit discovery, not a theory — there is no economic reason the ra
 
 **Available for:** crypto · equities · indices
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/pi-cycle-bottom-top)
+[Open in the local app →](http://localhost:3000/charts/pi-cycle-bottom-top)

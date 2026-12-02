@@ -19,7 +19,7 @@ Provenance: the Bitcoin formula was recovered from the risk ladder and chart Ben
 
 **Available for:** crypto · equities · indices · metals · DXY
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/risk)
+[Open in the local app →](http://localhost:3000/charts/risk)
 
 ## Quantile Regression Fan
 
@@ -33,7 +33,7 @@ For Bitcoin the chart also draws the all-data logarithmic regression, a plain le
 
 **Available for:** crypto · equities · indices · metals
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/asymmetric-quantile-regression-fan)
+[Open in the local app →](http://localhost:3000/charts/asymmetric-quantile-regression-fan)
 
 ## Price Color Coded By Risk
 
@@ -45,7 +45,7 @@ This is also the fastest way to sanity-check the risk model itself: red lining u
 
 **Available for:** crypto · equities · indices · metals · DXY
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/risk-colorcoded)
+[Open in the local app →](http://localhost:3000/charts/risk-colorcoded)
 
 ## Time In Risk Bands
 
@@ -57,7 +57,7 @@ Practical use: it calibrates patience. If the sub-0.1 band holds only a small fr
 
 **Available for:** crypto · equities · indices
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/risk-time)
+[Open in the local app →](http://localhost:3000/charts/risk-time)
 
 ## Current Risk Levels
 
@@ -69,7 +69,7 @@ This turns the risk metric into a planning tool: instead of watching the score, 
 
 **Available for:** crypto · equities · indices · metals · DXY
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/risk-levels)
+[Open in the local app →](http://localhost:3000/charts/risk-levels)
 
 ## Short Term Bubble Risk
 
@@ -83,7 +83,7 @@ The lower panel ranks the same extension (in logs) within a trailing four-year w
 
 **Available for:** crypto · equities · indices
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/short-term-bubble-risk)
+[Open in the local app →](http://localhost:3000/charts/short-term-bubble-risk)
 
 ## Risk Dashboard
 
@@ -95,7 +95,7 @@ Below it, every tracked asset gets the same treatment BTC does: price over its 3
 
 This is the screen for relative positioning: which majors are stretched, which are washed out, and whether risk is broadly synchronized (macro-driven markets) or dispersed (rotation markets). Assets marked * have under two years of history — their low and high come from a single partial cycle, so read those risk values loosely.
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/risk-dashboard)
+[Open in the local app →](http://localhost:3000/charts/risk-dashboard)
 
 ## Equity Risk Dashboard
 
@@ -107,4 +107,4 @@ The grouping is by sector — big tech, semiconductors, AI infrastructure and po
 
 Calibration caveat: the low and high are taken per asset, so 0.9 means "close to the most extended that stock has ever been against its own 350-day average", and a company in a secular re-rating can stay there for years. Only the S&P 500 form was checked against ITC's published values. Names marked * have under two years of history — their extremes come from a fragment — and companies that changed shape through a spin-off or SPAC listing (Vertiv, GE Vernova, Constellation Energy) start their series at the relevant listing date.
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/equity-risk-dashboard)
+[Open in the local app →](http://localhost:3000/charts/equity-risk-dashboard)

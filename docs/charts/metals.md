@@ -17,7 +17,7 @@ Read it like any price chart. The ratio rose from fractions of an ounce to a few
 
 The conversion cuts both ways: a ratio target is a dollar target only for a given gold price. If gold rallies, the same 10 ounces is a higher Bitcoin price; if gold falls, a lower one. That is why a ratio low can arrive at a very different dollar level from the one expected.
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/btc-gold-ratio)
+[Open in the local app →](http://localhost:3000/charts/btc-gold-ratio)
 
 ## BTC / Silver Ratio
 
@@ -27,7 +27,7 @@ The line is Bitcoin's dollar price divided by silver's: how many troy ounces of 
 
 When silver runs ahead of Bitcoin in a broad commodity rally, the ratio falls even if Bitcoin's dollar price is rising; when silver capitulates first, the ratio can bottom and turn up before Bitcoin's dollar chart does. A higher low in the ratio while Bitcoin's dollar price makes a lower low is the sort of divergence that has marked relative turning points.
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/btc-silver-ratio)
+[Open in the local app →](http://localhost:3000/charts/btc-silver-ratio)
 
 ## Gold / Silver Ratio
 
@@ -39,7 +39,7 @@ Silver is a smaller market with heavy industrial demand, so it moves more than g
 
 The ratio has no fixed fair value. The historical median is a reference, not an anchor, and the ratio can sit far from it for years.
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/gold-silver-ratio)
+[Open in the local app →](http://localhost:3000/charts/gold-silver-ratio)
 
 ## Metals Lows vs BTC and SPX
 
@@ -51,7 +51,7 @@ The idea being tested is that commodities, and gold in particular, finish their 
 
 The current window is marked open: until it closes, each low is only the lowest so far and can be undercut. The bottom chart rebases all four to 100 at the start of the current window and marks each asset's low on gold's line, to show at a glance which has already turned and which has not.
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/metals-lead-lag)
+[Open in the local app →](http://localhost:3000/charts/metals-lead-lag)
 
 ## Silver vs Bitcoin Bull Markets
 
@@ -63,4 +63,4 @@ The third chart aligns each at its peak and plots price as a multiple of the pea
 
 Analogues like this describe a resemblance, not a mechanism: silver and Bitcoin have different buyers, supply and drivers, and the alignment that looks closest depends on which anchor dates are chosen.
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/silver-vs-btc)
+[Open in the local app →](http://localhost:3000/charts/silver-vs-btc)

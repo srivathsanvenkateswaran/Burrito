@@ -21,7 +21,7 @@ The D/W/M switch redraws the chart as daily, weekly or monthly bars. Weeks run M
 
 **Available for:** crypto · equities · indices · metals · DXY
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/price)
+[Open in the local app →](http://localhost:3000/charts/price)
 
 ## Volume
 
@@ -35,7 +35,7 @@ Crypto volume here comes from the venue the price series is built on, not from e
 
 **Available for:** crypto · equities
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/volume)
+[Open in the local app →](http://localhost:3000/charts/volume)
 
 ## BTC vs Benchmark
 
@@ -49,7 +49,7 @@ Two reads matter more than the rest. A ratio making new highs while the absolute
 
 **Available for:** crypto · equities · indices · metals
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/vs-benchmark)
+[Open in the local app →](http://localhost:3000/charts/vs-benchmark)
 
 ## Weekly Candle Streaks
 
@@ -63,7 +63,7 @@ The lower panels measure how large single weeks get. The bars are close-to-close
 
 **Available for:** crypto · indices · metals · DXY
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/weekly-streaks)
+[Open in the local app →](http://localhost:3000/charts/weekly-streaks)
 
 ## Crypto vs Equities
 
@@ -75,4 +75,4 @@ The comparison is the answer to "was the risk worth it?": Bitcoin and Ethereum h
 
 Rebased charts are sensitive to the start date by construction — move it a few months and the ranking reshuffles — which is the point of offering two. Read the lines' slopes and drawdowns against each other, not their end values.
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/crypto-vs-equities)
+[Open in the local app →](http://localhost:3000/charts/crypto-vs-equities)

@@ -15,7 +15,7 @@ Each tile's area scales with the square root of the asset's market cap; color sh
 
 Uniformly red or green boards mean macro is driving everything at once; a mixed board means idiosyncratic, rotational trading — the healthier regime for alt selection.
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/heatmap)
+[Open in the local app →](http://localhost:3000/charts/heatmap)
 
 ## Market Cap Hypotheticals
 
@@ -25,7 +25,7 @@ The classic "if X had Y's market cap" table: each cell scales an asset's price b
 
 Its real use is as a plausibility filter: seeing that a favorite small cap needs 100× to reach ETH's cap converts vague dreams into arithmetic. Market cap — not price per coin — is what growth actually has to buy.
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/market-capitalization-hypotheticals)
+[Open in the local app →](http://localhost:3000/charts/market-capitalization-hypotheticals)
 
 ## Portfolios Weighted By Market Cap
 
@@ -35,7 +35,7 @@ Three index portfolios — the top 5, 10, and 20 tracked assets, weighted by mar
 
 The uncomfortable finding this chart usually delivers: broad diversification into alts has mostly underperformed just holding BTC across full cycles, because alt drawdowns are deeper than their rallies are higher. Diversification earns its keep only in the alt-season windows — which the gap between the lines makes visible.
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/portfolios-weighted-by-market-cap)
+[Open in the local app →](http://localhost:3000/charts/portfolios-weighted-by-market-cap)
 
 ## Bitcoin Supply
 
@@ -49,7 +49,7 @@ Supply is not demand: tokens minted to an exchange treasury can sit idle for mon
 
 **Available for:** stablecoins
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/stablecoin-supply)
+[Open in the local app →](http://localhost:3000/charts/stablecoin-supply)
 
 ## Dominance
 
@@ -61,7 +61,7 @@ Stablecoins complicate the reading. When holders sell coins for dollars without 
 
 The denominator is the 150 largest coins by circulating market cap (Coin Metrics' free-float estimates, re-ranked daily, with stablecoins and wrapped or staked copies such as WBTC and stETH left out so nothing is counted twice) plus the whole stablecoin market (DefiLlama's aggregate). That lands within a few tenths of a point of whole-market data sets today; coins below the top 150 add well under 1% of the total. Circulating estimates start in mid-2019, so the 2018–19 values are backcast from each coin's price and its first estimated supply, and the years before August 2018 use the registry coins scaled up to the wider universe. A coin whose data stops for a few days is carried at its last market cap for up to two weeks, so a feed outage doesn't step the series.
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/dominance)
+[Open in the local app →](http://localhost:3000/charts/dominance)
 
 ## BTC Price ÷ USDT Dominance
 
@@ -73,7 +73,7 @@ The useful reads are levels and structure: whether the ratio holds the area of i
 
 Tether's supply has grown structurally for a decade, which pushes USDT dominance up over time and drags the ratio down. That makes comparisons across cycles approximate: a level that marked a low in 2018 does not have to mark one now. The series starts in 2015, once USDT's share is large enough for the ratio to mean something; it uses the same total market cap as the dominance chart (top 150 coins plus all stablecoins) as the denominator.
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/btc-usdt-dominance)
+[Open in the local app →](http://localhost:3000/charts/btc-usdt-dominance)
 
 ## Flippening Index
 
@@ -85,7 +85,7 @@ It has come close once. In June 2017, at the height of the ICO boom, the index r
 
 This is a market-cap ratio, not the ETH/BTC price ratio traders quote (roughly 0.02 to 0.15 over the same years, about a sixth of the index because ETH has about six times as many coins). The two move together, but the market-cap version also carries the difference in supply growth: ETH's supply grew quickly before 2022 and has been roughly flat since, while Bitcoin's issuance keeps falling at each halving.
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/flippening-index)
+[Open in the local app →](http://localhost:3000/charts/flippening-index)
 
 ## Total Crypto Market Cap & Trendline
 
@@ -95,7 +95,7 @@ The total market cap of the tracked assets (log scale) with a long-run trendline
 
 The tracked aggregate starts in 2014. To let the fit see the 2011 and 2013 cycles, Bitcoin's own market cap stands in for the total from January 2011 to the end of 2013, when Bitcoin was over 90% of the whole market; that stretch is drawn as a thinner line. Total market cap is a better cycle gauge than Bitcoin's price alone because it absorbs rotation, though early history undercounts the then-fragmented long tail of coins.
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/market-cap-logarithmic-regression)
+[Open in the local app →](http://localhost:3000/charts/market-cap-logarithmic-regression)
 
 ## Total Crypto Valuation vs. Trendline
 
@@ -105,7 +105,7 @@ This is the trendline chart flattened into a single oscillator: the total market
 
 The lower panel turns the extension into a 0–1 risk: the log of the ratio placed between the lowest and the highest values it has taken since 2011, so 0 is the furthest below trend the market has been and 1 the furthest above. Because the range uses the whole history, a new record low or high rescales every past date. Late 2026 set a new record low, with the market at about a third of the trendline, so the risk reads near 0.
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/market-cap-vs-fair-value)
+[Open in the local app →](http://localhost:3000/charts/market-cap-vs-fair-value)
 
 ## Altcoin Market Capitalizations
 
@@ -117,7 +117,7 @@ The lower panel divides by Bitcoin's market cap instead. Altcoins ÷ BTC is the 
 
 Levels depend on the universe. Ours is the 150 largest coins by circulating market cap, with stablecoins and wrapped or staked copies of other coins left out, so the altcoin side misses only the smallest tail; the ratio still differs from indices that treat stablecoins differently (TOTAL2 or TOTAL3 minus USDT, for example), so compare today's value with its own history before borrowing thresholds quoted for other data sets.
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/altcoin-market-capitalizations)
+[Open in the local app →](http://localhost:3000/charts/altcoin-market-capitalizations)
 
 ## Total Stablecoin Market Cap
 
@@ -129,7 +129,7 @@ Stablecoins are the dollars already inside crypto. The total grows when new mone
 
 Supply is not buying pressure. Newly minted coins can sit in an exchange's treasury for weeks, and growth on one chain can be a migration from another. The total also includes yield-bearing and synthetic dollars whose supply follows interest-rate spreads as much as risk appetite. Read it alongside the Stablecoin Supply Ratio, which sets this pool against Bitcoin's market cap.
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/stablecoin-market-cap)
+[Open in the local app →](http://localhost:3000/charts/stablecoin-market-cap)
 
 ## Stablecoin Supply Ratio (SSR)
 
@@ -139,4 +139,4 @@ SSR compares Bitcoin's market cap to the combined market cap of every stablecoin
 
 Low SSR means stablecoin buying power is large relative to Bitcoin — historically a supportive setup — while high SSR means little sideline capital remains relative to BTC's size. The metric trends structurally downward as stablecoins grow, so compare against the recent regime rather than 2018 levels.
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/ssr)
+[Open in the local app →](http://localhost:3000/charts/ssr)

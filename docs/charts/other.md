@@ -17,7 +17,7 @@ Data spanning many orders of magnitude should follow Benford closely — and Bit
 
 **Available for:** crypto · equities · indices
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/benfords-law)
+[Open in the local app →](http://localhost:3000/charts/benfords-law)
 
 ## Price Milestone Crossings
 
@@ -29,7 +29,7 @@ Round numbers act as psychological support and resistance, and this chart makes 
 
 **Available for:** crypto · equities · indices
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/price-milestone-crossings)
+[Open in the local app →](http://localhost:3000/charts/price-milestone-crossings)
 
 ## Days Since % Decline
 
@@ -41,7 +41,7 @@ The smaller thresholds measure how long a trend has gone without a meaningful co
 
 **Available for:** crypto · equities · indices
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/days-since-percentage-decline)
+[Open in the local app →](http://localhost:3000/charts/days-since-percentage-decline)
 
 ## Days Since % Gain
 
@@ -53,4 +53,4 @@ Large rallies off a low cluster in two regimes: bull-market advances and violent
 
 **Available for:** crypto · equities · indices
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/days-since-percentage-gain)
+[Open in the local app →](http://localhost:3000/charts/days-since-percentage-gain)
