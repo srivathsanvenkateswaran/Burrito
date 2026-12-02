@@ -135,10 +135,10 @@ The orange line measures the same drop from the highest close of the trailing 52
 
 ## Altcoin Season Index
 
-*The share of tracked altcoins outperforming Bitcoin over the trailing 90 days.*
+*The share of the top 50 coins outperforming Bitcoin over the trailing 90 days.*
 
-For each day, the index asks: what fraction of tracked altcoins beat Bitcoin's return over the previous 90 days? Above 75 is conventionally "altcoin season"; below 25 is "Bitcoin season."
+For each day, the index asks: of the 50 largest coins by circulating market cap that day, what fraction beat Bitcoin's return over the previous 90 days? Bitcoin counts toward the 50 but is not compared with itself; stablecoins, wrapped or staked copies of other coins and gold tokens are left out before ranking, and a coin with no price 90 days earlier sits the day out, so the denominator is usually 46–49. Above 75 is conventionally "altcoin season"; below 25 is "Bitcoin season."
 
-Alt seasons are the euphoric late phase of bull markets — capital rotating down the risk curve — and they historically cluster just before cycle tops, which makes this as much a warning gauge as a celebration. Our universe is the ~27 tracked alts rather than the top-50 ITC uses, so exact values differ slightly; the regime signal is the same.
+Alt seasons are the euphoric late phase of bull markets — capital rotating down the risk curve — and they historically cluster just before cycle tops, which makes this as much a warning gauge as a celebration. Membership is decided on each day, so a coin that pumped its way into the top 50 is counted while it is there; a list fixed at today's top 50 would bias the history toward coins that survived.
 
 [View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/altcoin-season-index)

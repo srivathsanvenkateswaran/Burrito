@@ -10,14 +10,14 @@ Auto-generated daily by the burrito pipeline. See [[data-pipeline]] for how.
 
 ## Bitcoin
 
-- **Price**: $59,696.32 · **Risk**: 0.399 ([[risk-metric|methodology]])
-- **Fair value** (fan median): $117,958
-- **MVRV**: 1.1263 · **NUPL**: 0.1122 · **Puell**: 0.707
+- **Price**: $59,596.64 · **Risk**: 0.391 ([[risk-metric|methodology]])
+- **Fair value** (fan median): $117,666
+- **MVRV**: 1.1277 · **NUPL**: 0.1133 · **Puell**: 0.78
 - **Fear & Greed**: 12
 
 ## Market
 
-- **Total market cap** (tracked): $2000.315B · **BTC dominance**: 59.94% · **SSR**: 4.26
+- **Total market cap** (tracked): $2056.303B · **BTC dominance**: 58.31% · **SSR**: 4.26
 
 ## Top assets by market cap
 
@@ -32,7 +32,7 @@ Auto-generated daily by the burrito pipeline. See [[data-pipeline]] for how.
 | TSLA | $424 | +2.59% | 0.13 |
 | META | $648 | +2.29% | 0.31 |
 | AVGO | $342 | +5.41% | 0.21 |
-| BTC | $59,696 | +0.14% | 0.40 |
+| BTC | $59,597 | +0.02% | 0.39 |
 
 ## Equities & indices
 
