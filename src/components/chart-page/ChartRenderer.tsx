@@ -12,6 +12,7 @@ import ChartCard from "@/components/ChartCard";
 import CategoryBars from "@/components/CategoryBars";
 import CorrelationMatrix from "@/components/CorrelationMatrix";
 import CryptoHeatmap from "@/components/CryptoHeatmap";
+import DataTable from "@/components/DataTable";
 import DaysAxisChart from "@/components/DaysAxisChart";
 import HypotheticalsTable from "@/components/HypotheticalsTable";
 import MaStrengthTable from "@/components/MaStrengthTable";
@@ -58,6 +59,8 @@ function renderBlock(block: Block) {
       return <MaStrengthTable {...block.props} />;
     case "hypotheticals":
       return <HypotheticalsTable {...block.props} />;
+    case "data-table":
+      return <DataTable {...block.props} />;
     case "note":
       return <p className="text-sm text-muted">{block.props.text}</p>;
     case "heading":

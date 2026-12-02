@@ -12,6 +12,7 @@
  * imports the *types* below (erased at compile time), never the functions.
  */
 import { riskColor } from "./colors";
+import { metalsChartSpec } from "./metalsSpec";
 import {
   loadAltseason,
   loadAssetDaily,
@@ -143,6 +144,12 @@ export interface TextProps {
   text: string;
 }
 
+export interface DataTableProps {
+  columns: string[];
+  rows: (string | number | null)[][];
+  caption?: string;
+}
+
 /** One rendered unit of a chart page: a component name plus its (JSON-safe) props. */
 export type Block =
   | { kind: "multi-series"; props: MultiSeriesProps }
@@ -159,6 +166,7 @@ export type Block =
   | { kind: "correlation-matrix"; props: CorrelationMatrixProps }
   | { kind: "ma-strength"; props: AssetListProps }
   | { kind: "hypotheticals"; props: AssetListProps }
+  | { kind: "data-table"; props: DataTableProps }
   | { kind: "note"; props: TextProps }
   | { kind: "heading"; props: TextProps };
 
@@ -292,6 +300,8 @@ export function priceSpec(assetId: string, symbol: string): ChartSpec {
  * 404s those).
  */
 export function chartSpec(slug: string, asset: ChartPageAsset): ChartSpec | null {
+  const metals = metalsChartSpec(slug, asset);
+  if (metals) return metals;
   // Supply-only assets (usdt) have no daily.json — only the stablecoin-supply
   // case runs for them, and it doesn't touch `rows`.
   const { rows } = hasMetrics(asset.id) ? loadMetrics(asset.id) : { rows: [] };
