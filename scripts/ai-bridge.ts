@@ -20,7 +20,7 @@ import { OpencodeStream, freeModels, type BridgeEvent } from "./lib/opencode-eve
 import { chartSpec } from "../src/lib/chartSpec";
 import { CHARTS, chartBySlug } from "../src/lib/charts";
 import { chartText } from "../src/lib/chartText";
-import { hasMetrics, loadAssetsSummary, loadMetrics, loadSupply } from "../src/lib/data";
+import { hasMetrics, loadAssetsSummary, loadEventStudies, loadMetrics, loadSupply } from "../src/lib/data";
 
 // data.ts resolves data/ against the cwd at call time, and opencode should see
 // the repo as its project, so run from the repo root wherever we were started.
@@ -173,6 +173,18 @@ function writeChartDigests(): number {
   return n;
 }
 
+/** Event-study slug → the assets that have that study in data/metrics/<id>/event-studies.json. */
+function eventStudyAssets(): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  const metrics = path.join(ROOT, "data", "metrics");
+  for (const id of fs.readdirSync(metrics)) {
+    if (!fs.existsSync(path.join(metrics, id, "event-studies.json"))) continue;
+    const file = loadEventStudies(id);
+    for (const slug of Object.keys(file?.studies ?? {})) out.set(slug, [...(out.get(slug) ?? []), id]);
+  }
+  return out;
+}
+
 /** The context file sent with the first message of a conversation. */
 function buildContext(asset?: string, slug?: string): { text: string; label: string | null } {
   if (asset && slug) {
@@ -201,8 +213,16 @@ function buildContext(asset?: string, slug?: string): { text: string; label: str
       return { text: tableChart ? ctx : `${ctx}\n\n${overview()}`, label: `${a.symbol} · ${text.title}` };
     }
   }
+  const studyAssets = eventStudyAssets();
   const catalog = chartCatalog(
-    CHARTS.map((def) => ({ slug: def.slug, title: chartText(def).title, category: def.category, scope: def.scope })),
+    CHARTS.map((def) => ({
+      slug: def.slug,
+      title: chartText(def).title,
+      category: def.category,
+      scope: def.scope,
+      classes: def.classes,
+      assets: studyAssets.get(def.slug),
+    })),
     SITE_URL,
   );
   return { text: `${overview()}\n\n${catalog}`, label: null };

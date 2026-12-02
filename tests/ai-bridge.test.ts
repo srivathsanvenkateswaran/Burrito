@@ -8,6 +8,7 @@ import {
   digestSpec,
   downsample,
   fmtNum,
+  majorTurns,
   marketOverview,
   valueDaysAgo,
 } from "../scripts/lib/chart-digest";
@@ -150,6 +151,262 @@ describe("digestSpec", () => {
   });
 });
 
+describe("digestSpec: richer block kinds", () => {
+  test("price: realized price, latest candle, intraday extremes and event markers", () => {
+    const rows = daily("2024-01-01", 10, (i) => 100 + i).map((p, i) => ({
+      date: p.date,
+      close: p.value as number,
+      fair: null,
+      bandLow: null,
+      bandHigh: null,
+      sma20w: null,
+      ema21w: null,
+      sma50w: null,
+      sma200w: null,
+      realized: 80 + i,
+      ...(i >= 5 ? { o: 100 + i, h: i === 7 ? 150 : 110 + i, l: i === 6 ? 50 : 95 + i } : {}),
+    }));
+    const text = digestSpec({
+      blocks: [
+        {
+          kind: "price",
+          props: {
+            rows,
+            events: [
+              { date: "2024-01-03", kind: "fomc", text: "+25bp", color: "#f00" },
+              { date: "2024-01-04", kind: "fomc", text: "", color: "#f00" },
+              { date: "2024-01-06", kind: "election", text: "midterm", color: "#00f" },
+            ],
+          },
+        },
+      ],
+    });
+    assert.match(text, /- realized price \(on-chain cost basis; overlay toggle\) \(10 pts/);
+    assert.match(text, /latest 89 on 2024-01-10/);
+    assert.match(text, /daily candles \(OHLC on 5 rows, 2024-01-06 → 2024-01-10/);
+    assert.match(text, /latest candle 2024-01-10 O 109 H 119 L 104 C 109/);
+    assert.match(text, /intraday highest high 150 \(2024-01-08\) · lowest low 50 \(2024-01-07\)/);
+    assert.match(text, /FOMC decisions \(2, latest 2\): 2024-01-03 \+25bp @ 102; 2024-01-04 hold @ 103/);
+    assert.match(text, /US elections \(1, latest 1\): 2024-01-06 midterm @ 105/);
+  });
+
+  test("majorTurns finds the lowest and highest value within the window", () => {
+    const pts = daily("2020-01-01", 60, (i) => (i === 10 ? 1 : i === 30 ? 9 : i === 55 ? 2 : 5));
+    const turns = majorTurns(
+      pts.map((p) => p.date),
+      pts.map((p) => p.value),
+      10,
+    );
+    assert.deepEqual(
+      turns.map((t) => [pts[t.i].date, t.kind, t.provisional]),
+      [
+        // the series' first point counts: its window only runs forward
+        ["2020-01-01", "high", false],
+        ["2020-01-11", "low", false],
+        ["2020-01-31", "high", false],
+        ["2020-02-25", "low", true],
+      ],
+    );
+  });
+
+  test("composite-risk: latest composite and inputs, plus readings at price cycle lows/highs", () => {
+    const n = 1200;
+    const dates = daily("2020-01-01", n, () => 0).map((p) => p.date);
+    // price bottoms on day 400 and tops on day 900
+    const price = dates.map((_, i) => (i === 400 ? 10 : i === 900 ? 1000 : 100));
+    const a = dates.map((_, i) => (i === 400 ? 0.1 : i === 900 ? 0.9 : 0.5));
+    const b = dates.map((_, i) => (i === 400 ? 0.3 : i === 900 ? 0.7 : 0.4));
+    const c = dates.map(() => 0.99);
+    const text = digestSpec({
+      blocks: [
+        {
+          kind: "composite-risk",
+          props: {
+            dates,
+            price,
+            priceLabel: "BTC",
+            thresholds: [{ value: 0.9, color: "red", label: "0.9" }],
+            inputs: [
+              { key: "a", label: "MVRV", color: "#fff", defaultOn: true, values: a },
+              { key: "b", label: "Puell", color: "#fff", defaultOn: true, values: b },
+              { key: "c", label: "NUPL", color: "#fff", defaultOn: false, values: c },
+            ],
+          },
+        },
+      ],
+    });
+    assert.match(text, /mean of the inputs switched on by default: MVRV, Puell; off by default \(reader can toggle\): NUPL/);
+    assert.match(text, /latest 2023-04-14: composite 0\.450 · BTC 100 · MVRV 0\.500 · Puell 0\.400 · NUPL \(off\) 0\.990/);
+    assert.match(text, /date \| turn \| BTC \| composite \| MVRV \| Puell \| NUPL \(off\)/);
+    assert.match(text, /2021-02-04 \| low \| 10 \| 0\.200 \| 0\.100 \| 0\.300 \| 0\.990/);
+    assert.match(text, /2022-06-19 \| high \(so far\) \| 1,000 \| 0\.800 \| 0\.900 \| 0\.700 \| 0\.990/);
+  });
+
+  test("event-study: per-event stats, averages per event set and the in-progress event", () => {
+    const text = digestSpec({
+      blocks: [
+        {
+          kind: "event-study",
+          props: {
+            symbol: "BTC",
+            lastDate: "2024-02-10",
+            pre: 10,
+            post: 100,
+            normDays: [0, -10],
+            valueMode: "pct",
+            eventNoun: "first hike",
+            filters: [
+              { id: "all", label: "all hikes" },
+              { id: "recent", label: "recent", tags: ["recent"] },
+            ],
+            windows: [
+              { label: "Jan 2020", date: "2020-01-01", tags: [], baseDate: "2020-01-01", inProgress: false, points: [[-10, 0], [0, 0], [30, -10], [50, -20], [90, 5], [100, 10]] },
+              { label: "Jan 2021", date: "2021-01-01", tags: ["recent"], baseDate: "2021-01-01", inProgress: false, points: [[0, 0], [30, -30], [60, -40], [90, -10], [100, 0]] },
+              { label: "Jan 2024", date: "2024-01-01", tags: ["recent"], baseDate: "2024-01-01", inProgress: true, points: [[0, 0], [20, -15], [40, -25]] },
+            ],
+          },
+        },
+      ],
+    });
+    assert.match(text, /BTC around each first hike; .* window d-10 to d\+100; y = % change from the close on day 0 \(reader can re-normalise to day -10\)/);
+    assert.match(text, /Jan 2020 \| 2020-01-01 \| - \| -20% \(d\+50, 2020-02-20\) \| \+10% \(d\+100\) \| -10% \| \+5% \| n\/a \| n\/a/);
+    assert.match(text, /Jan 2021 \| 2021-01-01 \| recent \| -40% \(d\+60, 2021-03-02\)/);
+    assert.match(text, /Jan 2024 \[in progress\] \| 2024-01-01/);
+    assert.match(text, /average of past events \[all hikes\] \(n=2\): low -30% at d\+60 .* \+30d -20% .* at d\+40: -20% ±14\.1 \(1σ\)/);
+    assert.match(text, /average of past events \[recent\] \(n=1\): low -40% at d\+60 .* at d\+40: -30%/);
+    assert.match(
+      text,
+      /IN PROGRESS: Jan 2024 \(2024-01-01\), today = day 40 \(data through 2024-02-10\): now -25% vs average of past events -20% at the same day \(-5\.0 pts vs the all-events average\); low so far -25% \(d\+40, 2024-02-10\)/,
+    );
+    assert.match(text, /average path \(all events\): d\+0 \+0%; .*d\+100 \+5%/);
+  });
+
+  test("cycle-phase-bars: one row per year tagged with its cycle year, plus averages", () => {
+    const text = digestSpec({
+      blocks: [
+        {
+          kind: "cycle-phase-bars",
+          props: {
+            categories: ["Q1", "Q2"],
+            mode: "average",
+            crypto: true,
+            partialYear: 2019,
+            years: [
+              { year: 2019, values: [null, 50] },
+              { year: 2020, values: [10, 20] },
+              { year: 2021, values: [30, null] },
+              { year: 2022, values: [-5, -6] },
+            ],
+          },
+        },
+      ],
+    });
+    assert.match(text, /2019 \(pre-election\/pre-halving\) \[partial\] \| \. \| 50\.0/);
+    assert.match(text, /2022 \(midterm\/bear\) \[current\] \| -5\.0 \| -6\.0/);
+    assert.match(text, /average all years \(n=2\) \| 20\.0 \| 20\.0/);
+    assert.match(text, /average election\/halving years \(n=1: 2020\) \| 10\.0 \| 20\.0/);
+  });
+
+  test("cycle-drawdown: per-cycle table and the cycle in progress", () => {
+    const base = { daysUnderwater: null, recoveryDate: null, drawdownChangePts: null, weeksChange: null };
+    const text = digestSpec({
+      blocks: [
+        {
+          kind: "cycle-drawdown",
+          props: {
+            cycles: [
+              { ...base, peakDate: "2021-11-10", peakPrice: 69000, troughDate: "2022-11-21", troughPrice: 15800, drawdownPct: -77.1, daysToTrough: 376, weeksToTrough: 53.7, recoveryDate: "2024-03-05", daysUnderwater: 846, inProgress: false, lastDate: "2024-03-05", lastPrice: 69000, currentDrawdownPct: 0, daysSincePeak: 846 },
+              { ...base, peakDate: "2025-10-06", peakPrice: 124000, troughDate: "2026-06-30", troughPrice: 58600, drawdownPct: -52.7, daysToTrough: 267, weeksToTrough: 38.1, drawdownChangePts: 24.4, weeksChange: -15.6, inProgress: true, lastDate: "2026-12-01", lastPrice: 59700, currentDrawdownPct: -51.9, daysSincePeak: 421 },
+            ],
+          },
+        },
+      ],
+    });
+    assert.match(text, /2021-11-10 \| 69,000 \| 2022-11-21 \| 15,800 \| -77\.1% \| 376 \(53\.7\) \| 2024-03-05 \| 846 \| -/);
+    assert.match(text, /2025-10-06 \[in progress\] \| 124,000 \| 2026-06-30 \(low so far\) .* not yet \| - \| \+24\.4 pts, -15\.6 wk/);
+    assert.match(text, /cycle in progress since 2025-10-06: day 421, latest close 59,700 on 2026-12-01 = -51\.9% from the peak/);
+  });
+
+  test("analogue: per-anchor path stats, the geometric average and the live episode", () => {
+    // 400 calendar days from 2020-01-01; price 100 except a dip after each anchor
+    const closes = Array.from({ length: 400 }, (_, i) => (i === 140 ? 50 : i === 390 ? 80 : 100)) as (number | null)[];
+    closes[5] = null; // a day without a close
+    const text = digestSpec({
+      blocks: [
+        {
+          kind: "analogue",
+          props: {
+            start: "2020-01-01",
+            closes,
+            presets: [
+              {
+                id: "tops",
+                label: "tops",
+                pre: 10,
+                post: 60,
+                note: "Two tops.",
+                anchors: [
+                  { label: "May 2020", date: "2020-05-10" },
+                  { label: "Jan 2021", date: "2021-01-01" },
+                ],
+              },
+            ],
+          },
+        },
+      ],
+    });
+    assert.match(text, /Latest close 100 on 2021-02-03/);
+    assert.match(text, /preset "tops" \(d-10 to d\+60\): Two tops\./);
+    assert.match(text, /anchor \| date \| anchor close \| d-10 \| low after \(day, date\) \| high after \(day\) \| \+30d \| \+60d \| latest/);
+    assert.match(text, /May 2020 \| 2020-05-10 \| 100 \| \+0% \| -50% \(d\+10, 2020-05-20\) \| \+0% \(d\+0\) \| \+0% \| \+0% \| -/);
+    assert.match(text, /Jan 2021 \[in progress, today = day 33\] \| 2021-01-01 .* \| \+0% now/);
+    assert.match(text, /geometric average of finished episodes \(n=1\): \+30d \+0% · \+60d \+0% · at d\+33 \+0% vs Jan 2021 \+0%/);
+  });
+
+  test("stat tiles and tables render as compact text", () => {
+    const text = digestSpec({
+      blocks: [
+        { kind: "stat-tiles", props: { tiles: [{ label: "Current streak", value: "8 red weeks", sub: "since week of 5 Oct 2026, -30.6%", tone: "loss" }, { label: "Longest", value: "9 weeks" }] } },
+        {
+          kind: "stat-table",
+          props: {
+            caption: "Completed weeks only.",
+            columns: [{ label: "Weeks", align: "right" }, { label: "First week" }, { label: "Change", align: "right" }],
+            rows: [
+              { cells: ["9", "28 Mar 2022", "-37.1%"] },
+              { cells: ["8", "5 Oct 2026", ""], highlight: true },
+            ],
+          },
+        },
+      ],
+    });
+    assert.match(text, /Current streak: 8 red weeks \(since week of 5 Oct 2026, -30\.6%\)\nLongest: 9 weeks/);
+    assert.match(text, /table note: Completed weeks only\.\nWeeks \| First week \| Change\n9 \| 28 Mar 2022 \| -37\.1%\n8 \| 5 Oct 2026 \| - \(highlighted: current\)/);
+  });
+
+  test("an unknown block kind degrades to a placeholder instead of throwing", () => {
+    const spec = { blocks: [{ kind: "future-kind", props: {} }] } as unknown as ChartSpec;
+    assert.match(digestSpec(spec), /no digest for block kind future-kind/);
+  });
+
+  test("new kinds stay under the size budget", () => {
+    const dates = daily("2012-01-01", 5000, () => 0).map((p) => p.date);
+    const inputs = Array.from({ length: 7 }, (_, k) => ({
+      key: `k${k}`,
+      label: `input ${k}`,
+      color: "#fff",
+      defaultOn: k < 5,
+      values: dates.map((_, i) => ((i * (k + 1)) % 100) / 100),
+    }));
+    const spec: ChartSpec = {
+      blocks: [{ kind: "composite-risk", props: { dates, price: dates.map((_, i) => 100 + Math.sin(i / 200) * 50), inputs } }],
+    };
+    const capped = digestSpec(spec, { maxChars: 6000 });
+    assert.ok(capped.length <= 6000 + 30, `capped digest is ${capped.length} chars`);
+    assert.match(capped, /latest 2025-09-08: composite/);
+  });
+});
+
 describe("chartContext and marketOverview", () => {
   test("puts prose before the digest", () => {
     const ctx = chartContext({
@@ -188,12 +445,16 @@ describe("chartCatalog", () => {
         { slug: "risk", title: "Risk Metric", category: "Risk", scope: "asset" },
         { slug: "mvrv", title: "MVRV", category: "On-chain", scope: "btc" },
         { slug: "risk-dashboard", title: "Risk Dashboard", category: "Risk", scope: "global" },
+        { slug: "weekly-streaks", title: "Weekly Streaks", category: "Price", scope: "asset", classes: ["crypto", "index"] },
+        { slug: "roi-after-first-rate-hike", title: "ROI After First Rate Hike", category: "Events", scope: "asset", classes: ["crypto", "index"], assets: ["btc", "spx"] },
       ],
       "https://example.test",
     );
     assert.match(text, /^CHART CATALOG \(site https:\/\/example\.test\)/);
     assert.match(text, /\nRisk: risk \(Risk Metric\); risk-dashboard \(Risk Dashboard \[market-wide\]\)/);
     assert.match(text, /\nOn-chain: mvrv \(MVRV \[BTC only\]\)/);
+    assert.match(text, /\nPrice: weekly-streaks \(Weekly Streaks \[crypto\/index only\]\)/);
+    assert.match(text, /\nEvents: roi-after-first-rate-hike \(ROI After First Rate Hike \[only btc, spx\]\)/);
   });
 });
 

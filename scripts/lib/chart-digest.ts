@@ -4,11 +4,27 @@
  * value, changes over 7d/30d/1y, all-time extremes, yearly lows/highs and an
  * evenly downsampled history. Used by scripts/ai-bridge.ts for Ask AI.
  *
- * Pure: takes data in, returns strings. Only *types* are imported from the
- * app, so this module never touches the filesystem.
+ * Pure: takes data in, returns strings. From the app it imports types and a
+ * few pure helpers (event-study maths, anchor paths, the composite average),
+ * never anything that reads files, so this module never touches the filesystem.
  */
-import type { Block, ChartSpec, Threshold } from "../../src/lib/chartSpec";
+import type {
+  AnalogueProps,
+  Block,
+  ChartSpec,
+  CompositeRiskProps,
+  CycleDrawdownProps,
+  CyclePhaseBarsProps,
+  PriceProps,
+  StatTableProps,
+  Threshold,
+} from "../../src/lib/chartSpec";
 import type { AssetSummary } from "../../src/lib/data";
+import type { EventStudyProps } from "../../src/components/EventStudyChart";
+import { addDays, anchorPath } from "../../src/lib/analogueAnchors";
+import { averageInputs } from "../../src/lib/compositeRisk";
+import { CYCLE_PHASES, cyclePhase } from "../../src/lib/cyclePhase";
+import { STAT_DAYS, matchesFilter, summarizeStudy, valueAt, type EventStats } from "./eventStudy";
 
 export interface DigestOptions {
   /** Soft cap on the digest's length in characters (~4 chars per token). */
@@ -231,6 +247,10 @@ export interface CatalogEntry {
   title: string;
   category: string;
   scope: "asset" | "btc" | "global";
+  /** Asset-scoped charts offered only for these asset classes. */
+  classes?: string[];
+  /** Asset-scoped charts with data only for these asset ids (e.g. the event studies). */
+  assets?: string[];
 }
 
 /**
@@ -244,11 +264,409 @@ export function chartCatalog(entries: CatalogEntry[], siteUrl: string): string {
     if (arr) arr.push(e);
     else byCat.set(e.category, [e]);
   }
-  const tag = (e: CatalogEntry) => (e.scope === "btc" ? " [BTC only]" : e.scope === "global" ? " [market-wide]" : "");
+  const tag = (e: CatalogEntry) => {
+    if (e.scope === "btc") return " [BTC only]";
+    if (e.scope === "global") return " [market-wide]";
+    if (e.assets?.length) return ` [only ${e.assets.join(", ")}]`;
+    if (e.classes?.length) return ` [${e.classes.join("/")} only]`;
+    return "";
+  };
   return [
     `CHART CATALOG (site ${siteUrl}). URLs: /charts/<slug> (Bitcoin and market-wide charts), /assets/<id>/<slug> (per-asset charts for full-suite assets), /assets/<id> (asset dashboard), /docs/charts/<category> (full explanations).`,
     ...[...byCat.entries()].map(([cat, es]) => `${cat}: ${es.map((e) => `${e.slug} (${e.title}${tag(e)})`).join("; ")}`),
   ].join("\n");
+}
+
+// ---------------------------------------------------------------------------
+// helpers for the richer blocks
+
+const pctOrNa = (v: number | null | undefined) => (v === null || v === undefined || !Number.isFinite(v) ? "n/a" : fmtPct(v));
+const dayLabel = (d: number) => `d${d >= 0 ? "+" : ""}${d}`;
+/** A multiple of an anchor price (1.25×) as a % change (+25%). */
+const multPct = (m: number | null | undefined) => (m === null || m === undefined ? "n/a" : fmtPct((m - 1) * 100));
+
+function table(head: string[], rows: string[][]): string[] {
+  return [head.join(" | "), ...rows.map((r) => r.join(" | "))];
+}
+
+/** Latest OHLC, intraday extremes, the realized price and the optional event markers of a price chart. */
+function priceExtras(p: PriceProps, level: Level): string[] {
+  const lines: string[] = [];
+  const ohlc = p.rows.filter((r) => typeof r.h === "number" && typeof r.l === "number");
+  if (ohlc.length) {
+    const fmtBar = (r: (typeof ohlc)[number]) =>
+      `${r.date} O ${fmtNum(r.o)} H ${fmtNum(r.h)} L ${fmtNum(r.l)} C ${fmtNum(r.close)}`;
+    let hi = ohlc[0];
+    let lo = ohlc[0];
+    for (const r of ohlc) {
+      if (r.h! > hi.h!) hi = r;
+      if (r.l! < lo.l!) lo = r;
+    }
+    lines.push(
+      `daily candles (OHLC on ${ohlc.length} rows, ${ohlc[0].date} → ${ohlc[ohlc.length - 1].date}; earlier rows are close-only)`,
+      `  latest candle ${fmtBar(ohlc[ohlc.length - 1])}`,
+      `  intraday highest high ${fmtNum(hi.h)} (${hi.date}) · lowest low ${fmtNum(lo.l)} (${lo.date})`,
+    );
+    if (level.points > 0) lines.push(`  last 5 candles: ${ohlc.slice(-5).map(fmtBar).join("; ")}`);
+  }
+  const events = p.events ?? [];
+  if (events.length) {
+    const close = new Map(p.rows.map((r) => [r.date, r.close]));
+    const kinds: { kind: (typeof events)[number]["kind"]; label: string }[] = [
+      { kind: "fomc", label: "FOMC decisions" },
+      { kind: "election", label: "US elections" },
+      { kind: "shutdown", label: "government shutdowns" },
+    ];
+    lines.push("event markers (toggle, off by default), dated to the nearest trading day; close on that day:");
+    for (const { kind, label } of kinds) {
+      const ev = events.filter((e) => e.kind === kind);
+      if (!ev.length) continue;
+      const shown = ev.slice(-(level.points > 0 ? 8 : 4));
+      lines.push(
+        `  ${label} (${ev.length}, latest ${shown.length}): ${shown
+          .map((e) => `${e.date} ${e.text || (kind === "fomc" ? "hold" : kind)} @ ${fmtNum(close.get(e.date))}`)
+          .join("; ")}`,
+      );
+    }
+  }
+  return lines;
+}
+
+/**
+ * Indexes where `values` is the lowest (or highest) value within ±`windowDays`
+ * calendar days: the cycle lows and highs of a daily series. `provisional`
+ * when the forward half of the window hasn't happened yet.
+ */
+export function majorTurns(
+  dates: string[],
+  values: (number | null)[],
+  windowDays = 365,
+): { i: number; kind: "low" | "high"; provisional: boolean }[] {
+  const ms = dates.map(toMs);
+  const span = windowDays * DAY_MS;
+  const lastMs = ms[ms.length - 1];
+  const out: { i: number; kind: "low" | "high"; provisional: boolean }[] = [];
+  for (let i = 0; i < values.length; i++) {
+    const v = values[i];
+    if (v === null || !Number.isFinite(v)) continue;
+    let isLow = true;
+    let isHigh = true;
+    // A flat window is neither a low nor a high.
+    let anyAbove = false;
+    let anyBelow = false;
+    for (let j = i - 1; j >= 0 && ms[i] - ms[j] <= span && (isLow || isHigh); j--) {
+      const w = values[j];
+      if (w === null) continue;
+      if (w <= v) isLow = false; // first occurrence wins ties
+      if (w >= v) isHigh = false;
+      if (w > v) anyAbove = true;
+      if (w < v) anyBelow = true;
+    }
+    for (let j = i + 1; j < values.length && ms[j] - ms[i] <= span && (isLow || isHigh); j++) {
+      const w = values[j];
+      if (w === null) continue;
+      if (w < v) isLow = false;
+      if (w > v) isHigh = false;
+      if (w > v) anyAbove = true;
+      if (w < v) anyBelow = true;
+    }
+    const provisional = lastMs - ms[i] < span;
+    if (isLow && anyAbove) out.push({ i, kind: "low", provisional });
+    if (isHigh && anyBelow) out.push({ i, kind: "high", provisional });
+  }
+  return out;
+}
+
+function compositeRiskLines(p: CompositeRiskProps, level: Level): string[] {
+  const on = p.inputs.filter((i) => i.defaultOn);
+  const off = p.inputs.filter((i) => !i.defaultOn);
+  const composite = averageInputs(on.map((i) => i.values));
+  let last = composite.length - 1;
+  while (last >= 0 && composite[last] === null) last--;
+  const v3 = (v: number | null | undefined) => (v === null || v === undefined ? "n/a" : v.toFixed(3));
+  const inputLabel = (i: (typeof p.inputs)[number]) => `${i.label}${i.defaultOn ? "" : " (off)"}`;
+  const lines = [
+    `chart: composite risk (0-1) = mean of the inputs switched on by default: ${on.map((i) => i.label).join(", ")}${
+      off.length ? `; off by default (reader can toggle): ${off.map((i) => i.label).join(", ")}` : ""
+    }. Each input is a 0-1 score; ${p.priceLabel ?? "price"} is painted by the composite.`,
+    ...thresholdsLine(p.thresholds),
+  ];
+  if (last >= 0) {
+    lines.push(
+      `latest ${p.dates[last]}: composite ${v3(composite[last])} · ${p.priceLabel ?? "price"} ${fmtNum(p.price[last])} · ${p.inputs
+        .map((i) => `${inputLabel(i)} ${v3(i.values[last])}`)
+        .join(" · ")}`,
+    );
+  }
+  const datedSeries = (name: string, values: (number | null)[], primary: boolean): DatedSeries => ({
+    name,
+    primary,
+    points: dated(p.dates.map((date, k) => ({ date, value: values[k] ?? null }))),
+  });
+  lines.push(...describeSeries(datedSeries("composite", composite, true), level));
+  lines.push(...describeSeries(datedSeries(`${p.priceLabel ?? "price"}`, p.price, false), level));
+  for (const inp of p.inputs) lines.push(...describeSeries(datedSeries(`input ${inputLabel(inp)}`, inp.values, false), level));
+
+  const turns = majorTurns(p.dates, p.price);
+  if (turns.length) {
+    lines.push(
+      `at ${p.priceLabel ?? "price"} cycle lows and highs (lowest/highest close within ±365 days; "so far" = under a year ago):`,
+      ...table(
+        ["date", "turn", p.priceLabel ?? "price", "composite", ...p.inputs.map(inputLabel)],
+        turns.map((t) => [
+          p.dates[t.i],
+          `${t.kind}${t.provisional ? " (so far)" : ""}`,
+          fmtNum(p.price[t.i]),
+          v3(composite[t.i]),
+          ...p.inputs.map((inp) => v3(inp.values[t.i])),
+        ]),
+      ),
+    );
+  }
+  return lines;
+}
+
+function statsCells(s: EventStats, eventDate: string): string[] {
+  return [
+    s.min === null || s.minDay === null ? "n/a" : `${fmtPct(s.min)} (${dayLabel(s.minDay)}, ${addDays(eventDate, s.minDay)})`,
+    s.max === null || s.maxDay === null ? "n/a" : `${fmtPct(s.max)} (${dayLabel(s.maxDay)})`,
+    ...STAT_DAYS.map((h) => pctOrNa(s.at[h])),
+  ];
+}
+
+function eventStudyLines(p: EventStudyProps, level: Level): string[] {
+  const normDay = p.normDays[0] ?? 0;
+  const from = Math.min(0, normDay);
+  const opts = { normDay, post: p.post, lastDate: p.lastDate };
+  const all = summarizeStudy(p.windows, opts);
+  const otherNorm = p.normDays.slice(1);
+  const lines = [
+    `chart: event study, ${p.symbol} around each ${p.eventNoun}; x = calendar days from the event (day 0), window ${dayLabel(-p.pre)} to ${dayLabel(p.post)}; y = % change from the close on day ${normDay}${
+      otherNorm.length ? ` (reader can re-normalise to day ${otherNorm.join(" or ")})` : ""
+    }; data through ${p.lastDate}.`,
+    `event sets: ${p.filters
+      .map((f) => `${f.label}${f.tags?.length ? ` (tags ${f.tags.join(", ")})` : " (every event)"}`)
+      .join("; ")}`,
+    `events (low/high measured from ${dayLabel(from)}; the low's calendar date in brackets):`,
+    ...table(
+      ["event", "date", "tags", "low (day, date)", "high (day)", ...STAT_DAYS.map((h) => `+${h}d`)],
+      all.paths.map((path) => [
+        `${path.label}${path.tentative ? " (tentative)" : ""}${path.inProgress ? " [in progress]" : ""}`,
+        path.date,
+        path.tags.join(",") || "-",
+        ...statsCells(path.stats, path.date),
+      ]),
+    ),
+  ];
+
+  const cur = all.current;
+  const curPath = cur ? all.paths.find((x) => x.date === cur.date) : undefined;
+  const curNow = curPath ? valueAt(curPath.points, cur!.today) : null;
+
+  for (const f of p.filters) {
+    const s = f.tags?.length ? summarizeStudy(p.windows, { ...opts, include: (w) => matchesFilter(w, f) }) : all;
+    const n = s.paths.length - (s.current ? 1 : 0);
+    if (!s.averageStats || n === 0) {
+      lines.push(`average of past events [${f.label}]: none (no finished events)`);
+      continue;
+    }
+    const a = s.averageStats;
+    let line = `average of past events [${f.label}] (n=${n}): low ${pctOrNa(a.min)} at ${a.minDay === null ? "n/a" : dayLabel(a.minDay)} · high ${pctOrNa(a.max)} at ${a.maxDay === null ? "n/a" : dayLabel(a.maxDay)} · ${STAT_DAYS.map((h) => `+${h}d ${pctOrNa(a.at[h])}`).join(" · ")}`;
+    if (cur) {
+      const avgToday = s.average.find((x) => x.day === cur.today);
+      line += avgToday
+        ? ` · at ${dayLabel(cur.today)}: ${pctOrNa(avgToday.mean)}${avgToday.sd === null ? "" : ` ±${avgToday.sd.toFixed(1)} (1σ)`}`
+        : ` · average ends before ${dayLabel(cur.today)}`;
+    }
+    lines.push(line);
+  }
+
+  if (cur && curPath) {
+    const avgToday = all.average.find((x) => x.day === cur.today)?.mean ?? null;
+    const gap = curNow !== null && avgToday !== null ? ` (${curNow - avgToday >= 0 ? "+" : ""}${(curNow - avgToday).toFixed(1)} pts vs the all-events average)` : "";
+    lines.push(
+      `IN PROGRESS: ${cur.label} (${cur.date}), today = day ${cur.today} (data through ${p.lastDate}): now ${pctOrNa(curNow)} vs average of past events ${pctOrNa(avgToday)} at the same day${gap}; low so far ${statsCells(curPath.stats, cur.date)[0]}; high so far ${statsCells(curPath.stats, cur.date)[1]}`,
+    );
+  } else {
+    const latest = all.paths[all.paths.length - 1];
+    lines.push(`no event in progress${latest ? ` (latest: ${latest.label}, ${latest.date}, window finished)` : ""}`);
+  }
+
+  if (level.points > 0) {
+    const n = Math.max(8, Math.round(level.points / 2));
+    if (all.average.length) {
+      lines.push(
+        `average path (all events): ${downsample(all.average, n)
+          .map((x) => `${dayLabel(x.day)} ${pctOrNa(x.mean)}`)
+          .join("; ")}`,
+      );
+    }
+    if (curPath) {
+      lines.push(
+        `${cur!.label} path so far: ${downsample(curPath.points, n)
+          .map(([d, v]) => `${dayLabel(d)} ${pctOrNa(v)}`)
+          .join("; ")}`,
+      );
+    }
+  }
+  return lines;
+}
+
+function cyclePhaseBarsLines(p: CyclePhaseBarsProps): string[] {
+  const years = [...p.years].sort((a, b) => a.year - b.year);
+  const latest = years[years.length - 1]?.year;
+  const phaseName = (y: number) => {
+    const ph = CYCLE_PHASES.find((c) => c.id === cyclePhase(y))!;
+    return p.crypto ? `${ph.label}/${ph.cryptoAlias}` : ph.label;
+  };
+  const cell = (v: number | null | undefined) => (v === null || v === undefined ? "." : v.toFixed(1));
+  const mean = (ys: typeof years) =>
+    p.categories.map((_, i) => {
+      const vals = ys.map((y) => y.values[i]).filter((v): v is number => v !== null && v !== undefined);
+      return vals.length ? vals.reduce((s, v) => s + v, 0) / vals.length : null;
+    });
+  const full = years.filter((y) => y.year !== latest && y.year !== p.partialYear);
+  const lines = [
+    `chart: returns (%) per ${p.categories.length === 12 ? "month" : "period"} by year, ${
+      p.mode === "average" ? `average of past years beside ${latest}` : "one bar per year"
+    }; reader can filter by presidential-cycle year${p.crypto ? " (crypto aliases: halving, post-halving, bear, pre-halving)" : ""}. Averages leave out ${latest} (unfinished)${p.partialYear ? ` and the partial first year ${p.partialYear}` : ""}.`,
+    ...table(
+      ["year (cycle year)", ...p.categories],
+      years.map((y) => [
+        `${y.year} (${phaseName(y.year)})${y.year === latest ? " [current]" : y.year === p.partialYear ? " [partial]" : ""}`,
+        ...y.values.map(cell),
+      ]),
+    ),
+    `average all years (n=${full.length}) | ${mean(full).map(cell).join(" | ")}`,
+  ];
+  for (const ph of CYCLE_PHASES) {
+    const ys = full.filter((y) => cyclePhase(y.year) === ph.id);
+    if (ys.length) {
+      lines.push(
+        `average ${p.crypto ? `${ph.label}/${ph.cryptoAlias}` : ph.label} years (n=${ys.length}: ${ys.map((y) => y.year).join(",")}) | ${mean(ys).map(cell).join(" | ")}`,
+      );
+    }
+  }
+  return lines;
+}
+
+function cycleDrawdownLines(p: CycleDrawdownProps): string[] {
+  const lines = ["chart: drawdown per cycle, peak close to trough close"];
+  lines.push(
+    ...table(
+      ["peak", "peak close", "trough", "trough close", "drawdown", "days (weeks) to trough", "recovered", "days underwater", "vs prior cycle"],
+      p.cycles.map((c) => [
+        `${c.peakDate}${c.inProgress ? " [in progress]" : ""}`,
+        fmtNum(c.peakPrice),
+        `${c.troughDate}${c.inProgress ? " (low so far)" : ""}`,
+        fmtNum(c.troughPrice),
+        fmtPct(c.drawdownPct),
+        `${c.daysToTrough} (${c.weeksToTrough})`,
+        c.recoveryDate ?? "not yet",
+        c.daysUnderwater === null ? "-" : String(c.daysUnderwater),
+        c.drawdownChangePts === null
+          ? "-"
+          : `${c.drawdownChangePts >= 0 ? "+" : ""}${c.drawdownChangePts.toFixed(1)} pts${
+              c.weeksChange === null ? "" : `, ${c.weeksChange >= 0 ? "+" : ""}${c.weeksChange} wk`
+            }`,
+      ]),
+    ),
+  );
+  for (const c of p.cycles.filter((x) => x.inProgress)) {
+    lines.push(
+      `cycle in progress since ${c.peakDate}: day ${c.daysSincePeak}, latest close ${fmtNum(c.lastPrice)} on ${c.lastDate} = ${fmtPct(c.currentDrawdownPct)} from the peak; deepest so far ${fmtPct(c.drawdownPct)} on ${c.troughDate}`,
+    );
+  }
+  return lines;
+}
+
+function analogueLines(p: AnalogueProps, level: Level): string[] {
+  let lastIdx = p.closes.length - 1;
+  while (lastIdx >= 0 && p.closes[lastIdx] === null) lastIdx--;
+  const lines = [
+    `chart: analogue overlay; each line is price as a multiple of its close on an anchor day, x = calendar days from the anchor; values below are % change from the anchor close. Presets follow; the reader can add any date as an anchor. Latest close ${fmtNum(p.closes[lastIdx])} on ${addDays(p.start, lastIdx)}.`,
+  ];
+  const at = (pts: { day: number; value: number }[], day: number) => {
+    if (!pts.length || day < pts[0].day || day > pts[pts.length - 1].day) return null;
+    let v: number | null = null;
+    for (const q of pts) {
+      if (q.day > day) break;
+      v = q.value;
+    }
+    return v;
+  };
+  for (const preset of p.presets) {
+    const horizons = [...STAT_DAYS.filter((h) => h < preset.post), preset.post];
+    lines.push(`preset "${preset.label}" (${dayLabel(-preset.pre)} to ${dayLabel(preset.post)}): ${preset.note}`);
+    const rows: string[][] = [];
+    const finished: { day: number; value: number }[][] = [];
+    let live: { label: string; today: number; now: number } | null = null;
+    for (const a of preset.anchors) {
+      const path = anchorPath(p.start, p.closes, a.date, preset.pre, preset.post);
+      if (!path || !path.points.length) {
+        rows.push([a.label, a.date, "outside the data"]);
+        continue;
+      }
+      const after = path.points.filter((q) => q.day >= 0);
+      let lo = after[0];
+      let hi = after[0];
+      for (const q of after) {
+        if (q.value < lo.value) lo = q;
+        if (q.value > hi.value) hi = q;
+      }
+      const lastPt = path.points[path.points.length - 1];
+      if (path.truncated) live = { label: a.label, today: lastPt.day, now: lastPt.value };
+      else finished.push(path.points);
+      rows.push([
+        `${a.label}${path.truncated ? ` [in progress, today = day ${lastPt.day}]` : ""}`,
+        path.anchorDate,
+        fmtNum(p.closes[Math.round((toMs(path.anchorDate) - toMs(p.start)) / DAY_MS)]),
+        ...(preset.pre > 0 ? [multPct(path.points[0].day <= -preset.pre ? path.points[0].value : null)] : []),
+        lo ? `${multPct(lo.value)} (${dayLabel(lo.day)}, ${addDays(path.anchorDate, lo.day)})` : "n/a",
+        hi ? `${multPct(hi.value)} (${dayLabel(hi.day)})` : "n/a",
+        ...horizons.map((h) => multPct(at(path.points, h))),
+        path.truncated ? `${multPct(lastPt.value)} now` : "-",
+      ]);
+    }
+    lines.push(
+      ...table(
+        ["anchor", "date", "anchor close", ...(preset.pre > 0 ? [dayLabel(-preset.pre)] : []), "low after (day, date)", "high after (day)", ...horizons.map((h) => `+${h}d`), "latest"],
+        rows,
+      ),
+    );
+    if (finished.length) {
+      // Multiples on a log axis: the chart's average is geometric.
+      const geo = (day: number) => {
+        const vals = finished.map((pts) => at(pts, day)).filter((v): v is number => v !== null && v > 0);
+        return vals.length ? Math.exp(vals.reduce((s, v) => s + Math.log(v), 0) / vals.length) : null;
+      };
+      let avg = `geometric average of finished episodes (n=${finished.length}): ${horizons.map((h) => `+${h}d ${multPct(geo(h))}`).join(" · ")}`;
+      if (live) avg += ` · at ${dayLabel(live.today)} ${multPct(geo(live.today))} vs ${live.label} ${multPct(live.now)}`;
+      lines.push(avg);
+      if (level.points > 0 && level.detailAll) {
+        const step = Math.max(1, Math.round((preset.pre + preset.post) / 12));
+        const days: number[] = [];
+        for (let d = -preset.pre; d <= preset.post; d += step) days.push(d);
+        lines.push(`  average path: ${days.map((d) => `${dayLabel(d)} ${multPct(geo(d))}`).join("; ")}`);
+      }
+    }
+  }
+  return lines;
+}
+
+function statTableLines(p: StatTableProps): string[] {
+  return [
+    ...(p.caption ? [`table note: ${p.caption}`] : []),
+    ...table(
+      p.columns.map((c) => c.label),
+      p.rows.map((r) => {
+        const cells = r.cells.map((c) => c || "-");
+        // The page highlights the current or in-progress entry.
+        if (r.highlight && cells.length) cells[cells.length - 1] += " (highlighted: current)";
+        return cells;
+      }),
+    ),
+  ];
 }
 
 // ---------------------------------------------------------------------------
@@ -285,7 +703,8 @@ function blockLines(block: Block, level: Level): string[] {
       ];
     }
     case "price": {
-      const series = rowSeries(block.props.rows, [
+      const rows = block.props.rows;
+      const fields: { key: keyof (typeof rows)[number]; name: string }[] = [
         { key: "close", name: "close" },
         { key: "fair", name: "log-regression fair value" },
         { key: "bandLow", name: "regression band low" },
@@ -294,8 +713,16 @@ function blockLines(block: Block, level: Level): string[] {
         { key: "ema21w", name: "21W EMA" },
         { key: "sma50w", name: "50W SMA" },
         { key: "sma200w", name: "200W SMA" },
-      ]);
-      return ["chart: price with overlays (log scale)", ...series.flatMap((s) => describeSeries(s, level))];
+      ];
+      if (rows.some((r) => typeof r.realized === "number")) {
+        fields.push({ key: "realized", name: "realized price (on-chain cost basis; overlay toggle)" });
+      }
+      const series = rowSeries(rows, fields);
+      return [
+        "chart: price with overlays (log scale)",
+        ...series.flatMap((s) => describeSeries(s, level)),
+        ...priceExtras(block.props, level),
+      ];
     }
     case "risk-colored": {
       const series = rowSeries(
@@ -426,10 +853,29 @@ function blockLines(block: Block, level: Level): string[] {
         ...matrix.map((row, i) => `${ids[i]}: ${row.map((v) => (v === null ? "." : v.toFixed(2))).join(" ")}`),
       ];
     }
+    case "composite-risk":
+      return compositeRiskLines(block.props, level);
+    case "event-study":
+      return eventStudyLines(block.props, level);
+    case "cycle-phase-bars":
+      return cyclePhaseBarsLines(block.props);
+    case "cycle-drawdown":
+      return cycleDrawdownLines(block.props);
+    case "analogue":
+      return analogueLines(block.props, level);
+    case "stat-tiles":
+      return block.props.tiles.map((t) => `${t.label}: ${t.value}${t.sub ? ` (${t.sub})` : ""}`);
+    case "stat-table":
+      return statTableLines(block.props);
     case "note":
       return [`note: ${block.props.text}`];
     case "heading":
       return [`## ${block.props.text}`];
+    default: {
+      // A new Block kind fails the type check here until it gets a digest.
+      const unhandled: never = block;
+      return [`(no digest for block kind ${(unhandled as Block).kind})`];
+    }
   }
 }
 

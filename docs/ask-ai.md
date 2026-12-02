@@ -38,7 +38,11 @@ The bridge prints the opencode binary it found, the default model, and its URL
 - **Chart context.** When you ask from a chart, the bridge rebuilds that chart's data with
   the same `chartSpec()` the site uses and condenses it into a digest: for each series the
   latest value and date, 7-day, 30-day and 1-year changes, all-time and yearly lows and
-  highs with dates, and about 40 evenly spaced historical points. The chart's title,
+  highs with dates, and about 40 evenly spaced historical points. Charts that aren't plain
+  lines are written out as tables: an event study lists each past event's low and its date
+  with returns at +30/+90/+180/+365 days, the average path, and the event in progress as
+  "today = day N" against the average; the on-chain risk composite gives every input's
+  reading at past cycle lows and highs. The chart's title,
   description and explanation go with it, plus a one-row-per-asset market overview. The
   whole context stays under roughly 7k tokens and is attached to the first message.
 - **The agent.** opencode runs a project agent, `.opencode/agent/burrito-analyst.md`, which
