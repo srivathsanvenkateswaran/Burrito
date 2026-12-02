@@ -49,3 +49,9 @@ next-env.d.ts
 
 # Ask AI bridge: chart digests regenerated on every `npm run ai`
 /.ai-cache/
+
+# local database (npm run db:import / data:refresh) and its snapshots
+/data/burrito.duckdb*
+/data/backups/
+/data/golden/
+/data/.refresh*
