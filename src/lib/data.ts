@@ -108,6 +108,19 @@ export interface McapAggRow {
   fair: number;
   fairLow: number;
   fairHigh: number;
+  /** Stablecoin and ratio fields; definitions in scripts/lib/mcapAggregates.ts. */
+  stables: number;
+  usdt: number | null;
+  usdc: number | null;
+  stablesChg30d: number | null;
+  stablesChg90d: number | null;
+  stableDom: number;
+  usdtDom: number | null;
+  btcDomExStables: number;
+  btcUsdtDom: number | null;
+  altBtc: number;
+  altBtcUsdc: number | null;
+  ethBtc: number | null;
 }
 
 export function loadMcapAggregates(): { rows: McapAggRow[] } {
