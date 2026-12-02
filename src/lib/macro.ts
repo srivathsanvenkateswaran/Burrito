@@ -55,14 +55,27 @@ export interface LiquidityInputs {
   usdPerEur: Row[];
   /** JPY per USD (DEXJPUS), daily. */
   jpyPerUsd: Row[];
+  /** People's Bank of China total assets, CNY billions, monthly (BIS WS_CBTA, dated month-end). */
+  pboc?: Row[];
+  /** CNY per USD (DEXCHUS), daily. */
+  cnyPerUsd?: Row[];
+  /** Bank of England total assets, GBP billions, monthly (BIS WS_CBTA, dated month-end). */
+  boe?: Row[];
+  /** USD per GBP (DEXUSUK), daily. */
+  usdPerGbp?: Row[];
 }
 
 export interface LiquidityRow {
   date: string;
   /** Fed assets − TGA − ON RRP, $ trillions. */
   us: number;
-  /** US net liquidity + ECB and BoJ assets in USD, $ trillions; null before every input exists. */
+  /** US net liquidity + ECB, BoJ (and, when supplied, PBoC and BoE) assets in USD, $ trillions; null before every input exists. */
   global: number | null;
+  /** Each foreign central bank's assets in USD, $ trillions (null when that input is missing). */
+  ecb?: number | null;
+  boj?: number | null;
+  pboc?: number | null;
+  boe?: number | null;
 }
 
 /**
@@ -76,6 +89,13 @@ export function netLiquidity(inp: LiquidityInputs): LiquidityRow[] {
   const boj = asOf(inp.boj);
   const eur = asOf(inp.usdPerEur);
   const jpy = asOf(inp.jpyPerUsd);
+  const withChina = inp.pboc !== undefined && inp.cnyPerUsd !== undefined;
+  const withUk = inp.boe !== undefined && inp.usdPerGbp !== undefined;
+  const pboc = asOf(inp.pboc ?? []);
+  const cny = asOf(inp.cnyPerUsd ?? []);
+  const boe = asOf(inp.boe ?? []);
+  const gbp = asOf(inp.usdPerGbp ?? []);
+  const t3 = (v: number | null) => (v === null ? null : round(v / 1000, 3));
   return inp.fed.flatMap((f) => {
     const t = tga(f.date);
     const r = rrp(f.date);
@@ -85,15 +105,27 @@ export function netLiquidity(inp: LiquidityInputs): LiquidityRow[] {
     const fx = eur(f.date);
     const b = boj(f.date);
     const yen = jpy(f.date);
-    const globalB =
-      e === null || fx === null || b === null || yen === null || yen === 0
-        ? null
-        : usB + (e * fx) / 1000 + (b * 0.1) / yen;
+    // $ billions per bank: € millions × USD/EUR ÷ 1000; ¥100 millions ÷ 10 ÷ JPY/USD;
+    // CNY billions ÷ CNY/USD; GBP billions × USD/GBP.
+    const ecbB = e === null || fx === null ? null : (e * fx) / 1000;
+    const bojB = b === null || yen === null || yen === 0 ? null : (b * 0.1) / yen;
+    const p = pboc(f.date);
+    const c = cny(f.date);
+    const pbocB = withChina && p !== null && c !== null && c !== 0 ? p / c : null;
+    const k = boe(f.date);
+    const g = gbp(f.date);
+    const boeB = withUk && k !== null && g !== null ? k * g : null;
+    const parts = [ecbB, bojB, ...(withChina ? [pbocB] : []), ...(withUk ? [boeB] : [])];
+    const globalB = parts.some((x) => x === null) ? null : usB + parts.reduce<number>((s, x) => s + x!, 0);
     return [
       {
         date: f.date,
         us: round(usB / 1000, 3),
-        global: globalB === null ? null : round(globalB / 1000, 3),
+        global: t3(globalB),
+        ecb: t3(ecbB),
+        boj: t3(bojB),
+        ...(withChina ? { pboc: t3(pbocB) } : {}),
+        ...(withUk ? { boe: t3(boeB) } : {}),
       },
     ];
   });

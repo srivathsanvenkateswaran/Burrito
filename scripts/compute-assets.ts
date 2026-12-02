@@ -13,6 +13,10 @@ import { ASSETS, CRYPTO_TRADEABLE, STABLES, TRADEABLE } from "./lib/assets";
 import { readSeries } from "./lib/marketData";
 import { aggregateMcaps } from "./lib/mcapAggregates";
 import { fanPosition, quantileFan, sma } from "./lib/metrics";
+import { fitLogLogTrend, trendAt, trendRisk } from "./lib/totalTrend";
+
+/** First day of Bitcoin market cap used as the pre-2014 stand-in for the total-mcap trendline fit. */
+const TREND_FIT_FROM = "2011-01-01";
 
 const TAUS = [0.01, 0.05, 0.15, 0.3, 0.5, 0.7, 0.85, 0.95, 0.99];
 const dir = path.join(process.cwd(), "data", "metrics");
@@ -307,19 +311,55 @@ function main() {
   console.log(
     `mcap-aggregates: ${agg.length} rows through ${lastAgg.date}: total=${lastAgg.total}B stables=${lastAgg.stables}B btcDom=${lastAgg.btcDom}% exStables=${lastAgg.btcDomExStables}% ssr=${lastAgg.ssr}`,
   );
-  // total-mcap fair value via the same quantile fan machinery (median + bands)
-  const tDays = agg.map((_, i) => i + 365); // offset: series starts 2014, not genesis
-  const totals = agg.map((r) => r.total);
-  const fan = quantileFan(tDays, totals, [0.15, 0.5, 0.85], 2000);
-  const rows = agg.map((r, i) => ({
-    ...r,
-    fair: Number(fan.predict(tDays[i], 1).toFixed(1)),
-    fairLow: Number(fan.predict(tDays[i], 0).toFixed(1)),
-    fairHigh: Number(fan.predict(tDays[i], 2).toFixed(1)),
-  }));
+  // Total-mcap trendline: OLS of ln(total) on ln(days since genesis). Before
+  // the aggregate starts (2014) Bitcoin's own market cap stands in for the
+  // total (it was over 90% of the market), from 2011 on, so the fit sees the
+  // 2011 and 2013 cycles too.
+  const proxy = (readMcap("btc") ?? [])
+    .filter((r) => r.date >= TREND_FIT_FROM && r.date < agg[0].date && r.mcap > 0)
+    .map((r) => ({ date: r.date, value: r.mcap / 1e9 }));
+  const fit = fitLogLogTrend([...proxy, ...agg.map((r) => ({ date: r.date, value: r.total }))]);
+  const rows = agg.map((r) => {
+    const fv = trendAt(fit, r.date);
+    return {
+      ...r,
+      fair: Number(fv.toFixed(1)),
+      fairLow: Number((fv * Math.exp(fit.q15)).toFixed(1)),
+      fairHigh: Number((fv * Math.exp(fit.q85)).toFixed(1)),
+      trendRisk: Number((trendRisk(fit, r.date, r.total) ?? 0).toFixed(4)),
+    };
+  });
+  const trend = {
+    origin: "2009-01-03",
+    fitFrom: TREND_FIT_FROM,
+    a: Number(fit.a.toFixed(5)),
+    b: Number(fit.b.toFixed(5)),
+    residMin: Number(fit.residMin.toFixed(4)),
+    residMax: Number(fit.residMax.toFixed(4)),
+    q15: Number(fit.q15.toFixed(4)),
+    q85: Number(fit.q85.toFixed(4)),
+    // weekly BTC-mcap stand-in points before the aggregate starts, for display
+    proxy: proxy
+      .filter((_, i) => i % 7 === 0)
+      .map((p) => {
+        const fv = trendAt(fit, p.date);
+        return {
+          date: p.date,
+          total: Number(p.value.toFixed(3)),
+          fair: Number(fv.toFixed(3)),
+          fairLow: Number((fv * Math.exp(fit.q15)).toFixed(3)),
+          fairHigh: Number((fv * Math.exp(fit.q85)).toFixed(3)),
+          trendRisk: Number((trendRisk(fit, p.date, p.value) ?? 0).toFixed(4)),
+        };
+      }),
+  };
+  const lastRow = rows[rows.length - 1];
+  console.log(
+    `total-mcap trend: b=${trend.b} a=${trend.a}; ${lastRow.date} total=${lastRow.total}B trend=${lastRow.fair}B risk=${lastRow.trendRisk}`,
+  );
   fs.writeFileSync(
     path.join(dir, "mcap-aggregates.json"),
-    `{\n"updatedAt": ${JSON.stringify(new Date().toISOString())},\n"rows": [\n${rows.map((r) => JSON.stringify(r)).join(",\n")}\n]\n}\n`,
+    `{\n"updatedAt": ${JSON.stringify(new Date().toISOString())},\n"trend": ${JSON.stringify(trend)},\n"rows": [\n${rows.map((r) => JSON.stringify(r)).join(",\n")}\n]\n}\n`,
   );
 
   // ---------- altcoin season index ----------

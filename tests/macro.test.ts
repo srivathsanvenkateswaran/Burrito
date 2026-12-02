@@ -65,8 +65,28 @@ describe("netLiquidity", () => {
       jpyPerUsd: [{ date: "2024-01-02", value: 150 }],
     });
     assert.deepEqual(rows, [
-      { date: "2024-01-03", us: 6.3, global: null }, // 7700 − 750 − 650; ECB not yet reported
-      { date: "2024-01-10", us: 6.3, global: 19 }, // 7650 − 750 − 600 = 6300; + 7700 + 5000
+      { date: "2024-01-03", us: 6.3, global: null, ecb: null, boj: 5 }, // 7700 − 750 − 650; ECB not yet reported
+      { date: "2024-01-10", us: 6.3, global: 19, ecb: 7.7, boj: 5 }, // 7650 − 750 − 600 = 6300; + 7700 + 5000
+    ]);
+  });
+
+  test("adds PBoC (CNY bn ÷ CNY/USD) and BoE (GBP bn × USD/GBP) when supplied", () => {
+    const rows = netLiquidity({
+      fed: [{ date: "2024-02-07", value: 7650 }],
+      tga: [{ date: "2024-01-03", value: 750_000 }],
+      rrp: [{ date: "2024-01-10", value: 600 }],
+      ecb: [{ date: "2024-01-05", value: 7_000_000 }],
+      boj: [{ date: "2023-12-01", value: 7_500_000 }],
+      usdPerEur: [{ date: "2024-01-02", value: 1.1 }],
+      jpyPerUsd: [{ date: "2024-01-02", value: 150 }],
+      pboc: [{ date: "2023-12-31", value: 43_000 }], // ÷ 7.2 → 5,972.2 $B
+      cnyPerUsd: [{ date: "2024-02-06", value: 7.2 }],
+      boe: [{ date: "2024-01-31", value: 800 }], // × 1.25 → 1,000 $B
+      usdPerGbp: [{ date: "2024-02-06", value: 1.25 }],
+    });
+    assert.deepEqual(rows, [
+      // 6300 + 7700 + 5000 + 5972.2 + 1000 = 25,972.2 $B
+      { date: "2024-02-07", us: 6.3, global: 25.972, ecb: 7.7, boj: 5, pboc: 5.972, boe: 1 },
     ]);
   });
 

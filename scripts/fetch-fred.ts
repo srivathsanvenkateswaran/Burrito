@@ -65,6 +65,30 @@ Object.assign(SERIES, {
   "fed-dots-longrun": "FEDTARMDLR", // FOMC SEP median, longer run
 } satisfies Record<string, string>);
 
+// Coincident recession risk (employment, national income and product,
+// production and business, interest rates), liquidity risk and global
+// liquidity FX. Read by src/lib/recession.ts, src/lib/liquidityRisk.ts and
+// src/lib/macro.ts.
+Object.assign(SERIES, {
+  quits: "JTSQUL", // JOLTS quits, thousands
+  ccsa: "CCSA", // continued jobless claims, weekly
+  "real-gdp": "GDPC1", // real GDP, quarterly
+  "real-gdi": "A261RX1Q020SBEA", // real gross domestic income, quarterly
+  "real-investment": "GPDIC1", // real gross private domestic investment, quarterly
+  "real-imports": "IMPGSC1", // real imports of goods & services, quarterly
+  "fed-tax-receipts": "W006RC1Q027SBEA", // federal current tax receipts, quarterly
+  "real-gnp": "GNPC96", // real GNP, quarterly
+  "real-gni": "A023RX1Q020SBEA", // real gross national income, quarterly
+  indpro: "INDPRO", // industrial production index
+  "real-sales": "CMRMTSPL", // real manufacturing and trade sales
+  "business-inventories": "BUSINV", // total business inventories
+  "ted-spread": "TEDRATE", // 3m LIBOR − 3m T-bill, % (ended Jan 2022)
+  sofr: "SOFR",
+  iorb: "IORB", // interest on reserve balances (from Jul 2021)
+  "cny-per-usd": "DEXCHUS",
+  "usd-per-gbp": "DEXUSUK",
+} satisfies Record<string, string>);
+
 type Row = { date: string; value: number };
 
 async function fetchApi(fredId: string, key: string): Promise<Row[]> {
