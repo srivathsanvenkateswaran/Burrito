@@ -56,12 +56,21 @@ import type { MetricPoint } from "../components/MetricChart";
 import type { MetricRow, PriceEvent } from "../components/PriceChart";
 import { priceEventMarkers } from "./eventMarkers";
 import type { RiskPricePoint } from "../components/RiskColoredPrice";
-import type { DaySeries } from "../components/DaysAxisChart";
+import type { DaySeries, DaysAxisAnalysis } from "../components/DaysAxisChart";
 import type { EventStudyProps } from "../components/EventStudyChart";
 import type { MilestoneEvent } from "../components/MilestoneChart";
 import type { YearSeries } from "../components/YtdRoiChart";
 import type { PeriodReturn } from "../components/PeriodHeatmap";
 import type { BarSeries } from "../components/CategoryBars";
+import type { YearValues } from "../components/CyclePhaseBars";
+import { cycleDrawdownStats, type CycleDrawdown } from "./cycleStats";
+import { partialFirstYear } from "./cyclePhase";
+import {
+  anchorLabel,
+  BTC_FAKE_OUTS,
+  MIDTERM_ELECTIONS,
+  type AnaloguePreset,
+} from "./analogueAnchors";
 import type { ChartPageAsset } from "../components/chart-page/types";
 import type { CompositeRiskInput } from "../components/CompositeRiskChart";
 import { onchainRiskSpec, realizedPriceSpec, withRealizedPrice } from "./onchainSpec";
@@ -135,6 +144,7 @@ export interface DaysAxisProps {
   thresholds?: Threshold[];
   height?: number;
   defaultHidden?: string[];
+  analysis?: DaysAxisAnalysis;
 }
 
 export interface MilestoneProps {
@@ -150,6 +160,28 @@ export interface YtdRoiProps {
 export interface PeriodHeatmapProps {
   columns: string[];
   returns: PeriodReturn[];
+  phaseFilter?: boolean;
+  partialYear?: number;
+  crypto?: boolean;
+}
+
+export interface CyclePhaseBarsProps {
+  categories: string[];
+  years: YearValues[];
+  mode: "average" | "by-year";
+  partialYear?: number;
+  crypto?: boolean;
+  height?: number;
+}
+
+export interface CycleDrawdownProps {
+  cycles: CycleDrawdown[];
+}
+
+export interface AnalogueProps {
+  start: string;
+  closes: (number | null)[];
+  presets: AnaloguePreset[];
 }
 
 export interface CategoryBarsProps {
@@ -190,6 +222,9 @@ export type Block =
   | { kind: "milestone"; props: MilestoneProps }
   | { kind: "ytd-roi"; props: YtdRoiProps }
   | { kind: "period-heatmap"; props: PeriodHeatmapProps }
+  | { kind: "cycle-phase-bars"; props: CyclePhaseBarsProps }
+  | { kind: "cycle-drawdown"; props: CycleDrawdownProps }
+  | { kind: "analogue"; props: AnalogueProps }
   | { kind: "category-bars"; props: CategoryBarsProps }
   | { kind: "asset-table"; props: AssetTableProps }
   | { kind: "crypto-heatmap"; props: AssetListProps }
@@ -209,10 +244,6 @@ const one = (block: Block): ChartSpec => ({ blocks: [block] });
 const note = (text: string): ChartSpec => one({ kind: "note", props: { text } });
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const YEAR_PALETTE = [
-  "#e6a144", "#8ba7c9", "#82b57a", "#de6b5a", "#b391bf", "#7fb5a8",
-  "#c07a4a", "#a8a862", "#cf8fa8", "#ede3d4", "#909c6b", "#c9a06a",
-];
 
 const EVENT_COLORS = ["#8ba7c9", "#82b57a", "#e6a144", "#de6b5a", "#b391bf"];
 
@@ -285,6 +316,74 @@ function multipleSeries(groups: { label: string; points: { day: number; pct: num
     color: EVENT_COLORS[i % EVENT_COLORS.length],
     points: g.points.map((p) => ({ day: p.day, value: 1 + p.pct / 100 })),
   }));
+}
+
+/**
+ * Average/±1σ, normalisation-day and stats controls for an event overlay. The
+ * latest line is left out of the average when `latestInProgress`.
+ */
+function overlayAnalysis(series: DaySeries[], latestInProgress: boolean, averageLabel: string): DaysAxisAnalysis {
+  const latest = series.at(-1)?.label;
+  return { kind: "multiple", exclude: latestInProgress && latest ? [latest] : [], averageLabel };
+}
+
+/** Calendar-daily closes (null on days without one) plus anchor presets for the analogue overlay. */
+function analogueProps(asset: ChartPageAsset, rows: { date: string; close: number }[]): AnalogueProps {
+  const start = rows[0].date;
+  const last = rows[rows.length - 1].date;
+  const DAY = 86_400_000;
+  const len = Math.round((Date.parse(last) - Date.parse(start)) / DAY) + 1;
+  const closes: (number | null)[] = new Array(len).fill(null);
+  for (const r of rows) closes[Math.round((Date.parse(r.date) - Date.parse(start)) / DAY)] = r.close;
+
+  const inRange = (date: string) => date >= start && date <= last;
+  const d = loadDistributions(asset.id);
+  const crypto = asset.class === "crypto";
+  const presets: AnaloguePreset[] = [];
+  if (asset.id === "btc") {
+    presets.push({
+      id: "fake-outs",
+      label: "fake-outs",
+      anchors: BTC_FAKE_OUTS,
+      pre: 60,
+      post: 180,
+      note: "Rallies above a prior high and the 50-week SMA that failed within weeks: each anchor is the rally's highest close.",
+    });
+  }
+  const recent = (dates: string[]) =>
+    dates.filter(inRange).slice(-4).map((date) => ({ label: anchorLabel(date), date }));
+  if (d.cyclePeaks.length > 0) {
+    presets.push({
+      id: "peaks",
+      label: "cycle peaks",
+      anchors: recent(d.cyclePeaks),
+      pre: 0,
+      post: crypto ? 500 : 750,
+      note: "The latest cycle tops (the all-time-high close before each cycle's drawdown), aligned on the peak day.",
+    });
+  }
+  if (d.cycleBottoms.length > 0) {
+    presets.push({
+      id: "bottoms",
+      label: "cycle bottoms",
+      anchors: recent(d.cycleBottoms),
+      pre: 90,
+      post: 365,
+      note: "The latest cycle lows, aligned on the low, with the three months that led into each.",
+    });
+  }
+  const midterms = recent(MIDTERM_ELECTIONS);
+  if (midterms.length > 0) {
+    presets.push({
+      id: "midterms",
+      label: "midterm elections",
+      anchors: midterms,
+      pre: 60,
+      post: 120,
+      note: "US midterm election days: two months before to four months after.",
+    });
+  }
+  return { start, closes, presets };
 }
 
 /** Simple moving average over a window of positions (not calendar days); gaps propagate as null. */
@@ -459,6 +558,9 @@ export function chartSpec(slug: string, asset: ChartPageAsset): ChartSpec | null
             period: r.month,
             pct: r.pct,
           })),
+          phaseFilter: true,
+          partialYear: partialFirstYear(rows[0]?.date),
+          crypto: asset.class === "crypto",
         },
       });
     case "quarterly-returns":
@@ -471,34 +573,25 @@ export function chartSpec(slug: string, asset: ChartPageAsset): ChartSpec | null
             period: r.quarter,
             pct: r.pct,
           })),
+          phaseFilter: true,
+          partialYear: partialFirstYear(rows[0]?.date),
+          crypto: asset.class === "crypto",
         },
       });
-    case "monthly-average-roi": {
-      const returns = loadMonthlyReturns(asset.id);
-      const avgs = MONTHS.map((_, i) => {
-        const vals = returns.filter((r) => r.month === i + 1).map((r) => r.pct);
-        return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
-      });
-      return one({
-        kind: "category-bars",
-        props: {
-          categories: MONTHS,
-          series: [{ label: "average", color: "#e6a144", values: avgs }],
-          showValues: true,
-        },
-      });
-    }
+    case "monthly-average-roi":
     case "historical-monthly-average-roi": {
       const returns = loadMonthlyReturns(asset.id);
       const years = [...new Set(returns.map((r) => r.year))].sort();
       return one({
-        kind: "category-bars",
+        kind: "cycle-phase-bars",
         props: {
           categories: MONTHS,
-          height: 420,
-          series: years.map((y, yi) => ({
-            label: String(y),
-            color: YEAR_PALETTE[yi % YEAR_PALETTE.length],
+          mode: slug === "monthly-average-roi" ? "average" : "by-year",
+          height: slug === "monthly-average-roi" ? undefined : 420,
+          partialYear: partialFirstYear(rows[0]?.date),
+          crypto: asset.class === "crypto",
+          years: years.map((y) => ({
+            year: y,
             values: MONTHS.map(
               (_, mi) => returns.find((r) => r.year === y && r.month === mi + 1)?.pct ?? null,
             ),
@@ -746,33 +839,80 @@ export function chartSpec(slug: string, asset: ChartPageAsset): ChartSpec | null
       if (!eventRoi.halvings) {
         return note(`Not available for ${asset.symbol} — halving-cycle ROI is Bitcoin-only.`);
       }
+      const series = multipleSeries(eventRoi.halvings);
       return one({
         kind: "days-axis",
         props: {
           log: true,
-          series: multipleSeries(eventRoi.halvings),
+          series,
           thresholds: [{ value: 1, color: "rgba(162,147,130,0.5)", label: "1× (break even)" }],
+          // the latest halving's cycle is always the one still running
+          analysis: overlayAnalysis(series, true, "avg of prior halvings"),
         },
       });
     }
-    case "roi-after-cycle-bottom":
+    case "roi-after-cycle-bottom": {
+      const series = multipleSeries(loadEventRoi(asset.id).bottoms);
       return one({
         kind: "days-axis",
         props: {
           log: true,
-          series: multipleSeries(loadEventRoi(asset.id).bottoms),
+          series,
           thresholds: [{ value: 1, color: "rgba(162,147,130,0.5)", label: "1× (break even)" }],
+          // no later bottom yet: the cycle that began at the latest bottom is still running
+          analysis: overlayAnalysis(series, true, "avg of prior cycles"),
         },
       });
-    case "roi-after-cycle-peak":
+    }
+    case "roi-after-cycle-peak": {
+      const series = multipleSeries(loadEventRoi(asset.id).peaks);
+      const d = loadDistributions(asset.id);
+      // the latest peak is in progress only while price is still below it
+      const underwater = cycleDrawdownStats(rows, d.cyclePeaks, d.cycleBottoms).at(-1)?.inProgress ?? false;
       return one({
         kind: "days-axis",
         props: {
           log: true,
-          series: multipleSeries(loadEventRoi(asset.id).peaks),
+          series,
           thresholds: [{ value: 1, color: "rgba(162,147,130,0.5)", label: "1× (break even)" }],
+          analysis: overlayAnalysis(series, underwater, "avg of prior cycles"),
         },
       });
+    }
+    case "cycle-drawdown-stats": {
+      const d = loadDistributions(asset.id);
+      const cycles = cycleDrawdownStats(rows, d.cyclePeaks, d.cycleBottoms);
+      if (cycles.length === 0) return note(`No cycle peaks detected for ${asset.symbol} yet.`);
+      const labels = cycles.map((c) => (c.inProgress ? `${c.peakDate.slice(0, 4)} (so far)` : c.peakDate.slice(0, 4)));
+      return {
+        blocks: [
+          { kind: "cycle-drawdown", props: { cycles } },
+          { kind: "heading", props: { text: "max drawdown per cycle, peak close to trough close (%)" } },
+          {
+            kind: "category-bars",
+            props: {
+              categories: labels,
+              series: [{ label: "max drawdown", color: "#de6b5a", values: cycles.map((c) => Number(c.drawdownPct.toFixed(1))) }],
+              showValues: true,
+              height: 260,
+            },
+          },
+          { kind: "heading", props: { text: "weeks from peak to trough" } },
+          {
+            kind: "category-bars",
+            props: {
+              categories: labels,
+              series: [{ label: "weeks", color: "#8ba7c9", values: cycles.map((c) => c.weeksToTrough) }],
+              unit: " wk",
+              showValues: true,
+              height: 260,
+            },
+          },
+        ],
+      };
+    }
+    case "cycle-analogues":
+      return one({ kind: "analogue", props: analogueProps(asset, rows) });
     case "roi-after-latest-cycle-peak":
       // For every asset (BTC included) this is the asset's own single latest-peak
       // path — event-roi.json's `latestPeak` is already a one-element array per asset.
