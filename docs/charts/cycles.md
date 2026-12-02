@@ -5,7 +5,7 @@ tags: [burrito, charts, cycles]
 
 # Cycles Charts
 
-13 charts. Part of the [[charts/index|chart reference]].
+15 charts. Part of the [[charts/index|chart reference]].
 
 ## ROI After Halving
 
@@ -14,6 +14,8 @@ tags: [burrito, charts, cycles]
 Each line starts at 1× on a halving day (2012, 2016, 2020, 2024) and tracks the multiple of that day's price forward, on a shared days-since axis with a logarithmic y-axis — without the log scale, 2012's 90× would flatten every later cycle into invisibility. This is the chart behind the entire halving-cycle thesis: historically, the 12–18 months after each halving contained the bulk of the cycle's gains.
 
 Note the shrinking amplitude — each successive halving cycle has delivered a smaller multiple, consistent with diminishing returns as market cap grows. Comparing the current halving line against its predecessors at the same day-count is the cleanest "where are we in the cycle" view this framework offers.
+
+The controls under the legend draw the average of the finished cycles as a thick line with a dashed ±1σ band. Because the lines are multiples on a log axis, the average is geometric (the mean of the log multiples), so one outsized early cycle cannot drag it on its own. The cycle still in progress is left out of the average and marked with its current day count, so it can be read directly against it; hiding a line with its pill also drops it from the average, which is how to extend the average past the end of a short cycle. "Normalise at day" re-bases every line to 1× on a chosen day, lining the paths up after the first leg instead of at the event itself, and the window inputs clip the chart and the stats table to a range of days. The table gives each line's low and the day it printed, its deepest peak-to-trough fall, its high and its latest value, all measured from the normalisation day.
 
 **Available for:** crypto
 
@@ -27,7 +29,9 @@ Each line starts at 1× on a bear-market bottom — for Bitcoin, 2011, 2015, 201
 
 The recoveries rhyme: roughly two years of choppy appreciation, then a steep leg. Overlaying the current cycle on the old ones shows whether the market is running hot or cold against its own precedent — and the shrinking peak multiples echo the same diminishing-returns story as the halving chart.
 
-**Available for:** crypto · equities · indices
+The controls under the legend draw the average of the finished cycles as a thick line with a dashed ±1σ band. Because the lines are multiples on a log axis, the average is geometric (the mean of the log multiples), so one outsized early cycle cannot drag it on its own. The cycle still in progress is left out of the average and marked with its current day count, so it can be read directly against it; hiding a line with its pill also drops it from the average, which is how to extend the average past the end of a short cycle. "Normalise at day" re-bases every line to 1× on a chosen day, lining the paths up after the first leg instead of at the event itself, and the window inputs clip the chart and the stats table to a range of days. The table gives each line's low and the day it printed, its deepest peak-to-trough fall, its high and its latest value, all measured from the normalisation day.
+
+**Available for:** crypto · equities · indices · metals
 
 [View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/roi-after-cycle-bottom)
 
@@ -39,9 +43,39 @@ The mirror image of ROI After Cycle Bottom: each line starts at 1× on a cycle t
 
 History's answer has been two to three years underwater, with the depth of the trough shrinking each cycle. It's also the best illustration of why the risk metric emphasizes selling into strength — the cost of buying the top is measured in years, not percent.
 
+The controls under the legend draw the average of the finished cycles as a thick line with a dashed ±1σ band. Because the lines are multiples on a log axis, the average is geometric (the mean of the log multiples), so one outsized early cycle cannot drag it on its own. The cycle still in progress is left out of the average and marked with its current day count, so it can be read directly against it; hiding a line with its pill also drops it from the average, which is how to extend the average past the end of a short cycle. "Normalise at day" re-bases every line to 1× on a chosen day, lining the paths up after the first leg instead of at the event itself, and the window inputs clip the chart and the stats table to a range of days. The table gives each line's low and the day it printed, its deepest peak-to-trough fall, its high and its latest value, all measured from the normalisation day.
+
 **Available for:** crypto · equities · indices
 
 [View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/roi-after-cycle-peak)
+
+## Cycle Drawdown Stats
+
+*Every BTC cycle in one table: peak and trough closes and dates, maximum drawdown, weeks from peak to trough, change vs the prior cycle, and the cycle in progress.*
+
+Each row is one cycle, from an all-time-high close that preceded a deep drawdown to the lowest close before price got back above it. Bitcoin's peaks and troughs are the canonical cycle dates (2011, 2013, 2017, 2021 and 2025 tops); other assets use the mechanically detected peaks and bottoms behind the ROI After Cycle Peak and Bottom charts. Everything is measured on daily closes, so the drawdowns run a few points shallower than intraday wicks and the dates can differ by a day or two from wick-based counts.
+
+The two columns that matter most are depth and duration. Bitcoin's bear markets have become shallower each cycle (about −93%, −85%, −83% and −76% on closes) while the peak-to-trough time has stayed close to a year (about 58, 52 and 53 weeks for the last three). The "vs prior" columns make that step change explicit: positive points mean the drawdown was shallower than the one before it, and the weeks column shows whether the bear ran longer or shorter.
+
+The cycle in progress is summarised above the table: days and weeks since its peak, the drawdown at the latest close, and the deepest close so far with the day it printed. Read it against the completed rows to see whether the current bear is already as long and as deep as its predecessors were at their lows, keeping in mind that the trough of a running cycle is only the low so far.
+
+**Available for:** crypto · equities · indices · metals
+
+[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/cycle-drawdown-stats)
+
+## Cycle Analogues
+
+*BTC's path around any set of anchor dates (fake-outs, cycle peaks and bottoms, midterm elections, or your own) on one days axis, with a selectable normalisation day.*
+
+An analogue overlay lines past episodes up on a shared clock and asks whether the present is rhyming with one of them. Each line is Bitcoin's price as a multiple of its close on the anchor day, drawn from a chosen number of days before the anchor to a number of days after it. The presets load the cycle peaks and bottoms, US midterm election days and, for Bitcoin, the fake-out tops of July 2015, February 2020, March 2022 and September 2026: rallies above a prior high that failed within weeks and unwound below the 200-week SMA. Any date can be added as an anchor, and a preset is only a starting list.
+
+"Normalise at day" re-bases every line to 1× on another day, such as the day a prior high was lost rather than the top itself, which is often the fairer alignment. The episode still running (its window reaches past the latest close) is drawn thicker and left out of the average of the finished episodes, which comes with a ±1σ band. The stats table lists each line's low and the day it printed, its deepest peak-to-trough fall and its latest value, measured from the normalisation day.
+
+Analogues are a way to frame scenarios, not a forecast. With three or four precedents the average is a thin sample, and the episodes were picked after the fact for looking alike. The useful readings are the range: how deep and how long the precedents ran before turning, and whether the current line has already moved outside every one of them.
+
+**Available for:** crypto · indices · metals
+
+[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/cycle-analogues)
 
 ## ROI After Latest Cycle Peak
 

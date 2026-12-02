@@ -17,7 +17,7 @@ How to use it: low readings (green, below 0.2) have historically coincided with 
 
 Caveats: this is our own model — same family of methods ITC describes (asymmetric quantile regression), but independently fitted. The fan is refit on the full history as new data arrives, so all readings shift slightly over time; extremes are meaningful, mid-range is noise.
 
-**Available for:** crypto · equities · indices
+**Available for:** crypto · equities · indices · metals
 
 [View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/risk)
 
@@ -31,7 +31,7 @@ Every band is fit on the full history and rearranged so curves can't cross. Pric
 
 This mirrors the methodology ITC now uses in place of its retired logarithmic regression (they describe theirs as a "rearranged asymmetric quadratic quantile regression") — ours is an independent implementation of the same idea, so the exact curves will differ.
 
-**Available for:** crypto · equities · indices
+**Available for:** crypto · equities · indices · metals
 
 [View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/asymmetric-quantile-regression-fan)
 
@@ -43,7 +43,7 @@ Same data as the Risk Metric chart, painted directly onto price: green stretches
 
 This is also the fastest way to sanity-check the risk model itself: red lining up with the crypto market's 2013/2017/2021 tops and green with the 2015/2018/2022 bottoms is exactly the calibration the quantile-fan version of the metric was chosen for.
 
-**Available for:** crypto · equities · indices
+**Available for:** crypto · equities · indices · metals
 
 [View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/risk-colorcoded)
 
@@ -67,7 +67,7 @@ The horizontal lines answer "what price would move risk to 0.3? To 0.8?" — eac
 
 This turns the risk metric into a planning tool: instead of watching the score, you can set alerts or ladder orders at the prices where your strategy says to act. The levels drift slowly as the regression and the trailing window update, so they're stable enough to plan around week to week.
 
-**Available for:** crypto · equities · indices
+**Available for:** crypto · equities · indices · metals
 
 [View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/risk-levels)
 

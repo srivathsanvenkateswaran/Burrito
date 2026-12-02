@@ -17,7 +17,7 @@ Auto-generated daily by the burrito pipeline. See [[data-pipeline]] for how.
 
 ## Market
 
-- **Total market cap** (tracked): $1963.903B · **BTC dominance**: 61.06% · **SSR**: 4.89
+- **Total market cap** (tracked): $2000.315B · **BTC dominance**: 59.94% · **SSR**: 4.26
 
 ## Top assets by market cap
 
@@ -64,6 +64,8 @@ Auto-generated daily by the burrito pipeline. See [[data-pipeline]] for how.
 | SMCI | Super Micro Computer | Semiconductors | $23.78 | 0.01 | 0.74 |
 | SNDK | Sandisk | Semiconductors | $89.83 | 0.01 | 0.56 |
 | 005930.KS | Samsung Electronics | Semiconductors | $191,100 | 0.94 | 0.79 |
+| COIN | Coinbase | Crypto equities | $110 | 0.01 | 0.64 |
+| MSTR | Strategy | Crypto equities | $85.39 | 0.60 | 0.66 |
 | SPX | S&P 500 | Indices | $7,345 | 0.92 | 1.00 |
 | NDX | Nasdaq-100 | Indices | $27,065 | 0.53 | 0.96 |
 | IXIC | Nasdaq Composite | Indices | $24,479 | 0.93 | 0.97 |

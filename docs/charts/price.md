@@ -5,11 +5,11 @@ tags: [burrito, charts, price]
 
 # Price Charts
 
-4 charts. Part of the [[charts/index|chart reference]].
+5 charts. Part of the [[charts/index|chart reference]].
 
 ## Price + Moving Averages
 
-*BTC with toggleable overlays: log regression bands, Bull Market Support Band (20W SMA / 21W EMA), 50W and 200W SMAs.*
+*BTC as a line or candles on daily, weekly or monthly bars, with toggleable overlays: log regression bands, Bull Market Support Band (20W SMA / 21W EMA), 50W and 200W SMAs, 100D and 200D SMAs, and your own horizontal levels.*
 
 Bitcoin's long-term history only makes sense on a logarithmic scale: each gridline step is a multiplication (10×), not an addition. On a linear scale the early years flatten into a line at zero; on a log scale a move from $1 to $100 is given the same visual weight as $1,000 to $100,000, which is how returns actually compound.
 
@@ -17,7 +17,9 @@ The log regression line is a best-fit curve through the entire price history in 
 
 The Bull Market Support Band (20-week SMA and 21-week EMA) is the zone that has repeatedly acted as support during bull markets and resistance during bear markets. Weekly closes above a rising band have historically indicated bull conditions. The 50W and 200W SMAs are the longer-term regime lines: the 200W SMA in particular has marked every major cycle bottom to date.
 
-**Available for:** crypto · equities · indices
+The D/W/M switch redraws the chart as daily, weekly or monthly bars. Weeks run Monday to Sunday UTC, so a weekly candle closes at the Sunday close, and every overlay is sampled at each bar's close. Candles show the period's open, high, low and close; where the history is close-only (Bitcoin before August 2017), a candle's body runs from the previous close and it has no wicks. The 100D and 200D SMAs are the shorter trend lines traders watch for a first test after a sell-off. The level tool pins horizontal lines at prices you pick; they are saved in this browser only.
+
+**Available for:** crypto · equities · indices · metals · DXY
 
 [View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/price)
 
@@ -45,9 +47,23 @@ Benchmarks follow the asset's class: coins are measured against Bitcoin, and Bit
 
 Two reads matter more than the rest. A ratio making new highs while the absolute price is still below its own high is early leadership: the asset is being accumulated before the market turns. Price at new highs on a falling ratio is late-cycle beta: the whole market is rising and the asset is along for the ride. For coins, a ratio to Bitcoin that bleeds for years is the base rate, which is why holding above 1.0 here for any length of time is the strongest single filter for next-cycle leadership.
 
-**Available for:** crypto · equities · indices
+**Available for:** crypto · equities · indices · metals
 
 [View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/vs-benchmark)
+
+## Weekly Candle Streaks
+
+*Consecutive red and green weekly candles for BTC, the longest streaks on record, and the size of 1-week and 2-week moves.*
+
+Each bar counts how many weekly candles in a row have closed the same colour: green bars climb while weeks keep closing above their open, red bars fall below zero while they keep closing below it, and a flat week resets the count. Weeks run Monday to Sunday UTC, the same boundaries most crypto charting platforms use, so a week is only counted once its Sunday close is in. The current, unfinished week is shown separately in the tiles above and is not counted in the streak tables.
+
+Long red streaks are rare in bull markets. For Bitcoin, runs of six or more red weeks have come almost only in bear markets (2011, 2014–15, 2022, 2026), with mid-2016's six-week pullback the exception, so a streak that long has usually meant the trend itself had turned. The reverse holds for green streaks: eight or more consecutive green weeks show up in the steepest phases of a bull market and rarely anywhere else.
+
+The lower panels measure how large single weeks get. The bars are close-to-close weekly changes, the line is the two-week change, and the arrows mark the deepest weekly wicks: capitulation candles, where the week's low sat 30–50% under its open before buyers absorbed the selling. The table lists them with the week's close, because the gap between the wick and the close is what separates a flush that was bought from a breakdown that kept going.
+
+**Available for:** crypto · indices · metals · DXY
+
+[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/weekly-streaks)
 
 ## Crypto vs Equities
 
