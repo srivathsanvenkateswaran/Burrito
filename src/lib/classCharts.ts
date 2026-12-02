@@ -4,13 +4,16 @@
  * Dollar Index). Kept out of `charts.ts` so the registry entries stay as
  * they were and a new chart doesn't have to list every class.
  *
- * Both classes are opt-in: only the slugs listed here render for them.
+ * Both classes are opt-in: only the slugs listed here render for them, and
+ * the list overrides a chart's own `classes` (see `chartAppliesTo`).
  * Charts built on share counts, crypto cycles or a stock's listing date
  * (volume, halvings, Benford, milestones, DCA weekday, ...) say nothing
  * useful about a futures contract or an exchange rate, and the export is
  * close to Cloudflare's file limit, so each extra route has to earn its
  * place. A currency index has no growth trend at all, so DXY also skips the
- * log-regression risk family and the cycle charts.
+ * log-regression risk family and the cycle charts. Both get the Fed and
+ * presidential-term event studies (scripts/compute-events.ts computes them
+ * for gold, silver and DXY) and the weekly-candle pages.
  */
 import type { AssetClass } from "./chartText";
 
@@ -18,12 +21,21 @@ export const COMMODITY_CHARTS: ReadonlySet<string> = new Set([
   "price",
   "monthly-trend",
   "vs-benchmark",
+  "weekly-streaks",
   "risk",
   "asymmetric-quantile-regression-fan",
   "risk-colorcoded",
   "risk-levels",
   "roi-after-cycle-bottom",
+  "cycle-drawdown-stats",
+  "cycle-analogues",
+  "roi-after-first-rate-hike",
+  "roi-after-september-midterm-hike",
+  "roi-after-first-rate-cut",
+  "roi-around-government-shutdown",
+  "presidential-term-roi",
   "rsi",
+  "sma-distance",
   "running-roi",
   "ytd-roi",
   "quarterly-returns",
@@ -37,7 +49,14 @@ export const COMMODITY_CHARTS: ReadonlySet<string> = new Set([
 export const FX_CHARTS: ReadonlySet<string> = new Set([
   "price",
   "monthly-trend",
+  "weekly-streaks",
+  "roi-after-first-rate-hike",
+  "roi-after-september-midterm-hike",
+  "roi-after-first-rate-cut",
+  "roi-around-government-shutdown",
+  "presidential-term-roi",
   "rsi",
+  "sma-distance",
   "running-roi",
   "ytd-roi",
   "quarterly-returns",
@@ -169,6 +188,84 @@ export const CLASS_EXPLANATIONS: Record<string, Partial<Record<AssetClass, strin
     fx: [
       "Each cell is one month's change in the dollar index, close to close. Most months move less than 2%; a ±4% month is unusual.",
       "There is little seasonality to find. The rows are the useful read: years of mostly green months are dollar-strength years, and those have usually been the years commodities and risk assets struggled.",
+    ],
+  },
+  "weekly-streaks": {
+    commodity: [
+      "Each bar counts how many weekly candles in a row have closed the same colour: green bars climb while weeks keep closing above their open, red bars fall below zero while they keep closing below it, and a flat week resets the count. Futures weeks close on the last trading day of the week, normally Friday. The current, unfinished week is shown separately in the tiles above and is not counted in the streak tables.",
+      "Metals streaks are short. Since 2000 gold has never closed more than seven red weeks in a row or more than nine green ones, and four of its five runs of six or more red weeks fell between late 2012 and late 2016, the years of its bear market. Silver's longest runs are ten weeks each way: red in mid-2015 and mid-2018, green in the summer of 2012. A red streak of six or more has more often meant a downtrend than a pullback inside a bull market.",
+      "The lower panels measure how large single weeks get, on a scale sized for metals: 2-point buckets, with guide lines at −10% and −20%. Gold's worst weekly closes are near −10% (September 2011, March 2020 and twice in 2026); silver's reach −22% to −27% (May and September 2011, January 2026), and its typical weekly move is nearly twice gold's. The table lists the deepest weekly wicks with the week's close, because the gap between the low and the close separates a flush that was bought from a breakdown that kept going.",
+    ],
+    fx: [
+      "Each bar counts how many weekly candles in a row have closed the same colour: green bars climb while weeks keep closing above their open, red bars fall below zero while they keep closing below it, and a flat week resets the count. Dollar index weeks close on Friday. The current, unfinished week is shown separately in the tiles above and is not counted in the streak tables.",
+      "A currency basket can grind in one direction for months in small steps, so its streaks run longer than an asset's. The record is 20 red weeks in a row, from September 1974 to January 1975, which took 8% off the index; the longest green run is 12 weeks in the summer of 2014, the start of the 2014–15 dollar surge, followed by 11 weeks in the summer of 2023. Because each week is a fraction of a percent, the length of a streak says more about the trend's persistence than the size of the move does.",
+      "The lower panels are scaled for a currency: 1-point buckets, with guide lines at −3% and −5%. The dollar index's worst weekly closes are around −6% (the week of the September 1985 Plaza Accord, and the February 1973 devaluation) and its best around +5% (the November 1978 dollar rescue package, and October 2008). A 2% week is already a large one.",
+    ],
+  },
+  "sma-distance": {
+    commodity: [
+      "The lines show the weekly close divided by two long averages of weekly closes: the 50-week SMA, roughly the last year of prices, and the 200-week SMA, roughly the last four. 1.0 means price is sitting on the average and 0.7 is 30% below it, on a logarithmic scale; the tables and markers give the same distances in percent. The dashed line is the week's low against the 200W.",
+      "At the peaks of their sharpest advances gold's weekly close has run 25–40% above its 50W SMA (May 2006, March 2008, August 2011, August 2020 and January 2026), and silver's 50–125% (May 2006, April 2011, August 2020 and January 2026). The 200W SMA has marked the long trend: both metals spent most of 2013–2016 below it, with gold closing as much as 24% under it in July 2015 and silver 44% under it in November 2014, the deepest readings in each series.",
+      "The last table looks at reclaims: the first weekly close back above the 50W after at least eight weeks under it, how far price then ran above the average, and how long it held before the first close back below. Most metals reclaims have failed within a few weeks. The ones that held started the larger advances: gold's December 2018 reclaim stayed above the line for two years and preceded a 63% gain, and silver's of May 2020 and March 2024 ran 77% and 45%.",
+    ],
+    fx: [
+      "The lines show the dollar index's weekly close divided by two long averages of weekly closes: the 50-week SMA, roughly the last year, and the 200-week SMA, roughly the last four. 1.0 means the index is on the average; the tables and markers give the distances in percent. A currency moves far less than an asset, so the scale stays close to 1.0.",
+      "For the dollar a weekly close 10% above the 50W is already a strong-dollar phase, and the index has closed 15% or more above it only three times since 1971: August 1981, November 2008 and March 2015. The deepest reading against the 200W came at the end of the post-Plaza decline, when the index closed 30% under its four-year average in December 1987. Because DXY slips under its 200W in most years, the markers and the lows table only show breaks of 10% or more.",
+      "The last table looks at reclaims: the first weekly close back above the 50W after at least eight weeks under it, how far the index then ran and how long it held. Reclaims that held have marked the start of the big dollar rallies: October 1980 (held 115 weeks, +44%), August 2008 (+18%) and July 2014 (65 weeks, +25%). Many others were lost within a few weeks as the index chopped around the line.",
+    ],
+  },
+  "cycle-drawdown-stats": {
+    commodity: [
+      "Each row is one cycle, from an all-time-high close that preceded a drawdown of at least 35% to the lowest close before price got back above it, measured on daily futures closes since 2000. The peaks and bottoms are the ones detected mechanically for the ROI After Cycle Bottom chart, so the dates can differ by a day or two from wick-based counts.",
+      "Metals cycles are few and long. Gold has one completed cycle in this history: from its August 2011 close of about $1,889 it fell 44% to December 2015, 225 weeks later, and did not close above the old high again until July 2020. Silver has more because it swings harder: a 35% shakeout in 2006, a 58% fall in 2008, and the 2011–2020 bear, which took nearly nine years and 76% off the April 2011 close. Against roughly a year for a crypto bear market, the weeks column carries as much information as the depth.",
+      "The cycle in progress, if there is one, is summarised above the table: days since its peak, the drawdown at the latest close and the deepest close so far. With one or a handful of completed cycles there is no average to lean on, so read the running cycle against each precedent on its own.",
+    ],
+  },
+  "roi-after-first-rate-hike": {
+    commodity: [
+      "Each line is {name}'s return measured from the close on the day the Federal Reserve announced the first rate increase of a hiking cycle, on an axis of calendar days from that announcement. A first hike is a target increase whose previous change was a cut. The futures history here starts in 2000, so the earlier cycles are June 2004, December 2015 and March 2022, with September 2026 in progress.",
+      "Higher rates raise the cost of holding a metal that pays no income, so the expectation is weakness after a first hike. Two of the three earlier cases went the other way: gold was up about 13% six months after the June 2004 hike and 19% after December 2015, which came a day before gold's bear-market low. Only 2022 fits the textbook, with gold down about 15% at its low 232 days in, as the dollar rose and real yields climbed. Silver followed the same three paths with larger swings, down 29% at its 2022 low.",
+      "With three precedents the average is a thin sample, and a first hike is usually priced well before the statement. The useful read is which precedent the current cycle is tracking; switching the normalisation to day −30 includes the month of positioning before the announcement.",
+    ],
+    fx: [
+      "Each line is the dollar index's change from the close on the day the Federal Reserve announced the first rate increase of a hiking cycle, on an axis of calendar days from that announcement. A first hike is a target increase whose previous change was a cut. The index runs back to 1971, so every first hike since the Fed began announcing its decisions in 1994 is here: 1994, 1997, 1999, 2004, 2015, 2022 and 2026.",
+      "Higher US rates should lift the dollar, but markets price a hiking cycle before it starts, and the first hike has rarely been the turn. A year later the index was 9% lower after the February 1994 hike and roughly flat after June 2004; 1997, 1999 and 2015 saw gains of 4–5%. Only 2022, when the Fed hiked faster than the other major central banks, produced a large rally, peaking 16% higher in late September. The average of the earlier cycles stays within a couple of percent of zero.",
+      "The spread between the lines is the useful read: what the dollar does after a first hike depends on whether the rest of the world is tightening too. Switching the normalisation to day −30 includes the month before the statement.",
+    ],
+  },
+  "roi-after-september-midterm-hike": {
+    commodity: [
+      "This study stacks two calendars: the Fed raising rates in September, and the US midterm elections that follow in early November. Since 1994 there have been three such hikes — 26 September 2018, 21 September 2022 and 16 September 2026 — and each line is {name}'s return from the close on the statement day, by calendar days after it.",
+      "For the metals both earlier cases marked the end of a decline rather than the start of one. After the 2018 hike gold never closed more than 1% below its statement-day close, and after 2022 no more than 3% below; a year on it was up 26% and 16%. Silver gained 24% and 21% over the same years. The thick line is the 2026 path with a marker for today's day count, the cream line the average of 2018 and 2022.",
+      "With two prior cases the band is just the gap between them, so treat the average as a hypothesis to watch, not a forecast. The presidential-term study in this section asks the same seasonal question with a longer anchor.",
+    ],
+    fx: [
+      "This study stacks two calendars: the Fed raising rates in September, and the US midterm elections that follow in early November. Since 1994 there have been three such hikes — 26 September 2018, 21 September 2022 and 16 September 2026 — and each line is the dollar index's change from the close on the statement day.",
+      "The two completed cases point in opposite directions. After the September 2018 hike the dollar kept rising and was 5% higher a year later; the September 2022 hike came within a week of the index's highest close in twenty years, and it was 6% lower three months on and 10% lower at its low. The average of two opposite paths says little.",
+      "The chart is useful for seeing which precedent the current path resembles. The thick line is the 2026 path with a marker for today's day count.",
+    ],
+  },
+  "roi-after-first-rate-cut": {
+    commodity: [
+      "The mirror image of the first-hike study: each line is {name}'s return from the close on the day the Fed announced the first cut of an easing cycle, a decrease in the target whose previous change was an increase. The futures history covers four: January 2001, September 2007, July 2019 and September 2024.",
+      "Cuts lower the cost of holding a metal and tend to weaken the dollar, and gold was higher a year after all four: by about 4% after 2001 and by 18%, 36% and 42% after the 2007, 2019 and 2024 cuts. The 2007 path is the one to study: gold was up 40% six months in, then gave much of it back in the 2008 deleveraging. Silver's paths are more extreme in both directions, up 61% six months after the 2007 cut and down 9% a year after it.",
+      "Four events are not a distribution. The spread is the useful read: easing that came because a recession was arriving (2001, 2007) produced weaker or more volatile paths than easing that fine-tuned a growing economy (2019, 2024).",
+    ],
+    fx: [
+      "The mirror image of the first-hike study: each line is the dollar index's change from the close on the day the Fed announced the first cut of an easing cycle, a decrease in the target whose previous change was an increase. Since 1994 that gives 1995, 1998, 2001, 2007, 2019 and 2024.",
+      "A first cut has not reliably weakened the dollar. A year later the index was higher after the 1995, 1998 and 2001 cuts (+8%, +3% and +5%) and lower after 2007, 2019 and 2024 (−1%, −6% and −3%). In the late 1990s US growth was outpacing Europe and Japan; in 2007 the dollar was already deep in the bear market that bottomed in 2008. Relative growth and other central banks' moves mattered more than the cut itself.",
+    ],
+  },
+  "presidential-term-roi": {
+    commodity: [
+      "Each line traces {name} over one presidential term, from the close on inauguration day (20 January) for 1,461 days, as a multiple of that close on a log scale. The thick line is the current term with today's day count; the cream line is the average of the earlier terms in the series, which starts in 2000.",
+      "The paths follow the metals' own cycle, not the political one. Gold roughly doubled in both terms that fell inside its 2001–2011 bull market (Bush's second, +102%, and Obama's first, +97%) and lost 29% over Obama's second, which contained the 2013 crash and the 2015 low. Silver's terms range from close to a tripling (Obama's first, +186%) to a 47% loss (Obama's second).",
+      "The 'Trump terms' filter puts 2017 and 2025 side by side; 'second terms' groups the re-elected presidents. Compare the timing of the lows rather than the size of the moves.",
+    ],
+    fx: [
+      "Each line traces the dollar index over one presidential term, from the close on inauguration day (20 January) for 1,461 days, as a multiple of that close on a log scale. The index starts in 1971, so the comparison covers every term from Carter's. The thick line is the current term with today's day count; the cream line is the average of the earlier terms.",
+      "The dollar's long swings line up with terms more neatly than most assets' do. It rose 69% over Reagan's first term, with high real rates and a strong economy, and fell 38% over his second, after the 1985 Plaza Accord set out to weaken it. Bush's first term from 2001 ended 24% lower; Obama's second ended 26% higher, carried by the 2014–15 surge.",
+      "The 'Trump terms' filter puts 2017 and 2025 side by side: the index fell about 10% in the first year of each. Thirteen terms is a small sample, and the 1980s swings weigh heavily on the average.",
     ],
   },
 };

@@ -19,7 +19,7 @@ import { chartCatalog, chartContext, marketOverview } from "./lib/chart-digest";
 import { OpencodeStream, freeModels, type BridgeEvent } from "./lib/opencode-events";
 import { chartSpec } from "../src/lib/chartSpec";
 import { CHARTS, chartBySlug } from "../src/lib/charts";
-import { chartText } from "../src/lib/chartText";
+import { chartAppliesTo, chartText, type AssetClass } from "../src/lib/chartText";
 import { hasMetrics, loadAssetsSummary, loadEventStudies, loadMetrics, loadSupply } from "../src/lib/data";
 
 // data.ts resolves data/ against the cwd at call time, and opencode should see
@@ -173,14 +173,33 @@ function writeChartDigests(): number {
   return n;
 }
 
-/** Event-study slug → the assets that have that study in data/metrics/<id>/event-studies.json. */
+/** Classes named in the catalog's "[… only]" tags; stablecoins have one supply chart and no suite. */
+const CATALOG_CLASSES: AssetClass[] = ["crypto", "equity", "index", "commodity", "fx"];
+
+/** The classes an asset-scoped chart renders for, or undefined when it renders for all of them. */
+function catalogClasses(def: (typeof CHARTS)[number]): string[] | undefined {
+  if (def.scope !== "asset") return undefined;
+  const classes = CATALOG_CLASSES.filter((cls) => chartAppliesTo(def, cls));
+  return classes.length === CATALOG_CLASSES.length ? undefined : classes;
+}
+
+/**
+ * Event-study slug → the assets that have that study in
+ * data/metrics/<id>/event-studies.json and whose suite shows it.
+ */
 function eventStudyAssets(): Map<string, string[]> {
   const out = new Map<string, string[]>();
   const metrics = path.join(ROOT, "data", "metrics");
   for (const id of fs.readdirSync(metrics)) {
     if (!fs.existsSync(path.join(metrics, id, "event-studies.json"))) continue;
+    const asset = byId(id);
     const file = loadEventStudies(id);
-    for (const slug of Object.keys(file?.studies ?? {})) out.set(slug, [...(out.get(slug) ?? []), id]);
+    for (const slug of Object.keys(file?.studies ?? {})) {
+      // a study computed for an asset whose suite doesn't show it (an IPO study for gold) isn't on the site
+      const def = chartBySlug(slug);
+      if (!asset || !def || !chartAppliesTo(def, asset.class)) continue;
+      out.set(slug, [...(out.get(slug) ?? []), id]);
+    }
   }
   return out;
 }
@@ -220,7 +239,7 @@ function buildContext(asset?: string, slug?: string): { text: string; label: str
       title: chartText(def).title,
       category: def.category,
       scope: def.scope,
-      classes: def.classes,
+      classes: catalogClasses(def),
       assets: studyAssets.get(def.slug),
     })),
     SITE_URL,

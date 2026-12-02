@@ -1,7 +1,8 @@
 /** Shared price/percent/market-cap formatting — pure, no Node built-ins, safe on client or server. */
 
+/** `quote` "pts" prints a bare level, for an index quoted in points rather than a currency (DXY). */
 export function fmtPrice(v: number, quote: string = "USD"): string {
-  const prefix = quote === "KRW" ? "₩" : "$";
+  const prefix = quote === "KRW" ? "₩" : quote === "pts" ? "" : "$";
   if (v >= 1000) return `${prefix}${v.toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
   if (v >= 1) return `${prefix}${v.toFixed(2)}`;
   return `${prefix}${v.toPrecision(3)}`;

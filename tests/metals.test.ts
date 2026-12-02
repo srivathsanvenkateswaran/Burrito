@@ -283,8 +283,19 @@ describe("class chart membership", () => {
     assert.equal(chartAppliesTo(chartBySlug("benfords-law")!, "equity"), true);
     assert.equal(chartAppliesTo(monthly, "fx"), true);
     assert.equal(chartAppliesTo(monthly, "equity"), false);
-    assert.equal(chartsForAsset("fx").length, 11);
-    assert.equal(chartsForAsset("commodity").length, 17);
+    assert.equal(chartsForAsset("fx").length, 18);
+    assert.equal(chartsForAsset("commodity").length, 26);
+  });
+  test("the opt-in list overrides a chart's own classes", () => {
+    // presidential-term-roi lists crypto and index only, yet opts in for metals and DXY
+    const term = chartBySlug("presidential-term-roi")!;
+    assert.deepEqual(term.classes, ["crypto", "index"]);
+    assert.equal(chartAppliesTo(term, "commodity"), true);
+    assert.equal(chartAppliesTo(term, "fx"), true);
+    assert.equal(chartAppliesTo(term, "equity"), false);
+    // cycle charts stay off for DXY, which has no growth trend
+    assert.equal(chartAppliesTo(chartBySlug("cycle-drawdown-stats")!, "fx"), false);
+    assert.equal(chartAppliesTo(chartBySlug("cycle-drawdown-stats")!, "commodity"), true);
   });
   test("class prose overrides the Bitcoin default", () => {
     const gold = { id: "gold", symbol: "XAU", name: "Gold", class: "commodity" as const };

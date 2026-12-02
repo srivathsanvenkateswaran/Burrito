@@ -41,7 +41,24 @@ function weeklyCandles(asset: ChartPageAsset): Candle[] {
   return resample(dailyCandles(loadAssetDaily(asset.id).rows), "W");
 }
 
-/** Crypto weeks close on Sunday; equity and index weeks on Friday. */
+/**
+ * Bucket width and range for the weekly-change histogram, and the guide
+ * lines on the weekly-change chart. A currency basket rarely moves 3% in a
+ * week and gold rarely 10%, so the crypto-sized ±30% scale would put almost
+ * every DXY week in two buckets.
+ */
+function changeScale(asset: ChartPageAsset): { step: number; min: number; max: number; guides: number[] } {
+  if (asset.class === "fx") return { step: 1, min: -6, max: 6, guides: [-3, -5] };
+  if (asset.class === "commodity") return { step: 2, min: -20, max: 20, guides: [-10, -20] };
+  return { step: 5, min: -30, max: 30, guides: [-20, -30] };
+}
+
+/** The dollar index is a level, not a dollar price: print it without a currency sign. */
+function quoteOf(asset: ChartPageAsset): string {
+  return asset.class === "fx" ? "pts" : asset.quote;
+}
+
+/** Crypto weeks close on Sunday; equity, index and futures weeks on Friday. */
 function closeDow(asset: ChartPageAsset): number {
   return asset.class === "crypto" ? 0 : 5;
 }
@@ -175,8 +192,9 @@ export function weeklyStreaksSpec(asset: ChartPageAsset): ChartSpec {
   // chart starts once four years of weekly history exist (the table keeps them)
   const changeFrom = weekly[Math.min(200, weekly.length - 1)]?.date ?? "";
   const recent = <T extends { date: string }>(xs: T[]) => xs.filter((x) => x.date >= changeFrom);
-  const h1 = histogram(w1.map((p) => p.value), 5, -30, 30);
-  const h2 = histogram(w2.map((p) => p.value), 5, -30, 30);
+  const scale = changeScale(asset);
+  const h1 = histogram(w1.map((p) => p.value), scale.step, scale.min, scale.max);
+  const h2 = histogram(w2.map((p) => p.value), scale.step, scale.min, scale.max);
   const caption = closeOnlyCaption(asset);
   const cols = [
     { label: "Weeks", align: "right" as const },
@@ -253,13 +271,18 @@ export function weeklyStreaksSpec(asset: ChartPageAsset): ChartSpec {
             text: `${Math.round(m.openToLowPct)}%`,
           })).sort((a, b) => a.date.localeCompare(b.date)),
           thresholds: [
-            { value: -20, color: "rgba(222,107,90,0.45)", label: "−20%" },
-            { value: -30, color: "rgba(222,107,90,0.7)", label: "−30%" },
+            { value: scale.guides[0], color: "rgba(222,107,90,0.45)", label: `−${-scale.guides[0]}%` },
+            { value: scale.guides[1], color: "rgba(222,107,90,0.7)", label: `−${-scale.guides[1]}%` },
           ],
           height: 380,
         },
       },
-      { kind: "heading", props: { text: "Distribution of 1-week and 2-week changes: number of weeks per 5-point bucket, labelled by its lower edge" } },
+      {
+        kind: "heading",
+        props: {
+          text: `Distribution of 1-week and 2-week changes: number of weeks per ${scale.step}-point bucket, labelled by its lower edge`,
+        },
+      },
       {
         kind: "category-bars",
         props: {
@@ -288,9 +311,9 @@ export function weeklyStreaksSpec(asset: ChartPageAsset): ChartSpec {
           rows: worst.map((m) => ({
             cells: [
               fmtDay(m.date),
-              fmtPrice(m.open, asset.quote),
-              fmtPrice(m.low, asset.quote),
-              fmtPrice(m.close, asset.quote),
+              fmtPrice(m.open, quoteOf(asset)),
+              fmtPrice(m.low, quoteOf(asset)),
+              fmtPrice(m.close, quoteOf(asset)),
               fmtPct(m.openToLowPct),
               fmtPct(m.weekPct),
               fmtPct(m.twoWeekPct),
@@ -329,9 +352,12 @@ export function smaDistanceSpec(asset: ChartPageAsset): ChartSpec {
   const d50 = smaDistance(weekly, 50);
   const d200 = smaDistance(weekly, 200);
   const caption = closeOnlyCaption(asset);
-  // crypto tops run far further above the 50W than an index's, so the bar for a "high" differs
-  const highBar = asset.class === "crypto" ? 30 : 15;
-  const lows200 = pickExtremes(d200, (p) => p.lowPct, { mode: "min", threshold: 0, gapWeeks: 52 });
+  // crypto tops run far further above the 50W than an index's, so the bar for a "high" differs;
+  // the dollar index has closed 15% above its 50W only three times since 1971
+  const highBar = asset.class === "crypto" ? 30 : asset.class === "fx" ? 10 : 15;
+  // DXY dips under its 200W most years; only the deeper breaks are worth a marker
+  const lowBar = asset.class === "fx" ? -10 : 0;
+  const lows200 = pickExtremes(d200, (p) => p.lowPct, { mode: "min", threshold: lowBar, gapWeeks: 52 });
   const highs50 = pickExtremes(d50, (p) => p.closePct, { mode: "max", threshold: highBar, gapWeeks: 52 });
   const events = reclaims(weekly, 50, 8, 8);
   const now50 = d50.at(-1);
@@ -347,14 +373,14 @@ export function smaDistanceSpec(asset: ChartPageAsset): ChartSpec {
       label: "vs 50W SMA",
       value: fmtPct(now50.closePct),
       tone: now50.closePct >= 0 ? "gain" : "loss",
-      sub: `50W SMA ${fmtPrice(now50.sma, asset.quote)}`,
+      sub: `50W SMA ${fmtPrice(now50.sma, quoteOf(asset))}`,
     });
   if (now200)
     tiles.push({
       label: "vs 200W SMA",
       value: fmtPct(now200.closePct),
       tone: now200.closePct >= 0 ? "gain" : "loss",
-      sub: `200W SMA ${fmtPrice(now200.sma, asset.quote)}; low ${fmtPct(now200.lowPct)}`,
+      sub: `200W SMA ${fmtPrice(now200.sma, quoteOf(asset))}; low ${fmtPct(now200.lowPct)}`,
     });
   tiles.push({
     label: "Weekly closes under 50W",
@@ -437,11 +463,13 @@ export function smaDistanceSpec(asset: ChartPageAsset): ChartSpec {
             { label: "200W SMA", align: "right" },
           ],
           rows: lows200.map((p) => ({
-            cells: [fmtDay(p.date), fmtPct(p.lowPct), fmtPct(p.closePct), fmtPrice(p.sma, asset.quote)],
+            cells: [fmtDay(p.date), fmtPct(p.lowPct), fmtPct(p.closePct), fmtPrice(p.sma, quoteOf(asset))],
             tones: [null, p.lowPct < 0 ? "loss" : "gain", p.closePct < 0 ? "loss" : "gain", null],
           })),
           caption: [
-            "The deepest weekly low below the 200W SMA within each 52-week window.",
+            lowBar < 0
+              ? `The deepest weekly low within each 52-week window that reached ${-lowBar}% or more below the 200W SMA.`
+              : "The deepest weekly low below the 200W SMA within each 52-week window.",
             caption,
           ]
             .filter(Boolean)
@@ -459,7 +487,7 @@ export function smaDistanceSpec(asset: ChartPageAsset): ChartSpec {
             { label: "50W SMA", align: "right" },
           ],
           rows: highs50.map((p) => ({
-            cells: [fmtDay(p.date), fmtPct(p.closePct), fmtPct(p.highPct), fmtPrice(p.sma, asset.quote)],
+            cells: [fmtDay(p.date), fmtPct(p.closePct), fmtPct(p.highPct), fmtPrice(p.sma, quoteOf(asset))],
             tones: [null, "gain", "gain", null],
           })),
           caption: `The highest weekly close within each 52-week window that finished ${highBar}% or more above the 50W SMA.`,
@@ -486,7 +514,7 @@ export function smaDistanceSpec(asset: ChartPageAsset): ChartSpec {
               cells: [
                 fmtDay(e.date),
                 `${e.weeksBelow}`,
-                fmtPrice(e.close, asset.quote),
+                fmtPrice(e.close, quoteOf(asset)),
                 fmtPct(e.peakEarlyPct),
                 fmtPct(e.peakRunPct),
                 fmtPct(e.maxGainPct),

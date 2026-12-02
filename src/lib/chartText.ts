@@ -54,11 +54,16 @@ export function chartText(def: ChartDef, asset: ChartAsset = DEFAULT_CHART_ASSET
   };
 }
 
-/** True when an asset-scoped chart is meant to render for assets of this class. */
+/**
+ * True when an asset-scoped chart is meant to render for assets of this
+ * class. For an opt-in class (commodity, fx) the list in `classCharts.ts` is
+ * the whole answer: a chart's own `classes` only governs the default
+ * classes, so opting a chart in doesn't also mean editing its registry entry.
+ */
 export function chartAppliesTo(def: ChartDef, cls: AssetClass): boolean {
   if (def.scope !== "asset") return false;
   const optIn = optInCharts(cls);
-  if (optIn) return optIn.has(def.slug) && (!def.classes || def.classes.includes(cls));
+  if (optIn) return optIn.has(def.slug);
   return (def.classes ?? DEFAULT_CHART_CLASSES).includes(cls);
 }
 
@@ -73,3 +78,4 @@ export function chartsForAsset(cls: AssetClass, opts: { hasHalvings?: boolean } 
     return true;
   });
 }
+

@@ -1,7 +1,9 @@
 /**
- * Event studies → data/metrics/<id>/event-studies.json for BTC, ETH, SOL and
- * the three US indices: each asset's path around Fed rate decisions, large
- * IPOs, government shutdowns, Thanksgiving and presidential terms.
+ * Event studies → data/metrics/<id>/event-studies.json for BTC, ETH, SOL, the
+ * three US indices, gold, silver and the dollar index: each asset's path
+ * around Fed rate decisions, large IPOs, government shutdowns, Thanksgiving
+ * and presidential terms. Which studies a page shows is decided by the chart
+ * registry (`classes`, and the opt-in lists in src/lib/classCharts.ts).
  *
  * Paths are stored normalised to each study's default day; the chart
  * re-normalises and averages them in the browser (scripts/lib/eventStudy.ts).
@@ -39,8 +41,13 @@ import {
 } from "./lib/eventStudy";
 
 const root = process.cwd();
-/** Crypto majors with a full suite plus the indices; equities' history (2016+) is too short. */
-const ASSET_IDS = FULL_SUITE.filter((a) => a.class === "crypto" || a.class === "index").map((a) => a.id);
+/**
+ * Crypto majors with a full suite, the indices, the metals and DXY. Single
+ * equities are left out: most of their history here starts in 2016, too
+ * short for studies whose events go back to 1994.
+ */
+const STUDY_CLASSES = new Set(["crypto", "index", "commodity", "fx"]);
+const ASSET_IDS = FULL_SUITE.filter((a) => STUDY_CLASSES.has(a.class)).map((a) => a.id);
 
 /**
  * Events before this date are left out for the asset. BTC's 2010 closes are
