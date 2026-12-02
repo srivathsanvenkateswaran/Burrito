@@ -8,6 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { crossDates, sma } from "./lib/metrics";
 import { computeOnchainRisk, ONCHAIN_RISK_INPUTS } from "./lib/onchainRisk";
+import { mvrvZStep } from "./lib/mvrvZ";
 
 const rawDir = path.join(process.cwd(), "data", "raw");
 const outDir = path.join(process.cwd(), "data", "metrics");
@@ -43,7 +44,7 @@ function main() {
     readJson("onchain-bc/utxo-count.json").rows.map((r: any) => [r.date, r.value]),
   );
 
-  // MVRV-Z needs the running std of (mcap − rcap); Puell needs a 365d MA of
+  // MVRV-Z needs the running std of market cap; Puell needs a 365d MA of
   // issuance; thermocap is cumulative miner revenue. One pass in date order.
   const issUsd = cm.map((r) => r.IssTotUSD as number | null);
   const issMa365 = sma(issUsd.map((v) => v ?? 0), 365);
@@ -52,25 +53,14 @@ function main() {
   const hashSma60 = sma(hashRates, 60);
 
   let thermo = 0;
-  let sumDiff = 0;
-  let sumDiffSq = 0;
-  let nDiff = 0;
+  const zAcc = { sum: 0, sumSq: 0, n: 0 };
   const rows = cm.map((r, i) => {
     const mcap = r.CapMrktCurUSD as number | null;
     const mvrv = r.CapMVRVCur as number | null;
     const rcap = mcap !== null && mvrv !== null && mvrv > 0 ? mcap / mvrv : null;
     const rev = bcRev.get(r.date) ?? (r.IssTotUSD ?? 0) + (r.FeeTotNtv ?? 0) * (r.PriceUSD ?? 0);
     thermo += rev;
-    let mvrvZ: number | null = null;
-    if (mcap !== null && rcap !== null) {
-      const diff = mcap - rcap;
-      sumDiff += diff;
-      sumDiffSq += diff * diff;
-      nDiff++;
-      const mean = sumDiff / nDiff;
-      const std = Math.sqrt(Math.max(sumDiffSq / nDiff - mean * mean, 0));
-      mvrvZ = std > 0 ? diff / std : null;
-    }
+    const mvrvZ = mcap !== null && rcap !== null ? mvrvZStep(zAcc, mcap, rcap) : null;
     const price = cmPrice(r);
     const feesUsd = r.FeeTotNtv !== null && price !== null ? r.FeeTotNtv * price : null;
     const annIss = r.IssTotNtv !== null ? r.IssTotNtv * 365 : null;

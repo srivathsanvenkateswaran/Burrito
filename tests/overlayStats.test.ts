@@ -72,6 +72,19 @@ describe("ytd math", () => {
     assert.equal(rebaseYtd(pts, 1), pts);
   });
 
+  test("rebaseYtd uses the previous month's last close when the 1st has no close", () => {
+    // an equity year: no 10-01 row (a weekend), so the base is the 09-30 close
+    const pts = [
+      { md: "01-01", pct: 0 },
+      { md: "09-30", pct: 100 }, // level 2.0 -> base
+      { md: "10-02", pct: 120 }, // 2.2 / 2 - 1 = +10%
+    ];
+    assert.deepEqual(rebaseYtd(pts, 10), [
+      { md: "10-01", pct: 0 },
+      { md: "10-02", pct: 10 },
+    ]);
+  });
+
   test("ytdAverage forward-fills gaps and reports mean ± population σ", () => {
     const a = [
       { md: "01-01", pct: 0 },
@@ -139,7 +152,7 @@ describe("day-path math", () => {
     assert.equal(normalizePath(path, 9, "multiple"), null);
   });
 
-  test("averagePaths: geometric for multiples over the common days", () => {
+  test("averagePaths: arithmetic mean and population σ for multiples over the common days", () => {
     const a = [
       { day: 0, value: 1 },
       { day: 1, value: 4 },
@@ -153,8 +166,8 @@ describe("day-path math", () => {
     assert.equal(avg.length, 2); // b ends on day 1
     close(avg[0].mean, 1);
     close(avg[0].lo, 1);
-    // ln 4 and ln 1 -> mean ln 2, σ ln 2 -> 2×, band 1× … 4×
-    close(avg[1].mean, 2);
+    // 4 and 1 -> mean 2.5, population σ 1.5 -> band 1 … 4
+    close(avg[1].mean, 2.5);
     close(avg[1].lo, 1);
     close(avg[1].hi, 4);
   });

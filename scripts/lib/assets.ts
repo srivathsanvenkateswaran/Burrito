@@ -95,8 +95,15 @@ export const ASSETS: AssetDef[] = [
     halvings: ["2012-11-28", "2016-07-09", "2020-05-11", "2024-04-19"],
     cycles: {
       bottoms: ["2011-11-18", "2015-01-14", "2018-12-15", "2022-11-21"],
+      // Each peak is the cycle's highest daily close and each bottom its lowest
+      // close, not the intraday extreme: 2013-11-30 and 2021-11-10 were the
+      // intraday highs, 2013-12-04 and 2021-11-08 the highest closes (on the
+      // Coin Metrics / index daily price; the pre-2017 blockchain.info rows
+      // carry each price one day late). 2017-12-17 is kept as the
+      // conventional peak; on Binance's and Coin Metrics' closes 12-16 sits
+      // a little higher, and cycleDrawdownStats measures from that.
       // 2025-10-06 = ATH close of the 2024-25 cycle; treated as the latest cycle peak
-      peaks: ["2011-06-08", "2013-11-30", "2017-12-17", "2021-11-10", "2025-10-06"],
+      peaks: ["2011-06-08", "2013-12-04", "2017-12-17", "2021-11-08", "2025-10-06"],
     },
     coinmetrics: "btc",
   },

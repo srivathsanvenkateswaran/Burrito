@@ -84,7 +84,7 @@ export const ASSET_EXPLANATIONS: Record<string, Record<string, string[]>> = {
     gold: [
       "Gold's daily series runs from June 1968. Until the end of 1998 it is the Frankfurt Stock Exchange gold fixing, published in Deutsche Marks per kilogram by the Bundesbank and converted here to dollars per troy ounce at that day's Frankfurt dollar rate. No free daily gold price covers January 1999 to August 2000, so the line jumps across that gap. From 30 August 2000 it is the COMEX front-month future, which steps by the roll spread (usually a fraction of a percent) each time the contract changes. Both sources sit within 0.3% of the World Bank's monthly average price, so they are joined without scaling.",
       "The log regression line is a best-fit curve of log price against log time since mid-1968, with a one-standard-deviation band around it. Half a century of gold is two secular bull markets (1968–1980 and 2001–2011, with the run that followed) separated by a twenty-year bear, so the fit bends: it describes the average pace of that history rather than a law gold has to follow.",
-      "The Bull Market Support Band (20-week SMA, 21-week EMA) and the 50W and 200W SMAs use trading-day windows (100, 105, 250 and 1,000 sessions). Gold's bull markets have tended to hold the band on pullbacks and its bear markets to be capped by it; a weekly close back above a rising band is the first sign a correction is over. The monthly trend chart shows the same idea on monthly candles.",
+      "The Bull Market Support Band (20-week SMA, 21-week EMA) and the 50W and 200W SMAs are computed from weekly closes (each week's last trading day), not from a count of sessions. Gold's bull markets have tended to hold the band on pullbacks and its bear markets to be capped by it; a weekly close back above a rising band is the first sign a correction is over. The monthly trend chart shows the same idea on monthly candles.",
     ],
   },
   risk: {
@@ -108,20 +108,20 @@ export const ASSET_EXPLANATIONS: Record<string, Record<string, string[]>> = {
   },
   "running-roi": {
     gold: [
-      "Each point is the return from buying exactly one year earlier (252 trading days). Gold's one-year return since 1969 has ranged from about −41% (March 1982) to about +277% (January 1980); since 2000 the range has been far narrower, roughly −29% to +92%.",
-      "Long runs above zero mark the bull phases (the 1970s, 2002–2011 and the late 2010s on); the deepest negative stretches follow the tops, in 1981–82 and 2013. A one-year return turning negative after a long positive stretch has been an early sign that an advance was over.",
+      "Each point is the multiple from buying a fixed time earlier: the close divided by the last close on or before that date (365 calendar days for the 1-year window drawn by default; the legend adds 90-day, 180-day, 2-year and 4-year windows), on a log axis with break even at 1×. Gold's one-year multiple since 1969 has ranged from about 0.58× (July 1981) to about 3.8× (January 1980); since 2000 the range has been far narrower, roughly 0.7× to 1.9×.",
+      "Long runs above 1× mark the bull phases (the 1970s, 2002–2011 and the late 2010s on); the deepest stretches below it follow the tops, in 1981–82 and 2013. A one-year multiple dropping under 1× after a long stretch above it has been an early sign that an advance was over.",
     ],
   },
   "ytd-roi": {
     gold: [
-      "Each line tracks one calendar year's cumulative return from that year's first close, on a shared January-to-December axis, so any set of years can be overlaid and compared day by day. The daily series starts in June 1968 and has no data for 1999 or for 2000 before 30 August, so 1968 and 2000 are partial years and 1999 is missing.",
+      "Each line tracks one calendar year's cumulative return from the price at 1 January, which is the previous year's final close (the market is shut on 1 January), on a shared January-to-December axis, so any set of years can be overlaid and compared day by day. The daily series starts in June 1968 and has no data for 1999 or for 2000 before 30 August, so 1968 and 2000 are partial years and 1999 is missing.",
       "The presidential presets group years by the US political cycle. Mid-term years are the ones most often compared for gold because several included a Federal Reserve tightening phase: 2018 and 2022 both saw gold fall into a low in the second half while the dollar rose. Comparing the current year against those, and against the full set back to the 1970s, shows whether gold is following the usual mid-term shape or breaking from it.",
     ],
   },
   "price-drawdown-ath": {
     gold: [
       "The line shows how far gold sits below the highest close reached up to that point since 1968; zero is a new all-time high. The January 1980 top was not regained until December 2007, and the drawdown from it reached about 70% at the February 2001 low: the longest and deepest stretch underwater in the history.",
-      "Corrections inside bull markets have been deep too — close to half in 1974–76, about 30% in 2008, and the decline from the January 2026 high — so depth alone does not separate a correction from a new bear. Time underwater is the other half of the story: the 2011 high took nine years to recover.",
+      "Corrections inside bull markets have been deep too — close to half in 1974–76, about 30% in 2008, and the decline from the January 2026 high — so depth alone does not separate a correction from a new bear. Time underwater is the other half of the story: the 2011 high took nine years to recover. The purple line, off by default, measures each day's low against the highest intraday high so far instead of closes: it puts the 2008 correction at about 33% and the fall from the January 2026 high at about 39% by late November 2026, against about 30% and 34% on closes. Before August 2000 the series is a once-a-day fixing, so the two lines coincide there.",
     ],
   },
   "monthly-returns": {
@@ -143,11 +143,11 @@ export const CLASS_EXPLANATIONS: Record<string, Partial<Record<AssetClass, strin
     commodity: [
       "{name} is charted from COMEX futures: the continuous front-month contract, in US dollars per troy ounce, daily since August 2000 (no free daily silver price reaches further back). Futures track the spot price closely but not exactly — the series steps by the contango or backwardation between contracts each time the front month rolls, usually a fraction of a percent — so treat single-day moves around roll dates with some suspicion. A logarithmic scale is the right default: a move from $300 to $600 is the same doubling as $2,000 to $4,000.",
       "The log regression line is a best-fit curve of log price against log time since the series starts, with a one-standard-deviation band around it. Metals don't compound the way an equity index does: they track the purchasing power of the dollar plus long swings in real interest rates and investor fear, so the fit describes this quarter-century rather than a law. The 2001–2011 bull, the 2011–2015 bear and the move that followed all sit around it.",
-      "The Bull Market Support Band (20-week SMA, 21-week EMA) and the 50W and 200W SMAs use trading-day windows (100, 105, 250 and 1,000 sessions). Metals bull markets have tended to hold the band on pullbacks and bear markets to be capped by it; a weekly close back above a rising band is the first sign a correction is over. For the multi-decade picture, including the 1970s, use the monthly trend chart instead.",
+      "The Bull Market Support Band (20-week SMA, 21-week EMA) and the 50W and 200W SMAs are computed from weekly closes (each week's last trading day), not from a count of sessions. Metals bull markets have tended to hold the band on pullbacks and bear markets to be capped by it; a weekly close back above a rising band is the first sign a correction is over. For the multi-decade picture, including the 1970s, use the monthly trend chart instead.",
     ],
     fx: [
       "The US Dollar Index measures the dollar against a fixed, trade-weighted basket of six currencies (euro about 58%, then yen, pound, Canadian dollar, Swedish krona and Swiss franc), set to 100 in March 1973. The series here runs daily from January 1971. Unlike a stock or a coin, it has no tendency to grow: it was about 120 in 1971 and is near 100 again half a century later, with long swings in between (164 in 1985, 71 in 2008).",
-      "Because there is no growth trend, no log regression or fair value is drawn for DXY; the overlay toggle has nothing to show. What matters is level and direction against the moving averages. The Bull Market Support Band (20-week SMA and 21-week EMA, 100 and 105 trading days) and the 50W and 200W SMAs mark the dollar's medium- and long-term trend, and a dollar trending above them has usually meant tighter global financial conditions.",
+      "Because there is no growth trend, no log regression or fair value is drawn for DXY; the overlay toggle has nothing to show. What matters is level and direction against the moving averages. The Bull Market Support Band (20-week SMA and 21-week EMA of weekly closes) and the 50W and 200W SMAs mark the dollar's medium- and long-term trend, and a dollar trending above them has usually meant tighter global financial conditions.",
       "The dollar's moves are slow compared with risk assets: a 10% change in a year is a large move. Strong-dollar stretches (1981–85, 2014–15, 2021–22) have tended to line up with weak commodities and stressed emerging markets, and dollar tops have often come near the end of Federal Reserve hiking cycles.",
     ],
   },
@@ -179,29 +179,29 @@ export const CLASS_EXPLANATIONS: Record<string, Partial<Record<AssetClass, strin
   },
   "running-roi": {
     commodity: [
-      "Each point is the return from buying exactly one year earlier (252 trading days). Since 2000 {name}'s one-year return has ranged from about −44% to +271%, far wider than gold's over the same years (about −29% to +92%): the smaller, more industrial metal swings harder in both directions.",
-      "Long runs above zero mark the metals bull phases (2002–2011, and again from the late 2010s); the deepest negative readings cluster in 2013, after the 2011 peak. A one-year return turning negative after a long positive stretch has been an early sign that a metals advance was over.",
+      "Each point is the multiple from buying a fixed time earlier: the close divided by the last close on or before that date (365 calendar days for the 1-year window drawn by default; the legend adds 90-day, 180-day, 2-year and 4-year windows), on a log axis with break even at 1×. Since 2000 {name}'s one-year multiple has ranged from about 0.56× to 3.7×, far wider than gold's over the same years (about 0.7× to 1.9×): the smaller, more industrial metal swings harder in both directions.",
+      "Long runs above 1× mark the metals bull phases (2002–2011, and again from the late 2010s); the deepest readings below it cluster in 2013, after the 2011 peak. A one-year multiple dropping under 1× after a long stretch above it has been an early sign that a metals advance was over.",
     ],
     fx: [
-      "Each point is the dollar index's change over the previous year (252 trading days). A currency basket moves far less than any asset on this site: a 10% one-year rise is a strong dollar year, and gains of 20% or more have come only in a handful of episodes (the early 1980s, 2008–09, 2014–15 and 2022).",
+      "Each point is the dollar index divided by its level a fixed time earlier (the last close on or before that date; 365 calendar days for the 1-year window drawn by default, with 90-day to 4-year windows in the legend), on a log axis with no change at 1×. A currency basket moves far less than any asset on this site: 1.10 over a year is a strong dollar year, and 1.20 or more has come only in a handful of episodes (the early 1980s, 2008–09, 2014–15 and 2022).",
       "Read it as a measure of how fast global dollar conditions are tightening or easing. Sharp rises in the one-year change have tended to coincide with stress in risk assets and commodities, and a roll-over from a high reading has often marked the dollar's top for the cycle.",
     ],
   },
   "ytd-roi": {
     commodity: [
-      "Each line tracks one calendar year's cumulative return from that year's first close, on a shared January-to-December axis, so any set of years can be overlaid and compared day by day. The series begins in 2000, so 2000 is a partial year.",
+      "Each line tracks one calendar year's cumulative return from the price at 1 January, which is the previous year's final close (the market is shut on 1 January), on a shared January-to-December axis, so any set of years can be overlaid and compared day by day. The series begins in 2000, so 2000 is a partial year.",
       "The presidential presets group years by the US political cycle. Mid-term years are the ones most often compared for metals because they have repeatedly included a Federal Reserve tightening phase: 2018 and 2022 both saw gold fall into a low in the second half while the dollar rose. Comparing the current year against those, and against the full set, shows whether {name} is following the usual mid-term shape or breaking from it.",
       "The shape matters more than the end value: a year that bled through the summer and turned in Q4 looks different from one that front-loaded its gains, even when both finish at the same number.",
     ],
     fx: [
-      "Each line tracks one calendar year's cumulative change in the dollar index from that year's first close, on a shared January-to-December axis. Because the index moves slowly, a year that ends ±5% is a decisive dollar year; most years end within a few percent of where they began.",
+      "Each line tracks one calendar year's cumulative change in the dollar index from the previous year's final close (its level going into 1 January), on a shared January-to-December axis. Because the index moves slowly, a year that ends ±5% is a decisive dollar year; most years end within a few percent of where they began.",
       "Use the presidential presets to compare the current year against past mid-term or election years. The dollar's path through a tightening year (2018, 2022) has tended to be a steady climb into the autumn, and what the current year does against those shapes is a quick read on whether financial conditions are still tightening.",
     ],
   },
   "price-drawdown-ath": {
     commodity: [
       "The line shows how far {name} sits below the highest close reached up to that point; zero is a new all-time high. Because the daily history starts in 2000, \"all-time\" here means since 2000: the January 1980 spike to about $50 is not in the series, so the 2011 high near $49 reads as a record.",
-      "Metals bear markets are long. {name}'s drawdown from its 2011 high reached about 70% by late 2015, against about 45% for gold. Corrections inside bull markets have been deep too — {name} fell by more than half in 2008 before going on to its 2011 high — which is why depth alone does not separate a correction from a new bear.",
+      "Metals bear markets are long. {name}'s drawdown from its 2011 high reached about 70% by late 2015, against about 45% for gold. Corrections inside bull markets have been deep too — {name} fell by more than half in 2008 before going on to its 2011 high — which is why depth alone does not separate a correction from a new bear. The purple line, off by default, measures each day's low against the highest intraday high so far, the high → low figure charting platforms quote.",
     ],
     fx: [
       "The line shows how far the dollar index sits below the highest close reached up to that point. DXY's all-time high is February 1985 (about 164), so almost the entire series reads as a drawdown from that peak: since the Plaza Accord the index has never come close to it.",
@@ -274,7 +274,7 @@ export const CLASS_EXPLANATIONS: Record<string, Partial<Record<AssetClass, strin
   },
   "cycle-drawdown-stats": {
     commodity: [
-      "Each row is one cycle, from an all-time-high close that preceded a drawdown of at least 35% to the lowest close before price got back above it, measured on daily futures closes since 2000. The peaks and bottoms are the ones detected mechanically for the ROI After Cycle Bottom chart, so the dates can differ by a day or two from wick-based counts.",
+      "Each row is one cycle, from an all-time-high close that preceded a drawdown of at least 35% to the lowest close before price got back above it, measured on daily futures closes since 2000. The peaks and bottoms are the ones detected mechanically for the ROI After Cycle Bottom chart, so the dates can differ by a day or two from wick-based counts. The toggle above the table re-measures the same cycles from the highest daily high to the lowest daily low, and the bar chart shows both.",
       "Metals cycles are few and long. Gold has one completed cycle in this history: from its August 2011 close of about $1,889 it fell 44% to December 2015, 225 weeks later, and did not close above the old high again until July 2020. Silver has more because it swings harder: a 35% shakeout in 2006, a 58% fall in 2008, and the 2011–2020 bear, which took nearly nine years and 76% off the April 2011 close. Against roughly a year for a crypto bear market, the weeks column carries as much information as the depth.",
       "The cycle in progress, if there is one, is summarised above the table: days since its peak, the drawdown at the latest close and the deepest close so far. With one or a handful of completed cycles there is no average to lean on, so read the running cycle against each precedent on its own.",
     ],

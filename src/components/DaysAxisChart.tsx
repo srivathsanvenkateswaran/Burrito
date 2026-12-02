@@ -265,7 +265,8 @@ export default function DaysAxisChart({
             lastValueVisible: false,
             crosshairMarkerVisible: false,
           });
-          s.setData(band.map((b) => ({ time: toTime(b.day), value: b[key] })));
+          // a log axis cannot draw a lower band at or below zero
+          s.setData(band.filter((b) => !log || b[key] > 0).map((b) => ({ time: toTime(b.day), value: b[key] })));
           drawThresholds(s);
         }
       }
@@ -374,9 +375,9 @@ export default function DaysAxisChart({
           <p className="font-mono text-[11px] text-muted">
             {avgInputs.length === 0
               ? "No visible line feeds the average."
-              : `${avgLabel} = ${analysis.kind === "multiple" ? "geometric mean" : "mean"} of ${avgInputs
+              : `${avgLabel} = arithmetic mean of ${avgInputs
                   .map((p) => p.def.label)
-                  .join(", ")}${avgInputs.length > 1 ? ", band = ±1σ" : ""}, over the days all of them cover`}
+                  .join(", ")}${avgInputs.length > 1 ? ", band = ±1σ (population)" : ""}, over the days all of them cover`}
             {analysis.exclude?.length ? `; ${analysis.exclude.join(", ")} excluded (in progress)` : ""}. Lines are
             re-based to {analysis.kind === "multiple" ? "1×" : "0%"} on day {normDay}; the table covers day {statsFrom}
             {to !== undefined ? ` to ${to}` : " onward"}.

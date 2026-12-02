@@ -21,9 +21,7 @@ import {
   crossDates,
   dayNumber,
   daysBetween,
-  daysSinceMoveByDate,
   daysToMultipleByDate,
-  ema,
   eventRoiByDate,
   fanPredictor,
   fanPosition,
@@ -43,6 +41,14 @@ import {
   type EventRoiPath,
   type FanParams,
 } from "./metrics";
+import {
+  DAYS_SINCE_THRESHOLDS,
+  daysSinceThreshold,
+  intradayDrawdown,
+  runningRoi,
+  weeklyMa,
+  ytdPaths,
+} from "./seriesMath";
 
 /** Minimum days-since-origin of the first row on the fan's log-time axis. */
 export const MIN_START_DAYS = 365;
@@ -51,8 +57,8 @@ export const TAUS = [0.01, 0.05, 0.15, 0.3, 0.5, 0.7, 0.85, 0.95, 0.99];
 const FAN_ITERS = 4000;
 /** Length of the quantile-fan refit rota, in calendar days. See `fanRefitDue`. */
 export const FAN_REFIT_DAYS = 28;
-const DS_THRESHOLDS = [5, 10, 20];
-const MULTIPLES = [2, 4, 10, 100];
+/** Multiples for roi-bands.json: days until a buy is worth N× its price. */
+export const ROI_BAND_MULTIPLES = [2, 4, 6, 8, 10, 20, 50, 100];
 
 /**
  * Calendar-day cap on an event-anchored ROI path. Four years covers a whole
@@ -263,13 +269,18 @@ export function computeAsset(def: AssetDef, series: DailySeries, opts: ComputeOp
   const risk = closes.map((c, i) => (i < win.y1 ? null : fanPosition(c, fanRows[i], TAUS)));
 
   // --- moving averages -------------------------------------------------------
-  const sma20w = sma(closes, win.w20);
-  const ema21w = ema(closes, win.w21ema);
-  const sma50w = sma(closes, win.w50);
-  const sma200w = sma(closes, win.w200);
+  // "W" averages are taken over true weekly closes (Mon–Sun weeks), not over
+  // 7 or 5 daily rows per week: holidays make 1,000 trading days ≈ 207 weeks.
+  const sma20w = weeklyMa(dates, closes, 20, "sma");
+  const ema21w = weeklyMa(dates, closes, 21, "ema");
+  const sma50w = weeklyMa(dates, closes, 50, "sma");
+  const sma200w = weeklyMa(dates, closes, 200, "sma");
   const sma200d = sma(closes, win.d200);
   const sma50d = sma(closes, win.d50);
   const rsi14 = rsi(closes, 14);
+
+  // 1-year ROI: close ÷ the last close on or before 365 calendar days earlier
+  const roi1y = runningRoi(dates, closes, 365);
 
   // A currency index has no growth trend for a log-time fit to describe (DXY
   // was 120 in 1971 and 105 today), so fx assets publish no fair value or risk.
@@ -287,7 +298,7 @@ export function computeAsset(def: AssetDef, series: DailySeries, opts: ComputeOp
     sma200w: px(sma200w[i]),
     mayer: fix(sma200d[i] === null ? null : closes[i] / sma200d[i]!, 3),
     rsi14: fix(rsi14[i], 1),
-    roi1y: fix(i < win.y1 ? null : (closes[i] / closes[i - win.y1] - 1) * 100, 1),
+    roi1y: fix(roi1y[i] === null ? null : (roi1y[i]! - 1) * 100, 1),
   }));
   writeJson(dir, "daily.json", {
     updatedThrough: lastDate,
@@ -301,23 +312,12 @@ export function computeAsset(def: AssetDef, series: DailySeries, opts: ComputeOp
     monthlyReturns(rows).map((m) => ({ ...m, pct: roundSig(m.pct)! })),
   );
 
-  // --- YTD ROI: per-year % since that year's first close, keyed by MM-DD ----
-  const byYear = new Map<number, { md: string; pct: number }[]>();
-  let curYear = 0;
-  let yearBase = 0;
-  for (const r of rows) {
-    const y = Number(r.date.slice(0, 4));
-    if (y !== curYear) {
-      curYear = y;
-      yearBase = r.close;
-      byYear.set(y, []);
-    }
-    byYear.get(y)!.push({ md: r.date.slice(5), pct: fix((r.close / yearBase - 1) * 100, 1)! });
-  }
+  // --- YTD ROI: per-year % since the price at 1 January, keyed by MM-DD ----
+  const byYear = ytdPaths(rows);
   writeJson(
     dir,
     "ytd-roi.json",
-    [...byYear.entries()].map(([year, points]) => ({ year, points })),
+    byYear.map(({ year, points }) => ({ year, points: points.map((p) => ({ md: p.md, pct: fix(p.pct, 1)! })) })),
   );
 
   // --- TA family -------------------------------------------------------------
@@ -358,6 +358,7 @@ export function computeAsset(def: AssetDef, series: DailySeries, opts: ComputeOp
   const stAt = (i: number) => (ohlcStart === -1 || i < ohlcStart ? null : st[i - ohlcStart]);
 
   let ath = 0;
+  const ddIntraday = intradayDrawdown(rows);
   const ta = rows.map((r, i) => {
     ath = Math.max(ath, r.close);
     const s = stAt(i);
@@ -365,6 +366,9 @@ export function computeAsset(def: AssetDef, series: DailySeries, opts: ComputeOp
       date: r.date,
       close: r.close,
       drawdown: fix((r.close / ath - 1) * 100, 1),
+      // low vs the highest high so far (the high → low measure); equals the
+      // close-based value on close-only rows
+      ddIntraday: fix(ddIntraday[i], 1),
       vol30: fix(vol30[i], 2),
       vol60: fix(vol60[i], 2),
       vol180: fix(vol180[i], 2),
@@ -391,15 +395,16 @@ export function computeAsset(def: AssetDef, series: DailySeries, opts: ComputeOp
     piCycle: crossDates(dates, sma111d, sma350x2),
   });
 
-  // --- calendar days since ±X% single-period moves ---------------------------
+  // --- calendar days since an X% decline from a resetting peak (or gain
+  // from a resetting trough), on daily closes ------------------------------
   writeJson(dir, "days-since.json", {
-    declines: DS_THRESHOLDS.map((t) => ({
+    declines: DAYS_SINCE_THRESHOLDS.map((t) => ({
       threshold: t,
-      days: daysSinceMoveByDate(dates, closes, t, "decline"),
+      days: daysSinceThreshold(dates, closes, t, "decline"),
     })),
-    gains: DS_THRESHOLDS.map((t) => ({
+    gains: DAYS_SINCE_THRESHOLDS.map((t) => ({
       threshold: t,
-      days: daysSinceMoveByDate(dates, closes, t, "gain"),
+      days: daysSinceThreshold(dates, closes, t, "gain"),
     })),
     dates,
   });
@@ -459,7 +464,7 @@ export function computeAsset(def: AssetDef, series: DailySeries, opts: ComputeOp
   writeJson(
     dir,
     "roi-bands.json",
-    MULTIPLES.map((m) => ({ multiple: m, days: daysToMultipleByDate(dates, closes, m) })),
+    ROI_BAND_MULTIPLES.map((m) => ({ multiple: m, days: daysToMultipleByDate(dates, closes, m) })),
   );
 
   // --- distributions & aggregates -------------------------------------------

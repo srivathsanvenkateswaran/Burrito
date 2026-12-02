@@ -2,9 +2,8 @@
 
 import { useMemo, useState } from "react";
 import MultiSeriesChart, { type ChartMarker, type SeriesDef } from "@/components/MultiSeriesChart";
-import { ema, sma } from "../../../scripts/lib/metrics";
-import { analyzeForward, HORIZONS, type Condition } from "@/lib/tools/forward";
-import { rowsPerWeek, windowIndices } from "@/lib/tools/series";
+import { analyzeForward, HORIZONS, maLine, type Condition } from "@/lib/tools/forward";
+import { windowIndices } from "@/lib/tools/series";
 import { useToolSeries } from "./useToolSeries";
 import {
   AssetSelect,
@@ -105,8 +104,7 @@ export default function ForwardReturnsTool({ assets }: { assets: ToolAsset[] }) 
       },
     ];
     if (cond.kind === "ma-cross") {
-      const len = cond.unit === "weeks" ? cond.length * rowsPerWeek(s.ppy) : cond.length;
-      const line = cond.ma === "sma" ? sma(s.close, len) : ema(s.close, len);
+      const line = maLine(s, cond);
       series.push({
         label: `${cond.length}${cond.unit === "weeks" ? "W" : "D"} ${cond.ma.toUpperCase()}`,
         color: "#8ba7c9",

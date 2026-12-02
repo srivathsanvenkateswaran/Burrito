@@ -577,6 +577,22 @@ function cycleDrawdownLines(p: CycleDrawdownProps): string[] {
       `cycle in progress since ${c.peakDate}: day ${c.daysSincePeak}, latest close ${fmtNum(c.lastPrice)} on ${c.lastDate} = ${fmtPct(c.currentDrawdownPct)} from the peak; deepest so far ${fmtPct(c.drawdownPct)} on ${c.troughDate}`,
     );
   }
+  if (p.intraday?.length) {
+    lines.push("intraday toggle (highest high to lowest low):");
+    lines.push(
+      ...table(
+        ["peak", "peak high", "trough", "trough low", "drawdown", "days (weeks) to trough"],
+        p.intraday.map((c) => [
+          `${c.peakDate}${c.inProgress ? " [in progress]" : ""}`,
+          fmtNum(c.peakPrice),
+          `${c.troughDate}${c.inProgress ? " (low so far)" : ""}`,
+          fmtNum(c.troughPrice),
+          fmtPct(c.drawdownPct),
+          `${c.daysToTrough} (${c.weeksToTrough})`,
+        ]),
+      ),
+    );
+  }
   return lines;
 }
 
@@ -635,19 +651,19 @@ function analogueLines(p: AnalogueProps, level: Level): string[] {
       ),
     );
     if (finished.length) {
-      // Multiples on a log axis: the chart's average is geometric.
-      const geo = (day: number) => {
-        const vals = finished.map((pts) => at(pts, day)).filter((v): v is number => v !== null && v > 0);
-        return vals.length ? Math.exp(vals.reduce((s, v) => s + Math.log(v), 0) / vals.length) : null;
+      // The chart's average is the arithmetic mean of the multiples.
+      const avgAt = (day: number) => {
+        const vals = finished.map((pts) => at(pts, day)).filter((v): v is number => v !== null);
+        return vals.length ? vals.reduce((s, v) => s + v, 0) / vals.length : null;
       };
-      let avg = `geometric average of finished episodes (n=${finished.length}): ${horizons.map((h) => `+${h}d ${multPct(geo(h))}`).join(" · ")}`;
-      if (live) avg += ` · at ${dayLabel(live.today)} ${multPct(geo(live.today))} vs ${live.label} ${multPct(live.now)}`;
+      let avg = `arithmetic average of finished episodes (n=${finished.length}): ${horizons.map((h) => `+${h}d ${multPct(avgAt(h))}`).join(" · ")}`;
+      if (live) avg += ` · at ${dayLabel(live.today)} ${multPct(avgAt(live.today))} vs ${live.label} ${multPct(live.now)}`;
       lines.push(avg);
       if (level.points > 0 && level.detailAll) {
         const step = Math.max(1, Math.round((preset.pre + preset.post) / 12));
         const days: number[] = [];
         for (let d = -preset.pre; d <= preset.post; d += step) days.push(d);
-        lines.push(`  average path: ${days.map((d) => `${dayLabel(d)} ${multPct(geo(d))}`).join("; ")}`);
+        lines.push(`  average path: ${days.map((d) => `${dayLabel(d)} ${multPct(avgAt(d))}`).join("; ")}`);
       }
     }
   }

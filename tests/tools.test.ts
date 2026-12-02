@@ -19,7 +19,7 @@ import {
   simulateDca,
 } from "../src/lib/tools/dca";
 import { buildLadder, simulateExit } from "../src/lib/tools/exit";
-import { analyzeForward, conditionState, crossings, forwardIndex } from "../src/lib/tools/forward";
+import { analyzeForward, conditionState, crossings, forwardIndex, maLine } from "../src/lib/tools/forward";
 import {
   alignCloses,
   asOf,
@@ -336,12 +336,16 @@ describe("tools/forward", () => {
     assert.deepEqual(crossings(below, s.days, 0, 5), [3]);
   });
 
-  test("weekly MA length uses 5 rows/week for trading-day series", () => {
-    const closes = [5, 4, 3, 2, 1, 2, 3, 9, 1, 1, 8];
-    const s = { dates: dailyDates("2024-01-01", closes.length), days: closes.map((_, i) => i), close: closes, risk: [], ppy: 252 };
+  test("weekly MA uses weekly closes, with the current row as the open week's close", () => {
+    // 2024-01-01 is a Monday: rows 0–6 are week 1 (close 7 on Sunday), rows 7–13 week 2
+    const closes = [1, 2, 3, 4, 5, 6, 7, 10, 3, 8, 6, 9, 5, 12];
+    const s = { dates: dailyDates("2024-01-01", closes.length), days: closes.map((_, i) => i), close: closes, risk: [], ppy: 365 };
+    const ma = maLine(s, { ma: "sma", length: 2, unit: "weeks" });
+    // week 1 has no prior week; in week 2 the SMA is (7 + today's close) / 2
+    assert.deepEqual(ma, [null, null, null, null, null, null, null, 8.5, 5, 7.5, 6.5, 8, 6, 9.5]);
     assert.deepEqual(
-      conditionState(s, { kind: "ma-cross", direction: "above", ma: "sma", length: 1, unit: "weeks" }),
-      conditionState(s, { kind: "ma-cross", direction: "above", ma: "sma", length: 5, unit: "days" }),
+      conditionState(s, { kind: "ma-cross", direction: "above", ma: "sma", length: 2, unit: "weeks" }),
+      ma.map((m, i) => (m === null ? null : closes[i] > m)),
     );
   });
 

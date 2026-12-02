@@ -45,33 +45,42 @@ export interface CycleDrawdown {
  * detected bottom between the peak and the next peak, or the lowest close in
  * that span when no bottom was detected;
  * while price has not closed back above the peak, it is the lowest close so
- * far. The peak itself snaps to the highest close between the given date and
- * the trough, so a canonical peak date whose close is a little below the
- * cycle's top close still measures from the top. Durations are calendar days;
+ * far. The peak itself snaps to the highest close between a week before the
+ * given date and the trough, so a canonical peak date that sits a little off
+ * the cycle's top close (on either side) still measures from the top. With
+ * `measure = "intraday"` the same search runs on daily highs (peak, recovery)
+ * and lows (trough), so peakPrice/troughPrice are the high and the low. Durations are calendar days;
  * weeks are days / 7 rounded to one decimal.
  */
 export function cycleDrawdownStats(
-  rows: { date: string; close: number }[],
+  rows: { date: string; close: number; high?: number | null; low?: number | null }[],
   peaks: string[],
   bottoms: string[],
+  measure: "close" | "intraday" = "close",
 ): CycleDrawdown[] {
   if (rows.length === 0) return [];
+  // "intraday" measures from the highest high to the lowest low (rows without
+  // a high/low fall back to the close), the high → low convention of charting
+  // platforms; "close" uses daily closes throughout.
+  const intraday = measure === "intraday";
+  const hi = (i: number) => (intraday && rows[i].high != null ? Math.max(rows[i].high!, rows[i].close) : rows[i].close);
+  const lo = (i: number) => (intraday && rows[i].low != null ? Math.min(rows[i].low!, rows[i].close) : rows[i].close);
   const sortedPeaks = [...peaks].sort();
   const sortedBottoms = [...bottoms].sort();
   const last = rows[rows.length - 1];
   const out: CycleDrawdown[] = [];
   const argmin = (from: number, to: number) => {
     let m = from;
-    for (let i = from + 1; i < to; i++) if (rows[i].close < rows[m].close) m = i;
+    for (let i = from + 1; i < to; i++) if (lo(i) < lo(m)) m = i;
     return m;
   };
   const argmax = (from: number, to: number) => {
     let m = from;
-    for (let i = from + 1; i <= to; i++) if (rows[i].close > rows[m].close) m = i;
+    for (let i = from + 1; i <= to; i++) if (hi(i) > hi(m)) m = i;
     return m;
   };
-  const recoveryAfter = (tIdx: number, peakClose: number) => {
-    for (let i = tIdx + 1; i < rows.length; i++) if (rows[i].close > peakClose) return i;
+  const recoveryAfter = (tIdx: number, peakLevel: number) => {
+    for (let i = tIdx + 1; i < rows.length; i++) if (hi(i) > peakLevel) return i;
     return -1;
   };
   for (let k = 0; k < sortedPeaks.length; k++) {
@@ -87,23 +96,29 @@ export function cycleDrawdownStats(
     // canonical bottom dates can sit a day off a given close series' low
     let tIdx = -1;
     if (bottom) {
-      const lo = rows.findIndex((r) => r.date >= addDays(bottom, -7));
-      let hi = rows.findIndex((r) => r.date > addDays(bottom, 7));
-      if (hi === -1) hi = rows.length;
-      if (lo !== -1 && lo < hi) tIdx = argmin(Math.max(lo, startIdx), Math.min(hi, windowEnd));
+      const from = rows.findIndex((r) => r.date >= addDays(bottom, -7));
+      let to = rows.findIndex((r) => r.date > addDays(bottom, 7));
+      if (to === -1) to = rows.length;
+      if (from !== -1 && from < to) tIdx = argmin(Math.max(from, startIdx), Math.min(to, windowEnd));
     }
     if (tIdx === -1 || tIdx >= windowEnd) tIdx = argmin(startIdx, windowEnd);
-    // snap the peak to the highest close between the given date and the trough
-    let pIdx = argmax(startIdx, tIdx);
-    let recIdx = recoveryAfter(tIdx, rows[pIdx].close);
+    // snap the peak to the highest close from a week before the given date
+    // (never reaching back past the previous cycle's trough) up to the trough:
+    // a canonical date can sit a day or two after the top close as well as before it
+    let peakFrom = rows.findIndex((r) => r.date >= addDays(sortedPeaks[k], -7));
+    if (peakFrom === -1 || peakFrom > startIdx) peakFrom = startIdx;
+    const prevTrough = out.length > 0 ? rows.findIndex((r) => r.date === out[out.length - 1].troughDate) : -1;
+    if (prevTrough !== -1) peakFrom = Math.min(startIdx, Math.max(peakFrom, prevTrough + 1));
+    let pIdx = argmax(peakFrom, tIdx);
+    let recIdx = recoveryAfter(tIdx, hi(pIdx));
     if (recIdx === -1) {
       // still underwater: the trough is the lowest close so far
       tIdx = argmin(startIdx, rows.length);
-      pIdx = argmax(startIdx, tIdx);
-      recIdx = recoveryAfter(tIdx, rows[pIdx].close);
+      pIdx = argmax(peakFrom, tIdx);
+      recIdx = recoveryAfter(tIdx, hi(pIdx));
     }
-    const peak = rows[pIdx];
-    const trough = rows[tIdx];
+    const peak = { date: rows[pIdx].date, close: hi(pIdx) };
+    const trough = { date: rows[tIdx].date, close: lo(tIdx) };
     const drawdownPct = (trough.close / peak.close - 1) * 100;
     const daysToTrough = daysBetween(peak.date, trough.date);
     const weeksToTrough = Math.round((daysToTrough / 7) * 10) / 10;
