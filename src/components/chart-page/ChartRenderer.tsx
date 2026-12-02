@@ -13,6 +13,7 @@ import CategoryBars from "@/components/CategoryBars";
 import CompositeRiskChart from "@/components/CompositeRiskChart";
 import CorrelationMatrix from "@/components/CorrelationMatrix";
 import CryptoHeatmap from "@/components/CryptoHeatmap";
+import DataTable from "@/components/DataTable";
 import DaysAxisChart from "@/components/DaysAxisChart";
 import EventStudyChart from "@/components/EventStudyChart";
 import HypotheticalsTable from "@/components/HypotheticalsTable";
@@ -78,6 +79,8 @@ function renderBlock(block: Block) {
       return <StatTiles {...block.props} />;
     case "stat-table":
       return <StatTable {...block.props} />;
+    case "data-table":
+      return <DataTable {...block.props} />;
     case "note":
       return <p className="text-sm text-muted">{block.props.text}</p>;
     case "heading":

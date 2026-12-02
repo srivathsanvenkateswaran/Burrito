@@ -15,6 +15,10 @@ export const CYCLE_THRESHOLDS: Record<string, number> = {
   stablecoin: 0.6,
   equity: 0.35,
   index: 0.19,
+  // gold's 2011–15 bear was −45%, silver's −70%; 0.35 catches those without
+  // splitting a bull market at every 20% correction.
+  commodity: 0.35,
+  fx: 0.19,
 };
 
 /**

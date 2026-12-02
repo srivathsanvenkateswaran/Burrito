@@ -167,9 +167,10 @@ export default function Landing() {
             </Link>
           </div>
           <p className="mb-4 max-w-2xl text-sm text-muted">
-            {classCounts.crypto ?? 0} cryptocurrencies, {classCounts.equity ?? 0} stocks and{" "}
-            {classCounts.index ?? 0} indices, plus the dollar stablecoin market, each fitted with the
-            same risk, cycle and valuation charts built for Bitcoin.
+            {classCounts.crypto ?? 0} cryptocurrencies, {classCounts.equity ?? 0} stocks,{" "}
+            {classCounts.index ?? 0} indices and {classCounts.commodity ?? 0} metals, each fitted with
+            the same risk, cycle and valuation charts built for Bitcoin, plus the dollar index and the
+            dollar stablecoin market.
           </p>
           <div className="flex flex-wrap gap-2">
             {PAGE_ASSETS.map((a) => (

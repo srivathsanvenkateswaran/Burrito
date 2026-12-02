@@ -191,12 +191,12 @@ function main() {
   }
   summary.sort((a, b) => (b.mcap ?? 0) - (a.mcap ?? 0));
 
-  // ---------- equity / index summary (assets-summary.json only; never fed
-  // into the crypto-only aggregates below) ----------
+  // ---------- equity / index / metals / DXY summary (assets-summary.json
+  // only; never fed into the crypto-only aggregates below) ----------
   const equitySummary: any[] = [];
   const sharesById = readSharesById();
   for (const asset of TRADEABLE) {
-    if (asset.class !== "equity" && asset.class !== "index") continue;
+    if (asset.class === "crypto" || asset.class === "stablecoin") continue;
     const series = readSeries(asset.id);
     if (!series || series.rows.length === 0) {
       console.log(`${asset.id}: no raw series, skipped`);
@@ -220,7 +220,7 @@ function main() {
 
     const shares = sharesById[asset.id];
     const mcap =
-      asset.class === "index" || asset.quote === "KRW" || !shares
+      asset.class !== "equity" || asset.quote === "KRW" || !shares
         ? null
         : Math.round(shares.shares * latest.close);
 

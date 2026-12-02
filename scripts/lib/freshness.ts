@@ -18,6 +18,8 @@ export const MAX_LAG_DAYS: Record<AssetClass, number> = {
   equity: 5,
   index: 5,
   stablecoin: 4,
+  commodity: 5,
+  fx: 5,
 };
 
 /** Per-asset exceptions. KRX closes for up to a week over Chuseok/Seollal. */

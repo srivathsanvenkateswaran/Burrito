@@ -15,6 +15,7 @@ export function generateStaticParams() {
 }
 
 function classLabel(cls: string): string {
+  if (cls === "fx") return "FX";
   return cls.charAt(0).toUpperCase() + cls.slice(1);
 }
 

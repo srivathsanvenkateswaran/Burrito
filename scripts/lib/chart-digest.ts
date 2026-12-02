@@ -867,6 +867,15 @@ function blockLines(block: Block, level: Level): string[] {
       return block.props.tiles.map((t) => `${t.label}: ${t.value}${t.sub ? ` (${t.sub})` : ""}`);
     case "stat-table":
       return statTableLines(block.props);
+    case "data-table": {
+      const p = block.props;
+      const cell = (v: string | number | null) => (v === null ? "—" : typeof v === "number" ? fmtNum(v) : v);
+      return [
+        `table${p.caption ? `: ${p.caption}` : ""} (${p.rows.length} rows)`,
+        p.columns.join(" | "),
+        ...p.rows.map((r) => r.map(cell).join(" | ")),
+      ];
+    }
     case "note":
       return [`note: ${block.props.text}`];
     case "heading":

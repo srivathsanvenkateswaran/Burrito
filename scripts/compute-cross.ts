@@ -1,5 +1,5 @@
 /**
- * Cross-asset layer spanning crypto, equities and indices →
+ * Cross-asset layer spanning crypto, equities, indices and metals →
  *  - data/metrics/correlations-cross.json (90-trading-day Pearson matrix +
  *    rolling 90d series for a few headline pairs)
  *  - data/metrics/cross-asset.json (closes normalized to 100 at a base date)
@@ -29,6 +29,8 @@ const CANDIDATE_IDS = [
   "meta",
   "tsla",
   "spcx",
+  "gold",
+  "silver",
 ];
 
 /** date → ln(close[t]/close[t-1]) for one asset. */

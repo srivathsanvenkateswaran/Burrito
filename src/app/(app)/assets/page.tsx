@@ -20,8 +20,8 @@ export default function AssetsIndex() {
         <div className="font-mono text-[10px] uppercase tracking-[0.15em] text-faint">Assets</div>
         <h1 className="mt-1 font-display text-3xl font-bold tracking-tight">Every asset, one suite</h1>
         <p className="mt-1.5 max-w-2xl text-sm text-muted">
-          {PAGE_ASSETS.length} assets across crypto, equities and indices, each fitted with the same
-          risk, cycle and valuation charts Bitcoin gets.
+          {PAGE_ASSETS.length} assets across crypto, equities, indices, metals and the dollar, each
+          charted with the risk, cycle and valuation tools built for Bitcoin, where they apply.
         </p>
       </header>
 

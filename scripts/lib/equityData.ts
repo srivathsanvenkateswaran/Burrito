@@ -19,6 +19,9 @@ import { lastClosedUtcDate, type DailyRow } from "./marketData";
 export const BROWSER_UA =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36";
 
+/** Non-browser UA for Yahoo when the browser UA is rate-limited. */
+const PLAIN_UA = "Mozilla/5.0 (burrito)";
+
 const TIMEOUT_MS = 20_000;
 const RETRIES = 2;
 const DAY_MS = 86_400_000;
@@ -89,6 +92,14 @@ function fromUsDate(s: string): string {
   return `${m[3]}-${m[1]}-${m[2]}`;
 }
 
+/**
+ * Yahoo serves float32-widened prices (3627.699951171875 for 3627.7); seven
+ * significant digits restores the quoted value and roughly halves the file.
+ */
+export function sig7(v: number): number {
+  return Number(v.toPrecision(7));
+}
+
 function sortDedupe(rows: DailyRow[]): DailyRow[] {
   const byDate = new Map<string, DailyRow>();
   for (const r of rows) byDate.set(r.date, r);
@@ -118,15 +129,49 @@ interface YahooChart {
 export type YahooRange = "max" | "1d" | "5d" | "1mo" | "3mo" | "6mo" | "1y" | "2y" | "5y" | "10y" | "ytd";
 
 /**
- * Yahoo v8 chart. Timestamps are session-open epochs in exchange time;
- * the trading date is `(timestamp + meta.gmtoffset)` as a UTC date.
+ * Query-string window for a Yahoo chart request. `range=max` with
+ * `interval=1d` silently coarsens long histories to weekly, monthly or
+ * quarterly bars (checked 2026-12-02: GC=F, SI=F and MSTR came back monthly,
+ * COIN weekly, DX-Y.NYB quarterly), so "max" is sent as an explicit
+ * period1=0 → now window, which Yahoo answers with daily bars.
+ */
+export function yahooWindowParam(range: YahooRange, nowSec = Math.floor(Date.now() / 1000)): string {
+  return range === "max" ? `period1=0&period2=${nowSec}` : `range=${range}`;
+}
+
+/**
+ * Trading date of a Yahoo daily bar. Stocks are stamped at the 09:30 open,
+ * but futures and ICE indices (GC=F, SI=F, DX-Y.NYB) are stamped at local
+ * midnight — and `gmtoffset` is the exchange's *current* offset, so in summer
+ * a midnight-EDT stamp shifted by the winter EST offset lands at 23:00 the
+ * previous day (a Sunday for a Monday bar). Rounding the local time to the
+ * nearest day (+12 h, then take the date) gives the right date for both
+ * conventions, and for the 18:00 session-start stamps futures use.
+ */
+export function yahooBarDate(t: number, gmtoffset: number): string {
+  return new Date((t + gmtoffset + 43_200) * 1000).toISOString().slice(0, 10);
+}
+
+/**
+ * Yahoo v8 chart. Bars are dated with `yahooBarDate` (exchange-local time
+ * rounded to the nearest day).
  * Holiday/partial rows carry nulls and are dropped. If the regular session
  * is still open (meta.regularMarketTime inside currentTradingPeriod.regular)
  * the bar for that date is intraday and is dropped too.
  */
 export async function fetchYahooDaily(symbol: string, range: YahooRange = "max"): Promise<DailyRow[]> {
-  const url = `https://query2.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=${range}`;
-  const json = await fetchJson<YahooChart>(url);
+  const url = `https://query2.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&${yahooWindowParam(range)}`;
+  let json: YahooChart;
+  try {
+    json = await fetchJson<YahooChart>(url);
+  } catch (err) {
+    // Yahoo throttles the spoofed-browser UA per IP well before it throttles a
+    // plain client string (seen 2026-12-02: Chrome UA 429 on both query hosts
+    // while "Mozilla/5.0 (burrito)", which fetch-external has always used,
+    // got 200 for the same URL). One retry with the plain UA.
+    if (!(err instanceof HttpError) || err.status !== 429) throw err;
+    json = await fetchJson<YahooChart>(url, { "User-Agent": PLAIN_UA });
+  }
   const chart = json?.chart;
   if (!chart) throw new Error(`yahoo ${symbol}: unexpected payload`);
   if (chart.error) throw new Error(`yahoo ${symbol}: ${JSON.stringify(chart.error)}`);
@@ -137,13 +182,14 @@ export async function fetchYahooDaily(symbol: string, range: YahooRange = "max")
   const q = r.indicators?.quote?.[0] ?? {};
   const adj: (number | null)[] | undefined = r.indicators?.adjclose?.[0]?.adjclose;
   const gmtoffset: number = r.meta?.gmtoffset ?? 0;
-  const toDate = (t: number) => new Date((t + gmtoffset) * 1000).toISOString().slice(0, 10);
+  const toDate = (t: number) => yahooBarDate(t, gmtoffset);
 
-  // Drop the live session's bar.
+  // Drop the live session's bar. Dated from the session's start, not from
+  // regularMarketTime: an afternoon timestamp would round to the next day.
   const rmt: number | undefined = r.meta?.regularMarketTime;
   const reg = r.meta?.currentTradingPeriod?.regular;
   const liveDate =
-    rmt != null && reg && rmt >= reg.start && rmt < reg.end ? toDate(rmt) : null;
+    rmt != null && reg && rmt >= reg.start && rmt < reg.end ? toDate(reg.start) : null;
 
   const rows: DailyRow[] = [];
   for (let i = 0; i < ts.length; i++) {
@@ -158,14 +204,14 @@ export async function fetchYahooDaily(symbol: string, range: YahooRange = "max")
     const volume = q.volume?.[i];
     const row: DailyRow = {
       date,
-      open,
-      high,
-      low,
-      close,
-      volumeUsd: volume != null && Number.isFinite(volume) ? volume * close : 0,
+      open: sig7(open),
+      high: sig7(high),
+      low: sig7(low),
+      close: sig7(close),
+      volumeUsd: volume != null && Number.isFinite(volume) ? Math.round(volume * close) : 0,
     };
     const a = adj?.[i];
-    if (a != null && Number.isFinite(a)) row.adjClose = a;
+    if (a != null && Number.isFinite(a)) row.adjClose = sig7(a);
     if (volume != null && Number.isFinite(volume)) row.volume = volume;
     rows.push(row);
   }
