@@ -227,6 +227,12 @@ async function runStep(step: Step, db: string): Promise<StepResult> {
 
 // ---------------------------------------------------------------- finish
 
+/** Newest date a step wrote ("btc +4 → 2026-12-01" …), for source_status.last_date. */
+function newestDate(changes: string[]): string | null {
+  const dates = changes.flatMap((c) => c.match(/\d{4}-\d{2}-\d{2}/g) ?? []).sort();
+  return dates.at(-1) ?? null;
+}
+
 async function record(db: string, runId: string, startedAt: Date, status: string, results: StepResult[], logTail: string) {
   process.env.BURRITO_DB = db;
   await tx(async (c) => {
@@ -238,11 +244,11 @@ async function record(db: string, runId: string, startedAt: Date, status: string
     for (const r of results.filter((x) => x.kind === "fetch" && x.status !== "skipped")) {
       await c.run(
         `INSERT INTO source_status (source, last_attempt_at, last_success_at, last_date, last_error)
-         VALUES ($1, current_timestamp, CASE WHEN $2 THEN current_timestamp END, NULL, $3)
+         VALUES ($1, current_timestamp, CASE WHEN $2 THEN current_timestamp END, $4, $3)
          ON CONFLICT (source) DO UPDATE SET last_attempt_at = excluded.last_attempt_at,
            last_success_at = coalesce(excluded.last_success_at, source_status.last_success_at),
-           last_error = excluded.last_error`,
-        [r.id, r.status === "ok", r.error ?? null],
+           last_date = coalesce(excluded.last_date, source_status.last_date), last_error = excluded.last_error`,
+        [r.id, r.status === "ok", r.error ?? null, newestDate(r.changes)],
       );
     }
   });
