@@ -9,16 +9,26 @@ import {
   lowestClose,
   median,
   monthEndCloses,
+  monthRuns,
   monthlyTrend,
   ratioSeries,
   spliceMonthly,
   ytdChange,
 } from "../scripts/lib/metals";
-import { monthlyColumn, pinkSheetMonth } from "../scripts/lib/metalsHistory";
+import {
+  goldUsdPerOz,
+  levelVsReference,
+  monthlyColumn,
+  parseBundesbankCsv,
+  pinkSheetMonth,
+  prependHistory,
+} from "../scripts/lib/metalsHistory";
+import { monthlyReturns, quarterlyReturns } from "../scripts/lib/metrics";
 import { columnIndex, readSheet, unzip } from "../scripts/lib/xlsx";
 import { sig7, yahooBarDate, yahooWindowParam } from "../scripts/lib/equityData";
 import { chartAppliesTo, chartText, chartsForAsset } from "../src/lib/chartText";
 import { chartBySlug } from "../src/lib/charts";
+import { priceChartRows } from "../src/lib/priceRows";
 
 const near = (a: number, b: number, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} != ${b}`);
 
@@ -92,6 +102,43 @@ describe("monthly resampling", () => {
       { month: "2000-08", close: 277 },
       { month: "2000-09", close: 270 },
     ]);
+  });
+  test("spliceMonthly fills a gap inside the recent series, not the months after it", () => {
+    const history = ["1998-12", "1999-01", "1999-02", "1999-03", "1999-04"].map((month, i) => ({ month, close: 100 + i }));
+    const recent = [
+      { month: "1998-12", close: 1 },
+      { month: "1999-03", close: 2 },
+    ];
+    assert.deepEqual(spliceMonthly(history, recent).map((m) => `${m.month}:${m.close}`), [
+      "1998-12:1",
+      "1999-01:101",
+      "1999-02:102",
+      "1999-03:2",
+    ]);
+  });
+  test("monthRuns collapses consecutive months", () => {
+    assert.deepEqual(monthRuns(["1968-04", "1968-05", "1999-01", "1999-02", "1999-03", "2001-06"]), [
+      "1968-04 → 1968-05",
+      "1999-01 → 1999-03",
+      "2001-06",
+    ]);
+  });
+  test("monthly and quarterly returns skip the period after a data gap", () => {
+    const rows = [
+      { date: "1998-11-30", close: 100 },
+      { date: "1998-12-30", close: 110 },
+      { date: "2000-08-30", close: 55 },
+      { date: "2000-09-29", close: 66 },
+    ];
+    assert.deepEqual(
+      monthlyReturns(rows).map((m) => [m.year, m.month, Math.round(m.pct)]),
+      [
+        [1998, 12, 10],
+        [2000, 9, 20],
+      ],
+    );
+    // 1998-Q4 → 2000-Q3 spans a gap and no later quarter exists, so no quarterly return
+    assert.deepEqual(quarterlyReturns(rows), []);
   });
   test("monthlyTrend: 20M SMA, 21M EMA and 14M RSI by hand", () => {
     // closes 1..25: SMA20 at index 19 = mean(1..20) = 10.5; EMA21 seeds at
@@ -191,6 +238,54 @@ describe("Pink Sheet parsing", () => {
   });
 });
 
+describe("Bundesbank gold history", () => {
+  test("parses SDMX-CSV by header and skips missing observations", () => {
+    const csv = "\uFEFFDATAFLOW,BBK_STD_FREQ,TIME_PERIOD,OBS_VALUE,BBK_UNIT\nBBK:BBEX3(1.0),D,1968-06-18,5290,DEM\nBBK:BBEX3(1.0),D,1968-06-22,.,DEM\nBBK:BBEX3(1.0),D,1968-06-24,5293,DEM\n";
+    assert.deepEqual(parseBundesbankCsv(csv), [
+      { date: "1968-06-18", value: 5290 },
+      { date: "1968-06-24", value: 5293 },
+    ]);
+  });
+  test("DEM per kg and DEM per USD → USD per troy ounce, on common dates", () => {
+    // 5290 / 3.9976 / 32.1507466 = 41.1590…
+    const out = goldUsdPerOz(
+      [
+        { date: "1968-06-18", value: 5290 },
+        { date: "1968-06-19", value: 5345 },
+      ],
+      [{ date: "1968-06-18", value: 3.9976 }],
+    );
+    assert.deepEqual(out, [{ date: "1968-06-18", value: 41.159 }]);
+  });
+  test("level vs a monthly reference is the median ratio of monthly means", () => {
+    const daily = [
+      { date: "2000-01-03", value: 99 },
+      { date: "2000-01-04", value: 101 }, // mean 100
+      { date: "2000-02-01", value: 204 }, // mean 204
+      { date: "2000-03-01", value: 290 }, // mean 290
+    ];
+    const ref = [
+      { month: "2000-01", close: 100 },
+      { month: "2000-02", close: 200 },
+      { month: "2000-03", close: 300 },
+      { month: "2000-04", close: 400 },
+    ];
+    near(levelVsReference(daily, ref)!, 1); // ratios 1, 1.02, 0.9667 → median 1
+    assert.equal(levelVsReference(daily, []), null);
+  });
+  test("prependHistory adds close-only rows before the recent series only", () => {
+    const recent = [{ date: "2000-08-30", open: 1, high: 2, low: 1, close: 2, volumeUsd: 5 }];
+    const out = prependHistory(
+      [
+        { date: "1998-12-30", value: 288 },
+        { date: "2000-08-30", value: 999 },
+      ],
+      recent,
+    );
+    assert.deepEqual(out, [{ date: "1998-12-30", open: 288, high: 288, low: 288, close: 288, volumeUsd: 0 }, recent[0]]);
+  });
+});
+
 /** Build a minimal deflate-compressed ZIP in memory. */
 function zip(files: Record<string, string>): Buffer {
   const locals: Buffer[] = [];
@@ -262,7 +357,7 @@ describe("Yahoo helpers", () => {
     assert.equal(yahooBarDate(Date.parse("2026-11-30T23:00:00Z") / 1000, -18000), "2026-12-01");
   });
   test("max range is sent as an explicit period", () => {
-    assert.equal(yahooWindowParam("max", 1_800_000_000), "period1=0&period2=1800000000");
+    assert.equal(yahooWindowParam("max", 1_800_000_000), "period1=-2208988800&period2=1800000000");
     assert.equal(yahooWindowParam("1mo"), "range=1mo");
   });
   test("sig7 restores quoted prices", () => {
@@ -298,8 +393,24 @@ describe("class chart membership", () => {
     assert.equal(chartAppliesTo(chartBySlug("cycle-drawdown-stats")!, "commodity"), true);
   });
   test("class prose overrides the Bitcoin default", () => {
+    const silver = { id: "silver", symbol: "XAG", name: "Silver", class: "commodity" as const };
+    assert.match(chartText(chartBySlug("price")!, silver).explanation[0], /^Silver is charted from COMEX futures/);
+    // gold's longer history has its own text, ahead of the class text
     const gold = { id: "gold", symbol: "XAU", name: "Gold", class: "commodity" as const };
-    const text = chartText(chartBySlug("price")!, gold);
-    assert.match(text.explanation[0], /^Gold is charted from COMEX futures/);
+    assert.match(chartText(chartBySlug("price")!, gold).explanation[0], /^Gold's daily series runs from June 1968/);
+    // charts without an asset override fall back to the class text
+    assert.match(chartText(chartBySlug("volatility")!, gold).explanation[0], /rolling window of 30, 60 or 180 trading days/);
+  });
+});
+
+describe("price-chart payload", () => {
+  test("keeps every date and only the fields PriceChart draws", () => {
+    const row = {
+      date: "1927-12-30", close: 17.66, fair: 18, bandLow: 15, bandHigh: 20,
+      sma20w: null, ema21w: null, sma50w: null, sma200w: null,
+      risk: 0.5, mayer: 1, rsi14: 50, roi1y: null,
+    };
+    assert.deepEqual(priceChartRows([row, { ...row, date: "1928-01-03" }]).map((r) => Object.keys(r).length), [9, 9]);
+    assert.equal(priceChartRows([row])[0].close, 17.66);
   });
 });

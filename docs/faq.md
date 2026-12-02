@@ -31,17 +31,19 @@ Just a burrito.
 The universe is coins with a Binance USDT spot pair plus reliable market-cap data.
 Adding one is a single registry line + a backfill run — the pipeline handles the rest.
 
-## Why is AAPL's (and most equities') history only 10 years in this repo?
+## How far back does equity and index history go?
 
-Two sources feed equity prices: Yahoo Finance, which returns full listing history but
-429s requests from non-US IPs, and Nasdaq.com, which answers from any IP but only ever
-returns a 10-year window. Local development on this machine hits Yahoo's IP block, so
-`npm run data:backfill-equities` here lands whatever Nasdaq.com gives — 10 years for
-long-listed names, or the full history for anything that listed more recently than that
-(SNDK, ARM, PLTR, CEG, GEV, SPCX). GitHub-hosted Actions runners use US Azure IPs, where
-Yahoo answers normally, so the `backfill-equities.yml` workflow (manual trigger, see
-[[data-pipeline]]) fetches and commits full history from there. The fetch is idempotent —
-running it again only ever fills gaps, never overwrites what's already stored.
+To each stock's listing (AAPL 1980-12-12, MSFT 1986, AMZN 1997, NVDA 1999, TSLA 2010)
+and, for the indices, as far as Yahoo serves daily bars: S&P 500 from 1927-12-30 (close
+only until 1962), Nasdaq Composite from 1971, Nasdaq-100 from 1985. Until December 2026
+most equities stopped at 2016: Yahoo's `range=max` quietly returns weekly or monthly bars
+for long histories, and its browser-UA requests were being rate-limited from this
+machine, so the backfill fell back to Nasdaq.com's 10-year window. The fetcher now asks
+for an explicit 1900 → today window and retries a 429 with a plain UA, and the full
+backfill runs locally as well as from the `backfill-equities.yml` workflow (manual
+trigger, see [[data-pipeline]]). Prices are split-adjusted closes (Yahoo `close`), not
+dividend-adjusted. The fetch is idempotent: running it again only fills gaps unless a
+source disagrees with the stored series, in which case the longer series is kept whole.
 
 ## Why is there no chart for SpaceX (SPCX) yet on some pages?
 

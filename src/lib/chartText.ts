@@ -1,5 +1,5 @@
 import { CHARTS, type ChartDef } from "./charts";
-import { CLASS_EXPLANATIONS, optInCharts } from "./classCharts";
+import { ASSET_EXPLANATIONS, CLASS_EXPLANATIONS, optInCharts } from "./classCharts";
 
 /** Mirrors `AssetClass` in scripts/lib/assets.ts; kept here so the app never imports from scripts/. */
 export type AssetClass = "crypto" | "stablecoin" | "equity" | "index" | "commodity" | "fx";
@@ -46,7 +46,10 @@ export function interpolate(text: string, asset: ChartAsset): string {
  */
 export function chartText(def: ChartDef, asset: ChartAsset = DEFAULT_CHART_ASSET): ChartTextResult {
   const paras =
-    def.explanationByClass?.[asset.class] ?? CLASS_EXPLANATIONS[def.slug]?.[asset.class] ?? def.explanation;
+    ASSET_EXPLANATIONS[def.slug]?.[asset.id] ??
+    def.explanationByClass?.[asset.class] ??
+    CLASS_EXPLANATIONS[def.slug]?.[asset.class] ??
+    def.explanation;
   return {
     title: interpolate(def.title, asset),
     description: interpolate(def.description, asset),

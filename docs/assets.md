@@ -45,13 +45,13 @@ USDC, DAI) gets a lighter treatment; see the notes below the table.
 | ETN | Eaton | equity | AI infrastructure & power | Yahoo, fallback Nasdaq.com | 1962-01-02 (earliest broadly available) | Electrical equipment maker; data-centre power distribution is a growth segment. |
 | VRT | Vertiv | equity | AI infrastructure & power | Yahoo, fallback Nasdaq.com | 2020-02-07 (SPAC merger closed) | Data-centre cooling and power infrastructure. History before the merger is a SPAC shell and is trimmed. |
 | PLTR | Palantir | equity | Software & data | Yahoo, fallback Nasdaq.com | 2020-09-30 (direct listing) | Data-analytics platform for government and enterprise; a proxy for AI-software adoption. |
-| SPX | S&P 500 | index | Indices | Yahoo, fallback Cboe | 1975-01-02 (Cboe series start) | The benchmark for every other asset in this registry except itself. |
+| SPX | S&P 500 | index | Indices | Yahoo, fallback Cboe | 1927-12-30 (Yahoo; close only until 1962) | The benchmark for every other asset in this registry except itself. |
 | NDX | Nasdaq-100 | index | Indices | Yahoo, fallback Nasdaq.com | 1985-10-01 | The 100 largest non-financial Nasdaq companies; heavily tech-weighted. |
 | IXIC | Nasdaq Composite | index | Indices | Yahoo, fallback Nasdaq.com | 1971-02-05 | All Nasdaq-listed common stock, broader than the Nasdaq-100. |
 | COIN | Coinbase | equity | Crypto equities | Yahoo, fallback Nasdaq.com | 2021-04-14 (direct listing) | Largest US crypto exchange and custodian for most spot BTC ETFs; a leveraged read on crypto activity. |
 | MSTR | Strategy | equity | Crypto equities | Yahoo, fallback Nasdaq.com | 1998-06-11 | Formerly MicroStrategy; the largest corporate BTC holder, trades as a leveraged BTC proxy. |
-| XAU | Gold | commodity | Metals | Yahoo `GC=F` (COMEX front-month future) | 2000-08-30; monthly back to 1968-04 (World Bank) | Benchmark: S&P 500. |
-| XAG | Silver | commodity | Metals | Yahoo `SI=F` (COMEX front-month future) | 2000-08-30; monthly back to 1968-04 (World Bank) | Benchmark: gold, so its vs-benchmark chart is the silver/gold ratio. |
+| XAU | Gold | commodity | Metals | Bundesbank Frankfurt fixing to 1998, then Yahoo `GC=F` (COMEX front-month future) | 1968-06-18 daily (no data 1999-01 → 2000-08); futures from 2000-08-30 | Benchmark: S&P 500. |
+| XAG | Silver | commodity | Metals | Yahoo `SI=F` (COMEX front-month future) | 2000-08-30 daily; monthly back to 1968-04 (World Bank) | Benchmark: gold, so its vs-benchmark chart is the silver/gold ratio. |
 | DXY | US Dollar Index | fx | Currencies | Yahoo `DX-Y.NYB` | 1971-01-04 | The dollar against a fixed six-currency basket. No benchmark. |
 
 USDT (stablecoin, `suite: "supply"`) tracks circulating supply only, from DefiLlama, back
@@ -138,14 +138,25 @@ equity windows. They are opt-in classes (`commodity`, `fx`): only the charts lis
 built on share volume, listing dates or crypto cycles say nothing about a futures contract
 or an exchange rate.
 
-- **Gold and silver** are Yahoo's continuous front-month COMEX futures, daily from
-  2000-08-30. Futures step by the contract-roll spread when the front month changes, usually
-  a fraction of a percent. No free long daily spot series was found: FRED's LBMA fixes
-  were discontinued in 2022 and Stooq's download now sits behind a browser check. For the
-  long view, `data:metals-history` stores the World Bank Pink Sheet monthly *average*
-  prices from 1968-04 (`data/raw/{gold,silver}/monthly-history.json`, CC BY 4.0); the
-  `monthly-trend` chart splices them in before August 2000. The daily suite (risk, fan,
-  cycles) still covers 2000 onward only.
+- **Gold and silver** from 2000-08-30 are Yahoo's continuous front-month COMEX futures,
+  which step by the contract-roll spread when the front month changes (usually a fraction
+  of a percent).
+- **Gold before 2000** is the Frankfurt Stock Exchange gold fixing (Deutsche Bundesbank
+  series `BBEX3.D.XAU.DEM.EA.AC.C01`, DEM per kg, first quoted 1968-06-18), converted to
+  USD per troy ounce with the Bundesbank's Frankfurt USD fixing (`BBEX3.D.USD.DEM.AA.AC.000`).
+  That series ended on 1998-12-30, and no free daily source was found for 1999-01-04 →
+  2000-08-29, so gold's daily file has a gap there: the London fixings are licensed by
+  IBA and were withdrawn from FRED, ALFRED and the Bundesbank in 2022, and Stooq's download
+  sits behind a browser check. The two sources never overlap, so each is checked against
+  the World Bank monthly average on the months it covers: Frankfurt sits 0.25% above it
+  and the futures 0.04%, so they are joined unscaled (`data/raw/gold/history-daily.json`
+  stores the source, the checks and the rows). Monthly and quarterly returns skip the
+  period after the gap, and the fan, risk and cycles are fitted on 1968 onward.
+- **Silver** has no free daily source before 2000; its daily suite starts on 2000-08-30.
+- `data:metals-history` also stores the World Bank Pink Sheet monthly *average* prices from
+  1968-04 (`data/raw/{gold,silver}/monthly-history.json`, CC BY 4.0). The `monthly-trend`
+  chart uses them only for months with no daily data (silver before August 2000, gold's
+  1999–2000 gap).
 - **DXY** has no growth trend (about 120 in 1971, about 105 today), so no log-regression
   fair value or risk is computed for it (`fair`, `bandLow`, `bandHigh` and `risk` are
   null), and the risk, fan and cycle charts are not offered.

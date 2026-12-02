@@ -133,11 +133,14 @@ export type YahooRange = "max" | "1d" | "5d" | "1mo" | "3mo" | "6mo" | "1y" | "2
  * `interval=1d` silently coarsens long histories to weekly, monthly or
  * quarterly bars (checked 2026-12-02: GC=F, SI=F and MSTR came back monthly,
  * COIN weekly, DX-Y.NYB quarterly), so "max" is sent as an explicit
- * period1=0 → now window, which Yahoo answers with daily bars.
+ * 1900-01-01 → now window, which Yahoo answers with daily bars.
  */
 export function yahooWindowParam(range: YahooRange, nowSec = Math.floor(Date.now() / 1000)): string {
-  return range === "max" ? `period1=0&period2=${nowSec}` : `range=${range}`;
+  return range === "max" ? `period1=${YAHOO_EPOCH}&period2=${nowSec}` : `range=${range}`;
 }
+
+/** 1900-01-01 in Unix seconds. period1=0 would cut ^GSPC (1927) and CAT (1962) at 1970. */
+const YAHOO_EPOCH = -2_208_988_800;
 
 /**
  * Trading date of a Yahoo daily bar. Stocks are stamped at the 09:30 open,

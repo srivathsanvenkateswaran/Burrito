@@ -1,5 +1,25 @@
 {
 "goldenDeath": [
+{"date":"2000-12-14","type":"down"},
+{"date":"2001-04-24","type":"up"},
+{"date":"2002-04-24","type":"down"},
+{"date":"2003-04-10","type":"up"},
+{"date":"2004-07-01","type":"down"},
+{"date":"2004-12-23","type":"up"},
+{"date":"2006-07-20","type":"down"},
+{"date":"2006-09-12","type":"up"},
+{"date":"2007-04-25","type":"down"},
+{"date":"2007-06-05","type":"up"},
+{"date":"2008-02-07","type":"down"},
+{"date":"2009-04-17","type":"up"},
+{"date":"2010-06-03","type":"down"},
+{"date":"2010-12-16","type":"up"},
+{"date":"2011-07-15","type":"down"},
+{"date":"2012-03-01","type":"up"},
+{"date":"2012-05-04","type":"down"},
+{"date":"2013-05-09","type":"up"},
+{"date":"2015-07-29","type":"down"},
+{"date":"2015-09-15","type":"up"},
 {"date":"2018-11-13","type":"down"},
 {"date":"2019-08-22","type":"up"},
 {"date":"2022-04-20","type":"down"},
@@ -8,5 +28,8 @@
 {"date":"2025-06-27","type":"up"},
 {"date":"2026-11-27","type":"down"}
 ],
-"piCycle": []
+"piCycle": [
+{"date":"2000-07-11","type":"up"},
+{"date":"2000-08-18","type":"down"}
+]
 }

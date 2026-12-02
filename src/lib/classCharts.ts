@@ -75,6 +75,64 @@ export function optInCharts(cls: AssetClass): ReadonlySet<string> | null {
 }
 
 /**
+ * Explanations for one asset, by chart slug then asset id. Checked before the
+ * class text: gold's daily history reaches 1968 while silver's starts in 2000,
+ * so the charts whose prose depends on the history length differ between them.
+ */
+export const ASSET_EXPLANATIONS: Record<string, Record<string, string[]>> = {
+  price: {
+    gold: [
+      "Gold's daily series runs from June 1968. Until the end of 1998 it is the Frankfurt Stock Exchange gold fixing, published in Deutsche Marks per kilogram by the Bundesbank and converted here to dollars per troy ounce at that day's Frankfurt dollar rate. No free daily gold price covers January 1999 to August 2000, so the line jumps across that gap. From 30 August 2000 it is the COMEX front-month future, which steps by the roll spread (usually a fraction of a percent) each time the contract changes. Both sources sit within 0.3% of the World Bank's monthly average price, so they are joined without scaling.",
+      "The log regression line is a best-fit curve of log price against log time since mid-1968, with a one-standard-deviation band around it. Half a century of gold is two secular bull markets (1968–1980 and 2001–2011, with the run that followed) separated by a twenty-year bear, so the fit bends: it describes the average pace of that history rather than a law gold has to follow.",
+      "The Bull Market Support Band (20-week SMA, 21-week EMA) and the 50W and 200W SMAs use trading-day windows (100, 105, 250 and 1,000 sessions). Gold's bull markets have tended to hold the band on pullbacks and its bear markets to be capped by it; a weekly close back above a rising band is the first sign a correction is over. The monthly trend chart shows the same idea on monthly candles.",
+    ],
+  },
+  risk: {
+    gold: [
+      "The risk metric compresses \"how stretched is price right now?\" into a number between 0 and 1. It reads price's position inside the quantile regression fan fitted on gold's daily history since 1968: on the fan's median curve risk is 0.5, on the 95th-percentile curve 0.95.",
+      "Over that history the extremes line up with the turns: about 0.99 at the January 1980 top, 0.01 at the February 2001 low, about 0.89 at the August 2011 top and about 0.28 at the December 2015 low. The 1970s run dominates the upper tail, so a reading near 0.9 says gold is as stretched against its long trend as it was late in its biggest bull markets, not that a top is in.",
+      "Caveats: this is our own model, fitted independently per asset, and it moves when the fan is refitted. Gold answers to real interest rates and the dollar more than to any time trend, so a high reading can persist for as long as those forces do. The 1999–2000 gap in the daily data shortens the history the fan sees but does not distort it, because the fit is on calendar time.",
+    ],
+  },
+  "asymmetric-quantile-regression-fan": {
+    gold: [
+      "Each curve is a separate quadratic quantile regression of log price against log time since June 1968: the 0.50 curve is the median trend, the 0.01 and 0.99 curves bound the cheapest and most stretched extremes. Quantile regression ignores outliers rather than being dragged by them, and fitting each quantile separately lets the fan be wider above than below.",
+      "Price on the upper curves marks the blow-offs — 1974, January 1980 and 2011 — and on the lower curves the end of the long bear in 2001. Because the 1970s rally was so steep and the twenty years after it so flat, the median curve flattens over time; it is a description of gold's own half-century, not a forecast. The risk metric is price's interpolated position between these curves.",
+    ],
+  },
+  "roi-after-cycle-bottom": {
+    gold: [
+      "Each line starts at 1× on a bear-market bottom and shows the recovery multiple from that low on a days-since axis (log scale). A bottom is the lowest close between an all-time high that was followed by a drawdown of at least 35% and the next new high; the most recent 90 days are never counted as one.",
+      "Gold's history since 1968 has three: August 1976 (after the first 1970s top), February 2001 (the end of the twenty-year bear after 1980) and December 2015 (after the 2011 top). Three paths make a comparison, not an average: the 1976 recovery ran into the 1980 blow-off within three and a half years, while the 2001 one took a decade to multiply as much.",
+    ],
+  },
+  "running-roi": {
+    gold: [
+      "Each point is the return from buying exactly one year earlier (252 trading days). Gold's one-year return since 1969 has ranged from about −41% (March 1982) to about +277% (January 1980); since 2000 the range has been far narrower, roughly −29% to +92%.",
+      "Long runs above zero mark the bull phases (the 1970s, 2002–2011 and the late 2010s on); the deepest negative stretches follow the tops, in 1981–82 and 2013. A one-year return turning negative after a long positive stretch has been an early sign that an advance was over.",
+    ],
+  },
+  "ytd-roi": {
+    gold: [
+      "Each line tracks one calendar year's cumulative return from that year's first close, on a shared January-to-December axis, so any set of years can be overlaid and compared day by day. The daily series starts in June 1968 and has no data for 1999 or for 2000 before 30 August, so 1968 and 2000 are partial years and 1999 is missing.",
+      "The presidential presets group years by the US political cycle. Mid-term years are the ones most often compared for gold because several included a Federal Reserve tightening phase: 2018 and 2022 both saw gold fall into a low in the second half while the dollar rose. Comparing the current year against those, and against the full set back to the 1970s, shows whether gold is following the usual mid-term shape or breaking from it.",
+    ],
+  },
+  "price-drawdown-ath": {
+    gold: [
+      "The line shows how far gold sits below the highest close reached up to that point since 1968; zero is a new all-time high. The January 1980 top was not regained until December 2007, and the drawdown from it reached about 70% at the February 2001 low: the longest and deepest stretch underwater in the history.",
+      "Corrections inside bull markets have been deep too — close to half in 1974–76, about 30% in 2008, and the decline from the January 2026 high — so depth alone does not separate a correction from a new bear. Time underwater is the other half of the story: the 2011 high took nine years to recover.",
+    ],
+  },
+  "monthly-returns": {
+    gold: [
+      "Each cell is one month's return for gold, close to close from the prior month's last daily close. Green closed up, red closed down; colour intensity scales with the size of the move. The months after the 1999–2000 gap in the daily data are left blank rather than showing the whole gap as one month.",
+      "Scanning the columns tests seasonal folklore. Since 1968 January has been gold's strongest month on average and June its weakest, but even January closed up only a little over half the time: the effect is small next to the trend. Scanning the rows shows each year's character — the violent green of 1973–74 and 1979, the long red of the early 1980s and late 1990s, 2008's autumn and 2013's steady decline.",
+    ],
+  },
+};
+
+/**
  * Explanations for commodity and fx assets, by chart slug. `chartText` uses
  * these when the chart's own `explanationByClass` has no entry for the class.
  * Charts in the opt-in lists that are missing here read fine with their
@@ -83,8 +141,8 @@ export function optInCharts(cls: AssetClass): ReadonlySet<string> | null {
 export const CLASS_EXPLANATIONS: Record<string, Partial<Record<AssetClass, string[]>>> = {
   price: {
     commodity: [
-      "{name} is charted from COMEX futures: the continuous front-month contract, in US dollars per troy ounce, daily since August 2000. Futures track the spot price closely but not exactly — the series steps by the contango or backwardation between contracts each time the front month rolls, usually a fraction of a percent — so treat single-day moves around roll dates with some suspicion. A logarithmic scale is the right default: a move from $300 to $600 is the same doubling as $2,000 to $4,000.",
-      "The log regression line is a best-fit curve of log price against log time since the series starts, with a one-standard-deviation band around it. Metals don't compound the way an equity index does: they track the purchasing power of the dollar plus long swings in real interest rates and investor fear, so the fit describes this quarter-century rather than a law. The 2000–2011 bull, the 2011–2015 bear and the move that followed all sit around it.",
+      "{name} is charted from COMEX futures: the continuous front-month contract, in US dollars per troy ounce, daily since August 2000 (no free daily silver price reaches further back). Futures track the spot price closely but not exactly — the series steps by the contango or backwardation between contracts each time the front month rolls, usually a fraction of a percent — so treat single-day moves around roll dates with some suspicion. A logarithmic scale is the right default: a move from $300 to $600 is the same doubling as $2,000 to $4,000.",
+      "The log regression line is a best-fit curve of log price against log time since the series starts, with a one-standard-deviation band around it. Metals don't compound the way an equity index does: they track the purchasing power of the dollar plus long swings in real interest rates and investor fear, so the fit describes this quarter-century rather than a law. The 2001–2011 bull, the 2011–2015 bear and the move that followed all sit around it.",
       "The Bull Market Support Band (20-week SMA, 21-week EMA) and the 50W and 200W SMAs use trading-day windows (100, 105, 250 and 1,000 sessions). Metals bull markets have tended to hold the band on pullbacks and bear markets to be capped by it; a weekly close back above a rising band is the first sign a correction is over. For the multi-decade picture, including the 1970s, use the monthly trend chart instead.",
     ],
     fx: [
@@ -121,7 +179,7 @@ export const CLASS_EXPLANATIONS: Record<string, Partial<Record<AssetClass, strin
   },
   "running-roi": {
     commodity: [
-      "Each point is the return from buying exactly one year earlier (252 trading days). Since 2000 gold's one-year return has ranged from about −29% to +92%, and silver's from about −44% to +271%: the smaller, more industrial metal swings far wider in both directions.",
+      "Each point is the return from buying exactly one year earlier (252 trading days). Since 2000 {name}'s one-year return has ranged from about −44% to +271%, far wider than gold's over the same years (about −29% to +92%): the smaller, more industrial metal swings harder in both directions.",
       "Long runs above zero mark the metals bull phases (2002–2011, and again from the late 2010s); the deepest negative readings cluster in 2013, after the 2011 peak. A one-year return turning negative after a long positive stretch has been an early sign that a metals advance was over.",
     ],
     fx: [
@@ -142,8 +200,8 @@ export const CLASS_EXPLANATIONS: Record<string, Partial<Record<AssetClass, strin
   },
   "price-drawdown-ath": {
     commodity: [
-      "The line shows how far {name} sits below the highest close reached up to that point; zero is a new all-time high. Because the futures history starts in 2000, \"all-time\" here means since 2000: gold's 1980 high is not in the series, so its 2000s rally registers as new highs throughout.",
-      "Metals bear markets are long. Gold fell about 45% from its 2011 high and took nine years to recover it; silver's drawdown from 2011 reached about 70%. Corrections inside secular bull markets have also been deep, with 30–50% pullbacks in gold in the mid-1970s and in 2008, which is why depth alone does not separate a correction from a new bear.",
+      "The line shows how far {name} sits below the highest close reached up to that point; zero is a new all-time high. Because the daily history starts in 2000, \"all-time\" here means since 2000: the January 1980 spike to about $50 is not in the series, so the 2011 high near $49 reads as a record.",
+      "Metals bear markets are long. {name}'s drawdown from its 2011 high reached about 70% by late 2015, against about 45% for gold. Corrections inside bull markets have been deep too — {name} fell by more than half in 2008 before going on to its 2011 high — which is why depth alone does not separate a correction from a new bear.",
     ],
     fx: [
       "The line shows how far the dollar index sits below the highest close reached up to that point. DXY's all-time high is February 1985 (about 164), so almost the entire series reads as a drawdown from that peak: since the Plaza Accord the index has never come close to it.",
@@ -183,7 +241,7 @@ export const CLASS_EXPLANATIONS: Record<string, Partial<Record<AssetClass, strin
   "monthly-returns": {
     commodity: [
       "Each cell is one month's return for {name}, close to close from the prior month's last daily close. Green closed up, red closed down; colour intensity scales with the size of the move.",
-      "Scanning the columns tests seasonal folklore. Since 2000 gold's strongest months on average have been January and August (up in roughly two of every three years) and June its weakest, but the effect is a percent or two against a trend that moves far more. Scanning the rows shows each year's character — 2008's violent autumn, 2013's steady red, and the long green runs of the bull phases.",
+      "Scanning the columns tests seasonal folklore; for the metals the effect is a percent or two on average against a trend that moves far more, so treat any month's edge as weak. Scanning the rows shows each year's character — 2008's violent autumn, 2013's steady red, and the long green runs of the bull phases.",
     ],
     fx: [
       "Each cell is one month's change in the dollar index, close to close. Most months move less than 2%; a ±4% month is unusual.",

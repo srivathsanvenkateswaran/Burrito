@@ -14,6 +14,7 @@
 import { riskColor } from "./colors";
 import { macroSpec } from "./macroSpec";
 import { metalsChartSpec } from "./metalsSpec";
+import { priceChartRows } from "./priceRows";
 import {
   loadAltseason,
   loadAssetDaily,
@@ -411,7 +412,7 @@ function sma(points: { date: string; value: number | null }[], window: number) {
  */
 export function priceSpec(assetId: string, symbol: string): ChartSpec {
   if (hasMetrics(assetId)) {
-    return one({ kind: "price", props: { rows: withRealizedPrice(assetId, loadMetrics(assetId).rows) } });
+    return one({ kind: "price", props: { rows: withRealizedPrice(assetId, priceChartRows(loadMetrics(assetId).rows)) } });
   }
   const { rows } = loadAssetDaily(assetId);
   return one({

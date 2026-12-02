@@ -50,8 +50,9 @@ full-history backfill from a GitHub-hosted (US) runner, where Yahoo answers inst
 | CoinGecko | supply snapshots | mcaps for SOL/AVAX/TON/etc. are **estimates**: current supply × historical price |
 | Yahoo Finance | daily OHLCV + adjusted close for all 29 equities and 3 indices, gold/silver futures (`GC=F`, `SI=F`) and DXY, full listing history | **429s from non-US IPs**, including this repo's local dev; GitHub-hosted runners are US-Azure IPs and work — see [[faq]]. Full history is requested with `period1/period2`: `range=max` silently returns weekly/monthly bars. The spoofed-browser UA is throttled first, so a 429 is retried once with a plain UA |
 | World Bank Pink Sheet | gold and silver monthly average prices, 1968-04 onward (`data:metals-history`, one-off) | monthly averages, not closes; CC BY 4.0; used only before the futures history starts (2000-08) |
+| Deutsche Bundesbank | gold 1968-06-18 → 1998-12-30: Frankfurt gold fixing (DEM/kg) ÷ Frankfurt USD fixing (`data:metals-history`, one-off) | series discontinued end-1998; no free daily gold for 1999-01 → 2000-08, so the daily file has a gap there |
 | Nasdaq.com | equity/index OHLCV fallback when Yahoo 429s | **10-year window only**, split-adjusted but not dividend-adjusted |
-| Cboe | S&P 500 close-only fallback (`SPX_History.csv`) | 1975 onward, no key, close only |
+| Cboe | S&P 500 close-only fallback (`SPX_History.csv`) | 1975 onward, no key, close only; Yahoo `^GSPC` (1927 onward) is primary |
 | Naver Finance | Samsung Electronics (005930) daily OHLCV in KRW | primary source (Yahoo `005930.KS` as fallback); loose non-strict JSON |
 | DefiLlama | USDT circulating supply; total stablecoin market cap | daily since 2017-11-29, no key. The total misses most early USDT before mid-2020, so the tracked USDT/USDC/DAI sum is used where it is larger |
 | SEC (XBRL frames + companyfacts) | shares outstanding for equity market cap | quarterly cadence; requires a UA with contact info or requests are rejected |
