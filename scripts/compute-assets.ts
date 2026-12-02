@@ -1,7 +1,8 @@
 /**
  * Multi-asset derivations → data/metrics/:
  *  - assets-summary.json  (current stats per asset, for the risk dashboard)
- *  - mcap-aggregates.json (total/alt mcap, dominance, SSR, total-mcap fair value)
+ *  - mcap-aggregates.json (total/alt/stablecoin mcap, dominance variants, SSR,
+ *    mcap ratios, total-mcap fair value; see lib/mcapAggregates.ts)
  *  - altseason.json       (% of alts outperforming BTC over trailing 90d)
  * BTC's own deep metrics stay in compute.ts; this file only adds the
  * cross-asset layer.
@@ -10,6 +11,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { ASSETS, CRYPTO_TRADEABLE, STABLES, TRADEABLE } from "./lib/assets";
 import { readSeries } from "./lib/marketData";
+import { aggregateMcaps } from "./lib/mcapAggregates";
 import { fanPosition, quantileFan, sma } from "./lib/metrics";
 
 const TAUS = [0.01, 0.05, 0.15, 0.3, 0.5, 0.7, 0.85, 0.95, 0.99];
@@ -19,6 +21,17 @@ function readMcap(id: string): { date: string; mcap: number }[] | null {
   const f = path.join(process.cwd(), "data", "raw", "mcap", `${id}.json`);
   if (!fs.existsSync(f)) return null;
   return JSON.parse(fs.readFileSync(f, "utf8")).rows;
+}
+
+/** DefiLlama total stablecoin cap (data/raw/stables/aggregate.json), or null if not fetched. */
+function readStableTotal(): Map<string, number> | null {
+  const f = path.join(process.cwd(), "data", "raw", "stables", "aggregate.json");
+  if (!fs.existsSync(f)) {
+    console.warn("no data/raw/stables/aggregate.json; stablecoin total = tracked USDT/USDC/DAI only");
+    return null;
+  }
+  const rows = JSON.parse(fs.readFileSync(f, "utf8")).rows as { date: string; mcap: number }[];
+  return new Map(rows.map((r) => [r.date, r.mcap]));
 }
 
 function pctChange(closes: number[], i: number, days: number): number | null {
@@ -283,28 +296,17 @@ function main() {
   }
   const btcM = mcapsById.get("btc")!;
   const dates = [...btcM.keys()].filter((d) => d >= "2014-01-01").sort();
-  const stableIds = new Set(STABLES.map((s) => s.id));
-  const agg = dates.map((date) => {
-    let total = 0;
-    let stables = 0;
-    for (const [id, m] of mcapsById) {
-      const v = m.get(date);
-      if (v === undefined) continue;
-      total += v;
-      if (stableIds.has(id)) stables += v;
-    }
-    const btc = btcM.get(date)!;
-    const eth = mcapsById.get("eth")?.get(date) ?? 0;
-    return {
-      date,
-      total: Math.round(total / 1e6) / 1e3, // $B
-      btcDom: Number(((btc / total) * 100).toFixed(2)),
-      ethDom: Number(((eth / total) * 100).toFixed(2)),
-      alt: Math.round((total - btc) / 1e6) / 1e3,
-      altExEthStables: Math.round((total - btc - eth - stables) / 1e6) / 1e3,
-      ssr: stables > 0 ? Number((btc / stables).toFixed(2)) : null,
-    };
+  const agg = aggregateMcaps({
+    dates,
+    mcapsById,
+    stableIds: new Set(STABLES.map((s) => s.id)),
+    stableTotal: readStableTotal() ?? undefined,
+    btcClose: priceByAsset.get("btc"),
   });
+  const lastAgg = agg[agg.length - 1];
+  console.log(
+    `mcap-aggregates: ${agg.length} rows through ${lastAgg.date}: total=${lastAgg.total}B stables=${lastAgg.stables}B btcDom=${lastAgg.btcDom}% exStables=${lastAgg.btcDomExStables}% ssr=${lastAgg.ssr}`,
+  );
   // total-mcap fair value via the same quantile fan machinery (median + bands)
   const tDays = agg.map((_, i) => i + 365); // offset: series starts 2014, not genesis
   const totals = agg.map((r) => r.total);
