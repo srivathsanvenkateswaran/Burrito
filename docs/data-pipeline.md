@@ -18,11 +18,11 @@ site redeploys. This page documents each link in that chain.
 5. `data:mcaps` — market caps (Coin Metrics + CoinGecko supply estimates)
 6. `data:onchain` — Coin Metrics on-chain, blockchain.com network stats, Wikipedia views
 7. `data:equities` — daily bar for each of the 27 equities and 3 indices (Yahoo, Nasdaq.com/Cboe/Naver fallback); non-fatal if it fails
-8. `data:stables` — USDT circulating supply (DefiLlama); non-fatal if it fails
+8. `data:stables` — USDT circulating supply (DefiLlama); non-fatal if it fails. `data:stables-total` then fetches the total stablecoin market cap (DefiLlama, all stablecoins) the same way
 9. `data:sec` — SEC shares outstanding for equity market cap; **runs Mondays only** (and on manual dispatch) since filings update quarterly, not daily
 10. `data:derivs` — futures/options OI and long/short positioning (upsert; history accumulates)
 11. `data:compute` — the full per-asset suite (fans, risk, cycles, TA) for all 33 full-suite assets: BTC, ETH, SOL, 27 equities, 3 indices
-12. `data:compute-assets` — cross-asset aggregates: `assets-summary.json`, market-cap aggregates, altseason, breadth
+12. `data:compute-assets` — cross-asset aggregates: `assets-summary.json`, market-cap aggregates (dominance variants, stablecoin total, SSR, mcap ratios; a coin with a gap is carried at its last mcap for up to 14 days), altseason, breadth
 13. `data:compute-stables` — USDT supply-only derived series
 14. `data:compute-cross` — cross-asset correlations and normalized comparisons (crypto vs equities, BTC vs SPX/NVDA, …)
 15. `data:compute-onchain` — Bitcoin on-chain derived metrics
@@ -52,7 +52,7 @@ full-history backfill from a GitHub-hosted (US) runner, where Yahoo answers inst
 | Nasdaq.com | equity/index OHLCV fallback when Yahoo 429s | **10-year window only**, split-adjusted but not dividend-adjusted |
 | Cboe | S&P 500 close-only fallback (`SPX_History.csv`) | 1975 onward, no key, close only |
 | Naver Finance | Samsung Electronics (005930) daily OHLCV in KRW | primary source (Yahoo `005930.KS` as fallback); loose non-strict JSON |
-| DefiLlama | USDT circulating supply | daily since 2017-11-29, no key |
+| DefiLlama | USDT circulating supply; total stablecoin market cap | daily since 2017-11-29, no key. The total misses most early USDT before mid-2020, so the tracked USDT/USDC/DAI sum is used where it is larger |
 | SEC (XBRL frames + companyfacts) | shares outstanding for equity market cap | quarterly cadence; requires a UA with contact info or requests are rejected |
 | FRED | US macro | official; monthly/quarterly series lag by design |
 | blockchain.com | hash rate, miner revenue | USD series start Aug 2010 |

@@ -46,6 +46,11 @@ jobs:
       - run: npm run data:stables
         continue-on-error: true
 
+      # Total stablecoin cap (DefiLlama). Optional: compute-assets falls back to
+      # the tracked USDT/USDC/DAI caps when the file is missing or stale.
+      - run: npm run data:stables-total
+        continue-on-error: true
+
       - name: data:sec (Mondays only)
         # Optional: SEC's fair-access policy wants a working contact in the
         # User-Agent. Unset falls back to the project's repository URL.
