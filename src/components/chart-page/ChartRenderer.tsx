@@ -22,6 +22,9 @@ import PeriodHeatmap from "@/components/PeriodHeatmap";
 import PriceChart from "@/components/PriceChart";
 import RiskColoredPrice from "@/components/RiskColoredPrice";
 import AssetTable from "@/components/AssetTable";
+import AnalogueOverlay from "@/components/AnalogueOverlay";
+import CycleDrawdownTable from "@/components/CycleDrawdownTable";
+import CyclePhaseBars from "@/components/CyclePhaseBars";
 import YtdRoiChart from "@/components/YtdRoiChart";
 
 function renderBlock(block: Block) {
@@ -46,6 +49,12 @@ function renderBlock(block: Block) {
           <PeriodHeatmap {...block.props} />
         </ChartCard>
       );
+    case "cycle-phase-bars":
+      return <CyclePhaseBars {...block.props} />;
+    case "cycle-drawdown":
+      return <CycleDrawdownTable {...block.props} />;
+    case "analogue":
+      return <AnalogueOverlay {...block.props} />;
     case "category-bars":
       return <CategoryBars {...block.props} />;
     case "asset-table":

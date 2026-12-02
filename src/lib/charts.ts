@@ -25,6 +25,14 @@ function forEquities(paras: string[]): Partial<Record<AssetClass, string[]>> {
   return { equity: paras, index: paras };
 }
 
+/** Shared paragraph for the event overlays that carry the average / normalise / stats controls. */
+const OVERLAY_CONTROLS =
+  "The controls under the legend draw the average of the finished cycles as a thick line with a dashed ±1σ band. Because the lines are multiples on a log axis, the average is geometric (the mean of the log multiples), so one outsized early cycle cannot drag it on its own. The cycle still in progress is left out of the average and marked with its current day count, so it can be read directly against it; hiding a line with its pill also drops it from the average, which is how to extend the average past the end of a short cycle. \"Normalise at day\" re-bases every line to 1× on a chosen day, lining the paths up after the first leg instead of at the event itself, and the window inputs clip the chart and the stats table to a range of days. The table gives each line's low and the day it printed, its deepest peak-to-trough fall, its high and its latest value, all measured from the normalisation day.";
+
+/** Shared paragraph for the return charts that carry the cycle-year filter. */
+const PHASE_FILTER =
+  "The cycle-year pills keep only election, post-election, midterm or pre-election years. Bitcoin's halvings fall in US election years, so for crypto these are also the halving, post-halving, bear and pre-halving years. The average leaves out the current, unfinished year, so a question like \"how has Q4 of a midterm year gone, and how is this one going?\" can be read straight off the chart. A series that starts after the first week of January has a partial first year (Bitcoin's 2010, a stock's listing year). That year is left out of the phase filters and the averages unless its checkbox is ticked.";
+
 export const CHARTS: ChartDef[] = [
   {
     slug: "price",
@@ -187,6 +195,7 @@ export const CHARTS: ChartDef[] = [
     explanation: [
       "Each line starts at 1× on a halving day (2012, 2016, 2020, 2024) and tracks the multiple of that day's price forward, on a shared days-since axis with a logarithmic y-axis — without the log scale, 2012's 90× would flatten every later cycle into invisibility. This is the chart behind the entire halving-cycle thesis: historically, the 12–18 months after each halving contained the bulk of the cycle's gains.",
       "Note the shrinking amplitude — each successive halving cycle has delivered a smaller multiple, consistent with diminishing returns as market cap grows. Comparing the current halving line against its predecessors at the same day-count is the cleanest \"where are we in the cycle\" view this framework offers.",
+      OVERLAY_CONTROLS,
     ],
   },
   {
@@ -198,15 +207,18 @@ export const CHARTS: ChartDef[] = [
     explanation: [
       "Each line starts at 1× on a bear-market bottom — for Bitcoin, 2011, 2015, 2018 and 2022; for other coins, every low that followed a drawdown of at least 60% — and shows the recovery multiple from that low on a days-since axis (log scale, since early cycles reached 100×+). Bottoms are only knowable in hindsight, so the anchor dates are fixed historical lows, not predictions.",
       "The recoveries rhyme: roughly two years of choppy appreciation, then a steep leg. Overlaying the current cycle on the old ones shows whether the market is running hot or cold against its own precedent — and the shrinking peak multiples echo the same diminishing-returns story as the halving chart.",
+      OVERLAY_CONTROLS,
     ],
     explanationByClass: {
       equity: [
         "Each line starts at 1× on a bear-market bottom and shows the recovery multiple from that low on a days-since axis (log scale). Bottoms are detected mechanically: a peak is any all-time-high close that was followed by a drawdown of at least 35%, and the bottom is the lowest close between that peak and the recovery to a new high. Bottoms are only knowable in hindsight, so the most recent 90 days are never counted as one.",
         "Stock recoveries rhyme less than crypto cycles do: some lows were followed by a V-shaped recovery within a year (March 2020), others by years of sideways repair (2000–2003 for most technology names). Overlaying the current path on the old ones shows whether {name} is running hot or cold against its own precedent, and how many calendar days each past recovery needed to reach a given multiple.",
+        OVERLAY_CONTROLS,
       ],
       index: [
         "Each line starts at 1× on a bear-market bottom and shows the recovery multiple from that low on a days-since axis. Bottoms are detected mechanically: a peak is any all-time-high close that was followed by a drawdown of at least 19%, and the bottom is the lowest close between that peak and the recovery to a new high. Bottoms are only knowable in hindsight, so the most recent 90 days are never counted as one.",
         "Index recoveries range from months (2020, when the low was in and out within weeks) to years: the S&P 500's 2000 and 2007 tops were not reclaimed until 2007 and 2013. Overlaying the current path on the old ones shows whether {name} is running hot or cold against its own precedent, and how many calendar days each past recovery needed to reach a given multiple.",
+        OVERLAY_CONTROLS,
       ],
     },
   },
@@ -219,17 +231,52 @@ export const CHARTS: ChartDef[] = [
     explanation: [
       "The mirror image of ROI After Cycle Bottom: each line starts at 1× on a cycle top — for Bitcoin, 2011, 2013, 2017, 2021 and 2025; for other coins, each all-time high that preceded a 60%+ drawdown — and tracks the drawdown-and-recovery multiple from that day, on a log axis so the deep-drawdown region stays readable next to the eventual recoveries. It answers the question every top-buyer asks: how long until break-even?",
       "History's answer has been two to three years underwater, with the depth of the trough shrinking each cycle. It's also the best illustration of why the risk metric emphasizes selling into strength — the cost of buying the top is measured in years, not percent.",
+      OVERLAY_CONTROLS,
     ],
     explanationByClass: {
       equity: [
         "The mirror image of ROI After Cycle Bottom: each line starts at 1× on a cycle top — every all-time-high close that was followed by a drawdown of at least 35% — and tracks the drawdown-and-recovery multiple from that day, on a log axis so the deep-drawdown region stays readable next to the eventual recoveries. It answers the question every top-buyer asks: how long until break-even?",
         "For a single stock the answer has ranged from months to never; technology names bought at the 2000 top needed a decade or more, and some never recovered. It's the best illustration of why the risk metric emphasizes selling into strength — the cost of buying the top is measured in years, not percent.",
+        OVERLAY_CONTROLS,
       ],
       index: [
         "The mirror image of ROI After Cycle Bottom: each line starts at 1× on a cycle top — every all-time-high close that was followed by a drawdown of at least 19% — and tracks the drawdown-and-recovery multiple from that day, on a log axis so the deep-drawdown region stays readable next to the eventual recoveries. It answers the question every top-buyer asks: how long until break-even?",
         "For an index the answer has ranged from months (2020) to well over a decade: the Nasdaq Composite's March 2000 close was not reclaimed until 2015, and the S&P 500's 2000 top took until 2007, then again until 2013. It's the best illustration of why the risk metric emphasizes selling into strength — the cost of buying the top is measured in years, not percent.",
+        OVERLAY_CONTROLS,
       ],
     },
+  },
+  {
+    slug: "cycle-drawdown-stats",
+    title: "Cycle Drawdown Stats",
+    category: "Cycles",
+    scope: "asset",
+    description:
+      "Every {symbol} cycle in one table: peak and trough closes and dates, maximum drawdown, weeks from peak to trough, change vs the prior cycle, and the cycle in progress.",
+    explanation: [
+      "Each row is one cycle, from an all-time-high close that preceded a deep drawdown to the lowest close before price got back above it. Bitcoin's peaks and troughs are the canonical cycle dates (2011, 2013, 2017, 2021 and 2025 tops); other assets use the mechanically detected peaks and bottoms behind the ROI After Cycle Peak and Bottom charts. Everything is measured on daily closes, so the drawdowns run a few points shallower than intraday wicks and the dates can differ by a day or two from wick-based counts.",
+      "The two columns that matter most are depth and duration. Bitcoin's bear markets have become shallower each cycle (about −93%, −85%, −83% and −76% on closes) while the peak-to-trough time has stayed close to a year (about 58, 52 and 53 weeks for the last three). The \"vs prior\" columns make that step change explicit: positive points mean the drawdown was shallower than the one before it, and the weeks column shows whether the bear ran longer or shorter.",
+      "The cycle in progress is summarised above the table: days and weeks since its peak, the drawdown at the latest close, and the deepest close so far with the day it printed. Read it against the completed rows to see whether the current bear is already as long and as deep as its predecessors were at their lows, keeping in mind that the trough of a running cycle is only the low so far.",
+    ],
+    explanationByClass: forEquities([
+      "Each row is one cycle, from an all-time-high close that was followed by a deep drawdown (at least 35% for a stock, 19% for an index) to the lowest close before price got back above it. Peaks and bottoms are detected mechanically from daily closes, the same ones behind the ROI After Cycle Peak and Bottom charts, so the drawdowns are close-to-close and the most recent 90 days are never confirmed as a bottom.",
+      "Depth and duration are the two columns to compare. Index bear markets cluster around one of two shapes: fast crashes measured in weeks (1987, 2020) and grinding bears that took more than a year to find a low (2000–2002, 2007–2009). The \"vs prior\" columns show the step change from one cycle to the next, and the last column shows how many days each top took to be reclaimed.",
+      "If {symbol} is below a cycle peak right now, the summary above the table gives the days since that peak, the drawdown at the latest close and the deepest close so far. Against the completed rows, that answers whether the current decline is already long and deep by {name}'s own standards or still short of them.",
+    ]),
+  },
+  {
+    slug: "cycle-analogues",
+    title: "Cycle Analogues",
+    category: "Cycles",
+    scope: "asset",
+    classes: ["crypto", "index"],
+    description:
+      "{symbol}'s path around any set of anchor dates (fake-outs, cycle peaks and bottoms, midterm elections, or your own) on one days axis, with a selectable normalisation day.",
+    explanation: [
+      "An analogue overlay lines past episodes up on a shared clock and asks whether the present is rhyming with one of them. Each line is {name}'s price as a multiple of its close on the anchor day, drawn from a chosen number of days before the anchor to a number of days after it. The presets load the cycle peaks and bottoms, US midterm election days and, for Bitcoin, the fake-out tops of July 2015, February 2020, March 2022 and September 2026: rallies above a prior high that failed within weeks and unwound below the 200-week SMA. Any date can be added as an anchor, and a preset is only a starting list.",
+      "\"Normalise at day\" re-bases every line to 1× on another day, such as the day a prior high was lost rather than the top itself, which is often the fairer alignment. The episode still running (its window reaches past the latest close) is drawn thicker and left out of the average of the finished episodes, which comes with a ±1σ band. The stats table lists each line's low and the day it printed, its deepest peak-to-trough fall and its latest value, measured from the normalisation day.",
+      "Analogues are a way to frame scenarios, not a forecast. With three or four precedents the average is a thin sample, and the episodes were picked after the fact for looking alike. The useful readings are the range: how deep and how long the precedents ran before turning, and whether the current line has already moved outside every one of them.",
+    ],
   },
   {
     slug: "roi-after-latest-cycle-peak",
@@ -402,11 +449,13 @@ export const CHARTS: ChartDef[] = [
       "Each line tracks one calendar year's cumulative return, starting from that year's first close (0% on the year's first trading day). All years are drawn on a shared January-to-December axis, so you can overlay any set of them and compare their paths day by day.",
       "Use the year pills to toggle years on and off, or the presets to jump to a cycle view. Overlaying halving years (2012, 2016, 2020, 2024) reveals how similar their second-half accelerations were; post-halving years (2013, 2017, 2021, 2025) and bear years (2014, 2018, 2022) each have their own recognizable shapes. The presidential presets slice the same calendar by the US political cycle — and note the coincidence: election years and halving years are the same years, so the two 4-year rhythms are perfectly in phase, with pre-election years being the one phase the crypto presets don't cover.",
       "Reading tip: the absolute levels matter less than the shape. Years that spent H1 flat and exploded in Q4 look very different from years that front-loaded their gains — and where the current year sits inside that family of shapes is a quick sanity check on cycle narratives.",
+      "The overlay row adds the average of the selected years, a dashed ±1σ band and a marker on the current year's latest close. The current year never feeds the average, so selecting the midterm preset compares this year with the mean of the previous midterm years, and the line under the chart prints both values for today's date. The start-month menu re-bases every year to its first close in that month, which turns the chart into a Q4-only (or any-month-onward) comparison. A first year that starts after January (Bitcoin's 2010 begins on 18 August) is marked as partial and left out of the presets and the average unless its checkbox is ticked.",
     ],
     explanationByClass: forEquities([
       "Each line tracks one calendar year's cumulative return, starting from that year's first close (0% on the year's first trading day). All years are drawn on a shared January-to-December axis, so you can overlay any set of them and compare their paths day by day.",
       "Use the year pills to toggle years on and off, or the presets to jump to a group of years. The presidential presets slice the calendar by the US political cycle, which has a documented pattern for equities: the pre-election year has historically been the strongest of the four and the mid-term year the weakest, with mid-term-year lows often marking the start of the next advance. The crypto-cycle presets group years by the four-year rhythm of that market; on a stock or index they are just another way to pick four years at a time.",
       "Reading tip: the absolute levels matter less than the shape. Years that spent H1 flat and rallied in Q4 look very different from years that front-loaded their gains or broke in the autumn (2008, 2018) — and where the current year sits inside that family of shapes is a quick sanity check on any seasonal narrative.",
+      "The overlay row adds the average of the selected years, a dashed ±1σ band and a marker on the current year's latest close. The current year never feeds the average, so the midterm preset compares this year with the mean of the previous midterm years, and the line under the chart prints both values for today's date. The start-month menu re-bases every year to its first close in that month, for a Q4-only comparison. A listing year that starts after January is marked as partial and left out of the presets and the average unless its checkbox is ticked.",
     ]),
   },
   {
@@ -418,10 +467,12 @@ export const CHARTS: ChartDef[] = [
     explanation: [
       "Each cell is one quarter's return, measured from the prior quarter's final daily close. Green closed up, red closed down, intensity scaled to the size of the move.",
       "Quarters smooth out the noise that monthly cells still carry: Q4's historical strength and Q3's weakness stand out clearly, and each year compresses into four readable numbers. Q2 2011 or Q1 2013 style outliers also make it obvious which quarters defined their entire cycle.",
+      PHASE_FILTER,
     ],
     explanationByClass: forEquities([
       "Each cell is one quarter's return, measured from the prior quarter's final daily close. Green closed up, red closed down, intensity scaled to the size of the move.",
       "Quarters smooth out the noise that monthly cells still carry, and each year compresses into four readable numbers. For US equities Q4 has historically been the strongest quarter and Q3 the weakest, and the outliers — Q4 2008, Q1 2020 and the Q2 2020 rebound — make it obvious which quarters defined their year. For {symbol}, single earnings reports can do the same to a quarter.",
+      PHASE_FILTER,
     ]),
   },
   {
@@ -433,6 +484,7 @@ export const CHARTS: ChartDef[] = [
     explanation: [
       "Each bar averages every January, every February, and so on across {name}'s full history — the long-run seasonal fingerprint of the market.",
       "Averages hide variance: a +10% average month can still lose money four years out of ten. Read this next to the Monthly Returns heatmap, which shows the spread behind each bar. Small-sample caveat applies — each bar has only as many observations as {name} has years of history.",
+      PHASE_FILTER + " The current year's months are drawn as a second bar beside the average whenever it belongs to the selected phase.",
     ],
   },
   {
@@ -444,10 +496,12 @@ export const CHARTS: ChartDef[] = [
     explanation: [
       "The grouped bars break the Monthly Average ROI apart: within each month, one bar per year. This shows the distribution behind the seasonal average — how often October actually delivered, and how wild the spread is.",
       "Hover any bar for its exact year and value. The dominance of a few enormous early-cycle months (2011–2013) is a useful reminder of why averages alone mislead.",
+      PHASE_FILTER + " With a cycle year picked, an average bar joins each month's group.",
     ],
     explanationByClass: forEquities([
       "The grouped bars break the Monthly Average ROI apart: within each month, one bar per year. This shows the distribution behind the seasonal average — how often a \"strong\" month actually delivered, and how wide the spread is.",
       "Hover any bar for its exact year and value. A few outsized months — crisis months such as October 2008 and March 2020, or rebound months such as April 2020, where {symbol}'s history reaches back that far — are a useful reminder of why averages alone mislead.",
+      PHASE_FILTER + " With a cycle year picked, an average bar joins each month's group.",
     ]),
   },
   {
@@ -1372,11 +1426,13 @@ export const CHARTS: ChartDef[] = [
       "Each cell is one month's return, measured close-to-close from the prior month's final daily close. Green months closed up, red months closed down, and the color intensity scales with the size of the move (saturating at ±30%).",
       "Scanning columns reveals crypto's seasonal folklore and how real it is: October (\"Uptober\") and November have historically skewed green, September has skewed red, and the strongest months cluster in Q4. Scanning rows shows each year's character at a glance — the relentless green of 2013 and 2017, the almost unbroken red of 2018 and 2022.",
       "Seasonality in crypto is a weak effect layered on top of the cycle: a September in a raging bull market is still more likely green than an October in a deep bear. Use this as context, not as a signal on its own.",
+      PHASE_FILTER,
     ],
     explanationByClass: forEquities([
       "Each cell is one month's return, measured close-to-close from the prior month's final daily close. Green months closed up, red months closed down, and the color intensity scales with the size of the move (saturating at ±30%).",
       "Scanning columns shows the equity seasonal folklore and how real it is: September has been the weakest month for US stocks on average, November through January among the strongest (the year-end rally and the January effect), and \"sell in May\" refers to the historically softer May–October half. Scanning rows shows each year's character at a glance — the near-unbroken green of 2017, the red of 2008 and 2022.",
       "Seasonality is a weak effect layered on top of the trend: a September in a strong bull market is still more likely green than a November in a bear. Use this as context, not as a signal on its own.",
+      PHASE_FILTER,
     ]),
   },
 ];
