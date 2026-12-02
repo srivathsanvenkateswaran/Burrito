@@ -3,7 +3,7 @@
   "url": "https://thedocs.worldbank.org/en/doc/5d903e848db1d1b83e0ec8f744e55570-0350012021/related/CMO-Historical-Data-Monthly.xlsx",
   "license": "CC BY 4.0",
   "unit": "USD per troy ounce, monthly average",
-  "fetchedAt": "2026-12-02T14:03:27.723Z",
+  "fetchedAt": "2026-12-02T14:26:26.675Z",
   "rows": [
     {"month":"1968-04","close":2.2028},
     {"month":"1968-05","close":2.3768},
