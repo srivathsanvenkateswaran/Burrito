@@ -17,6 +17,7 @@ equities and indices — recomputed daily from free public data, at $0/month run
 - [[data-pipeline]] — where every number comes from, and how the site updates itself
 - [[charts/index|Chart reference]] — all 104 charts, with full explanations
 - [[snapshot]] — today's market readings (auto-updated daily)
+- [[ask-ai]] — ask questions about any chart, answered locally by a free model
 - [[faq]] — honest answers about accuracy, differences from other sites, and limits
 
 ## Using these docs in Obsidian

@@ -201,6 +201,85 @@ body {
   color: var(--muted);
 }
 
+/* Ask AI answers: the docs prose, scaled down for a narrow drawer */
+.ai-prose {
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.ai-prose > * + * {
+  margin-top: 0.6rem;
+}
+.ai-prose strong,
+.ai-prose em,
+.ai-prose h1,
+.ai-prose h2,
+.ai-prose h3 {
+  color: var(--fg);
+}
+.ai-prose h1,
+.ai-prose h2,
+.ai-prose h3 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+.ai-prose ul,
+.ai-prose ol {
+  padding-left: 1.2rem;
+}
+.ai-prose ul {
+  list-style: disc;
+}
+.ai-prose ol {
+  list-style: decimal;
+}
+.ai-prose li + li {
+  margin-top: 0.25rem;
+}
+.ai-prose a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.ai-prose code {
+  font-family: var(--font-mono);
+  font-size: 0.8em;
+  padding: 0.05em 0.3em;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--ink);
+}
+.ai-prose pre {
+  overflow-x: auto;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--ink);
+}
+.ai-prose pre code {
+  border: none;
+  padding: 0;
+}
+.ai-prose table {
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+}
+.ai-prose th,
+.ai-prose td {
+  padding: 0.3rem 0.5rem;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+.ai-prose th {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--faint);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

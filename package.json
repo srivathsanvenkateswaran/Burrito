@@ -29,6 +29,7 @@
     "data:derivs": "tsx scripts/fetch-derivs.ts",
     "data:check": "tsx scripts/check-freshness.ts",
     "docs:generate": "tsx scripts/generate-docs.ts",
+    "ai": "tsx scripts/ai-bridge.ts",
     "test": "tsx --test tests/**/*.test.ts",
     "preview:cf": "wrangler dev",
     "deploy:cf": "wrangler deploy"

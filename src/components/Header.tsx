@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import AskAI from "./AskAI";
 import MobileSidebar from "./MobileSidebar";
 import SearchPalette from "./SearchPalette";
 import ThemeToggle from "./ThemeToggle";
@@ -118,11 +119,12 @@ export default function Header({ assets, date }: Props) {
   if (!active) {
     // no asset list resolved (shouldn't happen) — render the chrome without a switcher
     return (
-      <header className="app-chrome sticky top-0 z-10 flex h-12 items-center gap-3 border-b border-line bg-ink/85 px-4 backdrop-blur sm:gap-4 sm:px-6">
+      <header className="app-chrome sticky top-0 z-10 flex h-12 items-center gap-2 border-b border-line bg-ink/85 px-4 backdrop-blur sm:gap-4 sm:px-6">
         <MobileSidebar suiteIds={suiteIds} />
         <span className="hidden font-mono text-[10px] uppercase tracking-[0.15em] text-faint md:inline">{date}</span>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
           <SearchPalette suiteIds={suiteIds} />
+          <AskAI />
           <ThemeToggle />
         </div>
       </header>
@@ -130,7 +132,7 @@ export default function Header({ assets, date }: Props) {
   }
 
   return (
-    <header className="app-chrome sticky top-0 z-10 flex h-12 items-center gap-3 border-b border-line bg-ink/85 px-4 backdrop-blur sm:gap-4 sm:px-6">
+    <header className="app-chrome sticky top-0 z-10 flex h-12 items-center gap-2 border-b border-line bg-ink/85 px-4 backdrop-blur sm:gap-4 sm:px-6">
       <MobileSidebar suiteIds={suiteIds} />
 
       <div ref={rootRef} className="relative">
@@ -242,8 +244,9 @@ export default function Header({ assets, date }: Props) {
       </div>
 
       <span className="hidden font-mono text-[10px] uppercase tracking-[0.15em] text-faint md:inline">{date}</span>
-      <div className="ml-auto flex items-center gap-2">
+      <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
         <SearchPalette suiteIds={suiteIds} />
+        <AskAI />
         <Link
           href="/tools"
           className="hidden rounded-md border border-line px-2.5 py-1.5 text-xs text-muted transition-colors hover:border-faint/60 hover:text-fg sm:inline"

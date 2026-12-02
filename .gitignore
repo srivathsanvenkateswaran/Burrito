@@ -46,3 +46,6 @@ next-env.d.ts
 
 # generated chart payloads (npm run build:chart-data)
 /public/chart-data/
+
+# Ask AI bridge: chart digests regenerated on every `npm run ai`
+/.ai-cache/
