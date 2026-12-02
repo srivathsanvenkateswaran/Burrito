@@ -257,6 +257,8 @@ export interface OnchainBtcRow {
   mvrvZ: number | null;
   nupl: number | null;
   rcap: number | null;
+  /** rcap / splyCur: the average on-chain cost basis per coin */
+  realizedPrice: number | null;
   puell: number | null;
   s2f: number | null;
   issUsd: number | null;
@@ -300,10 +302,29 @@ export interface OnchainEthRow {
   mvrv: number | null;
   splyExNtv: number | null;
   txCnt: number | null;
+  /** Coin Metrics reference price */
+  price: number | null;
+  /** price / MVRV */
+  realizedPrice: number | null;
 }
 
 export function loadOnchainEth(): { rows: OnchainEthRow[] } {
   return loadJson("metrics", "onchain-eth.json");
+}
+
+export interface OnchainRiskInputMeta {
+  key: string;
+  label: string;
+  default: boolean;
+  transform: string;
+}
+
+/** data/metrics/onchain-risk-btc.json (scripts/lib/onchainRisk.ts): normalised inputs keyed by `inputs[].key`. */
+export function loadOnchainRisk(): {
+  inputs: OnchainRiskInputMeta[];
+  rows: ({ date: string; price: number | null; risk: number | null } & Record<string, number | null | string>)[];
+} {
+  return loadJson("metrics", "onchain-risk-btc.json");
 }
 
 export function loadWiki(article: string): { rows: { date: string; views: number }[] } {

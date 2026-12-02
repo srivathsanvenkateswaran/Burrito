@@ -25,9 +25,11 @@ export interface MetricRow {
   ema21w: number | null;
   sma50w: number | null;
   sma200w: number | null;
+  /** On-chain realized price (BTC/ETH only); absent elsewhere, which hides the toggle. */
+  realized?: number | null;
 }
 
-type OverlayKey = "regression" | "bmsb" | "sma50w" | "sma200w";
+type OverlayKey = "regression" | "bmsb" | "sma50w" | "sma200w" | "realized";
 
 const RANGES = ["1Y", "2Y", "4Y", "8Y", "ALL"] as const;
 type Range = (typeof RANGES)[number];
@@ -43,6 +45,7 @@ const C = {
   loss: "#de6b5a",
   sma50w: "#8ba7c9",
   sma200w: "#b391bf",
+  realized: "#7fb5a8",
 };
 
 const OVERLAYS: { key: OverlayKey; label: string; dots: string[] }[] = [
@@ -50,6 +53,7 @@ const OVERLAYS: { key: OverlayKey; label: string; dots: string[] }[] = [
   { key: "bmsb", label: "BMSB 20w/21w", dots: [C.gain, C.loss] },
   { key: "sma50w", label: "50W SMA", dots: [C.sma50w] },
   { key: "sma200w", label: "200W SMA", dots: [C.sma200w] },
+  { key: "realized", label: "realized price", dots: [C.realized] },
 ];
 
 function ts(date: string): UTCTimestamp {
@@ -78,7 +82,9 @@ export default function PriceChart({ rows }: { rows: MetricRow[] }) {
     bmsb: true,
     sma50w: false,
     sma200w: false,
+    realized: false,
   });
+  const hasRealized = rows.some((r) => r.realized != null);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -145,6 +151,7 @@ export default function PriceChart({ rows }: { rows: MetricRow[] }) {
     addLine("bmsb", (r) => r.ema21w, C.loss);
     addLine("sma50w", (r) => r.sma50w, C.sma50w);
     addLine("sma200w", (r) => r.sma200w, C.sma200w);
+    if (rows.some((r) => r.realized != null)) addLine("realized", (r) => r.realized ?? null, C.realized);
 
     const raf = requestAnimationFrame(() => chart.timeScale().fitContent());
     return () => {
@@ -209,7 +216,7 @@ export default function PriceChart({ rows }: { rows: MetricRow[] }) {
           ))}
         </div>
         <div className="flex flex-wrap gap-1.5">
-          {OVERLAYS.map(({ key, label, dots }) => (
+          {OVERLAYS.filter(({ key }) => key !== "realized" || hasRealized).map(({ key, label, dots }) => (
             <button
               key={key}
               onClick={() => setOverlays((o) => ({ ...o, [key]: !o[key] }))}

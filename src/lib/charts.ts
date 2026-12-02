@@ -764,6 +764,32 @@ export const CHARTS: ChartDef[] = [
     ],
   },
   {
+    slug: "realized-price",
+    title: "Realized Price",
+    category: "On-Chain",
+    scope: "btc",
+    description:
+      "Bitcoin and Ethereum price against realized price — the average price at which every coin last moved on-chain.",
+    explanation: [
+      "Realized price is realized cap divided by circulating supply. Realized cap values each coin at the price it had when it last moved on-chain rather than at today's price, so dividing by supply gives the average cost basis of the whole network. Because coins only change their recorded price when they move, the line drifts slowly: it rises when coins bought cheaply change hands at higher prices and sags when coins are dumped at a loss. Here it is derived as market cap ÷ MVRV ÷ supply from Coin Metrics' free series, since the realized-cap series itself is paywalled.",
+      "Price below realized price means the average holder is underwater, and that has been rare and brief. Bitcoin traded below it from September 2011 into early 2012, for most of 2015, from November 2018 to April 2019, for a few days in March 2020 and through most of the second half of 2022. The arrows mark each break and reclaim that held for at least a week, which is why the March 2020 dip has none. Every one of those stretches sat at or near a cycle low, which is why the line is watched as a floor in bear markets, and why a reclaim after a long stretch below it has tended to mark the turn. The lower panel is the same comparison as a ratio, which is simply the MVRV multiple: 1.0 is the realized price itself.",
+      "The Ethereum panel applies the same arithmetic to ETH. Ethereum's realized price is noisier as a floor: its supply schedule changed twice (fee burning from August 2021, then the 2022 move to proof of stake), and a large share of ETH sits in staking and contracts where it rarely moves, which slows the line. Read it the same way, as the market's average entry, but expect price to spend longer away from it in either direction.",
+    ],
+  },
+  {
+    slug: "onchain-risk",
+    title: "On-Chain Risk Composite",
+    category: "On-Chain",
+    scope: "btc",
+    description:
+      "A 0–1 score averaging MVRV, MVRV-Z, Puell, MCap/Thermocap and fees, each ranked against its own history; price painted by the score, inputs toggleable.",
+    explanation: [
+      "Each on-chain valuation metric has its own scale and its own quirks, so this chart puts them on a common one. On every date, each input is replaced by its percentile rank among all of its own earlier readings: 0.1 means lower than 90% of everything seen up to that day. The composite is the average of the inputs that are switched on. Because a rank only uses data that existed on the day, the history is what the score would actually have said at the time, with no refitting after the fact. Percentiles rather than a running min–max of log values were chosen because a single early extreme (MVRV and Puell both printed outliers in 2010–2011) would pin a min–max scale for ever and squash every later reading toward the middle, while a rank just counts it once.",
+      "MVRV, MVRV-Z and the Puell Multiple are oscillators already and are ranked as they are. Market cap ÷ thermocap and dollar fees trend over the years (thermocap only grows, fees grow with use), so they are ranked as a ratio to their own trailing average instead: MCTC against its 365-day mean, and the 7-day mean of fees against the 730-day mean. NUPL and RCap/Thermocap are available as toggles but off by default. NUPL is 1 − 1/MVRV, so it ranks identically to MVRV and switching it on just doubles MVRV's weight; RCTC moves too slowly to say much about timing. Each input needs a year of earlier history before it gets a score, and the default composite starts in mid-2013, once fees have enough history.",
+      "Read it like the other 0–1 risk scores on the site. The deep bear-market lows of January 2015, December 2018 and mid-to-late 2022 all printed below 0.1, and the 2013 and 2017 tops above 0.9. The 2021 double top scored lower (about 0.87 in April and 0.61 in November) because fees and miner revenue never got as stretched as price. It is a valuation gauge, not a timer: it can sit in the bottom decile for months. Inputs that are paywalled with full history, such as terminal price, supply in profit and miner balances, are deliberately left out instead of being approximated.",
+    ],
+  },
+  {
     slug: "mvrv",
     title: "MVRV",
     category: "On-Chain",
