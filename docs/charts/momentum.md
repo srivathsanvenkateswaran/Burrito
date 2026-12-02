@@ -41,7 +41,7 @@ Each point is one month's close, and the two lines are the 20-month simple and 2
 
 The lower panel is Wilder's 14-period RSI on the same monthly closes. Monthly RSI readings above 90 are rare and have marked parabolic phases rather than ordinary bull markets; the more useful signal is divergence, where price makes a higher high on a lower RSI high, showing the advance is being carried by less momentum than the last one. A reset toward 30–40 inside a longer uptrend has been where the next leg started.
 
-For gold and silver, the monthly series reaches back to 1968: before the futures history begins in August 2000 the values are the World Bank's monthly average prices, which smooth the intramonth highs and lows, so pre-2000 peaks look slightly lower here than on a month-end chart. For other assets the series starts with their daily history.
+Gold and silver reach back to 1968. Months with no daily data — silver before August 2000, gold's April–May 1968 and its 1999–2000 gap — use the World Bank's monthly average prices, which smooth the intramonth highs and lows, so silver's pre-2000 peaks look slightly lower here than on a month-end chart. The note under the chart lists those months. For other assets the series starts with their daily history.
 
 **Available for:** crypto · indices · metals · DXY
 

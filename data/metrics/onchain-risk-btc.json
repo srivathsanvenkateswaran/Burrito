@@ -1,5 +1,5 @@
 {
-"updatedAt": "2026-12-02T14:25:34.345Z",
+"updatedAt": "2026-12-02T15:05:52.252Z",
 "inputs": [{"key":"mvrv","label":"MVRV","default":true,"transform":"MVRV"},{"key":"mvrvZ","label":"MVRV-Z","default":true,"transform":"MVRV Z-score"},{"key":"puell","label":"Puell","default":true,"transform":"Puell Multiple"},{"key":"mctc","label":"MCap/Thermo","default":true,"transform":"MCTC ÷ its 365-day mean"},{"key":"fees","label":"Fees","default":true,"transform":"7-day mean fees (USD) ÷ 730-day mean fees"},{"key":"nupl","label":"NUPL","default":false,"transform":"NUPL (= 1 − 1/MVRV, so it ranks exactly like MVRV)"},{"key":"rctc","label":"RCap/Thermo","default":false,"transform":"RCTC ÷ its 365-day mean"}],
 "rows": [
 {"date":"2011-07-18","price":13.6305,"risk":null,"mvrv":0.0164,"mvrvZ":null,"puell":0.2082,"mctc":null,"fees":null,"nupl":0.0164,"rctc":null},
