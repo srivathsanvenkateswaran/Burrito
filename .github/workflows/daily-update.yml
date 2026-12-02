@@ -68,6 +68,11 @@ jobs:
 
       - run: npm run data:compute-onchain
 
+      # Event studies (rate hikes, IPOs, shutdowns, ...) for btc/eth/sol and
+      # the indices. Non-fatal: stale studies beat a red run.
+      - run: npm run data:compute-events
+        continue-on-error: true
+
       - run: npm run docs:generate
 
       - name: Commit and push if data changed
