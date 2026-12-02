@@ -34,6 +34,16 @@ jobs:
         env:
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
 
+      # PBoC and BoE balance sheets (BIS) for global net liquidity. Optional:
+      # the chart keeps the last fetched months if the BIS API is down.
+      - run: npm run data:cbta
+        continue-on-error: true
+
+      # Coinbase App Store rank snapshot (Apple RSS). Only the current chart is
+      # published, so a missed day is a permanent gap; never fail the run on it.
+      - run: npm run data:social
+        continue-on-error: true
+
       - run: npm run data:derivs
 
       - run: npm run data:mcaps

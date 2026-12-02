@@ -154,20 +154,27 @@ function main() {
     `{\n"updatedAt": ${JSON.stringify(new Date().toISOString())},\n"rows": [\n${ethRows.map((r) => JSON.stringify(r)).join(",\n")}\n]\n}\n`,
   );
 
-  // on-chain risk composite: each input as an expanding percentile, averaged
+  // on-chain risk composite: each input scaled within its cycle band, averaged
   const risk = computeOnchainRisk(rows);
   const r4 = (v: number | null) => round(v, 4);
   const riskRows = risk.dates.flatMap((date, i) => {
     if (ONCHAIN_RISK_INPUTS.every((d) => risk.inputs[d.key][i] === null)) return [];
-    const row: Record<string, string | number | null> = { date, price: risk.price[i], risk: r4(risk.composite[i]) };
+    const row: Record<string, string | number | null> = {
+      date,
+      price: risk.price[i],
+      risk: r4(risk.composite[i]),
+      riskPct: r4(risk.percentileComposite[i]),
+    };
     for (const d of ONCHAIN_RISK_INPUTS) row[d.key] = r4(risk.inputs[d.key][i]);
     return [row];
   });
+  const sig = (v: number) => Number(v.toPrecision(4));
   const riskInputs = ONCHAIN_RISK_INPUTS.map(({ key, label, default: def, transform }) => ({
     key,
     label,
     default: def,
     transform,
+    bands: risk.bands[key].map((b) => ({ from: b.from, lower: sig(b.lower), upper: sig(b.upper) })),
   }));
   fs.writeFileSync(
     path.join(outDir, "onchain-risk-btc.json"),

@@ -106,9 +106,12 @@ export interface McapAggRow {
   alt: number;
   altExEthStables: number;
   ssr: number | null;
+  /** Total-mcap trendline (scripts/lib/totalTrend.ts) and its 15th/85th-percentile residual bands, $B. */
   fair: number;
   fairLow: number;
   fairHigh: number;
+  /** 0–1 position of ln(total ÷ trend) between its record low and record high. */
+  trendRisk?: number;
   /** Stablecoin and ratio fields; definitions in scripts/lib/mcapAggregates.ts. */
   stables: number;
   usdt: number | null;
@@ -124,7 +127,20 @@ export interface McapAggRow {
   ethBtc: number | null;
 }
 
-export function loadMcapAggregates(): { rows: McapAggRow[] } {
+export interface McapTrendMeta {
+  origin: string;
+  fitFrom: string;
+  a: number;
+  b: number;
+  residMin: number;
+  residMax: number;
+  q15: number;
+  q85: number;
+  /** Weekly Bitcoin-mcap stand-in points before the aggregate starts. */
+  proxy: { date: string; total: number; fair: number; fairLow: number; fairHigh: number; trendRisk: number }[];
+}
+
+export function loadMcapAggregates(): { rows: McapAggRow[]; trend?: McapTrendMeta } {
   return loadJson("metrics", "mcap-aggregates.json");
 }
 
@@ -318,12 +334,17 @@ export interface OnchainRiskInputMeta {
   label: string;
   default: boolean;
   transform: string;
+  /** Floor/ceiling per cycle, from each cycle's first date (absent in older files). */
+  bands?: { from: string; lower: number; upper: number }[];
 }
 
 /** data/metrics/onchain-risk-btc.json (scripts/lib/onchainRisk.ts): normalised inputs keyed by `inputs[].key`. */
 export function loadOnchainRisk(): {
   inputs: OnchainRiskInputMeta[];
-  rows: ({ date: string; price: number | null; risk: number | null } & Record<string, number | null | string>)[];
+  rows: ({ date: string; price: number | null; risk: number | null; riskPct?: number | null } & Record<
+    string,
+    number | null | string | undefined
+  >)[];
 } {
   return loadJson("metrics", "onchain-risk-btc.json");
 }

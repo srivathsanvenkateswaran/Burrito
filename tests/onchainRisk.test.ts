@@ -5,6 +5,8 @@ import {
   trailingMean,
   ratioToTrailingMean,
   computeOnchainRisk,
+  cycleBands,
+  cycleBandScore,
   ONCHAIN_RISK_INPUTS,
   type OnchainRiskSourceRow,
 } from "../scripts/lib/onchainRisk";
@@ -69,33 +71,67 @@ describe("averageInputs", () => {
   });
 });
 
+describe("cycleBands / cycleBandScore", () => {
+  // Two lows split ten days into three cycles: [d0,d3), [d3,d7), [d7,…).
+  const dates = Array.from({ length: 10 }, (_, i) => `2020-01-${String(i + 1).padStart(2, "0")}`);
+  const lows = ["2020-01-04", "2020-01-08"];
+  const values = [5, 9, 3, 2, 6, 10, 4, 1, 3, 8];
+
+  test("past cycles: floor near the opening low, ceiling = max before the next low", () => {
+    const bands = cycleBands(dates, values, [0, 4], lows);
+    // cycle 0 floor = min within ±60 days of the first low (whole series here) = 1;
+    // its ceiling counts from FIRST_CYCLE_FROM (2011), so every 2020 value: max of d0–d2 = 9
+    assert.deepEqual(bands[0], { from: "2020-01-01", lower: 1, upper: 9 });
+    // cycle 1: floor = min within ±60 days of 2020-01-04 = 1; ceiling = max of d3–d6 = 10
+    assert.deepEqual(bands[1], { from: "2020-01-04", lower: 1, upper: 10 });
+    // open cycle uses the supplied constants
+    assert.deepEqual(bands[2], { from: "2020-01-08", lower: 0, upper: 4 });
+  });
+
+  test("scores clip to [0, 1] within each cycle's band", () => {
+    const { scores } = cycleBandScore(dates, values, [0, 4], false, lows);
+    // d1: (9-1)/(9-1) = 1; d4: (6-1)/9; d9: (8-0)/4 clipped to 1; d8: 3/4
+    assert.equal(scores[1], 1);
+    assert.ok(Math.abs(scores[4]! - 5 / 9) < 1e-12);
+    assert.equal(scores[8], 0.75);
+    assert.equal(scores[9], 1);
+  });
+
+  test("log scaling compares ln(value) with ln(bounds)", () => {
+    const { scores, bands } = cycleBandScore(["2030-01-01", "2030-01-02"], [1, 10], [1, 100], true, []);
+    // one open cycle with band 1–100 in logs: ln 10 / ln 100 = 0.5
+    assert.equal(scores[0], 0);
+    assert.ok(Math.abs(scores[1]! - 0.5) < 1e-12);
+    assert.ok(Math.abs(bands[0].upper - 100) < 1e-9);
+  });
+});
+
 describe("computeOnchainRisk", () => {
-  test("composite is the mean of the default inputs' percentiles", () => {
-    // 1200 rows so the 730-day fee window and the 365-day burn-in both fill.
-    const rows: OnchainRiskSourceRow[] = Array.from({ length: 1200 }, (_, i) => {
+  test("composite is the mean of the default inputs; fees are a share of miner revenue", () => {
+    const rows: OnchainRiskSourceRow[] = Array.from({ length: 400 }, (_, i) => {
       const w = Math.sin(i / 20) + 2; // oscillates 1..3
       return {
-        date: new Date(Date.UTC(2015, 0, 1) + i * 86_400_000).toISOString().slice(0, 10),
+        date: new Date(Date.UTC(2023, 0, 1) + i * 86_400_000).toISOString().slice(0, 10),
         price: 100 * w,
         mvrv: w,
         mvrvZ: w - 2,
-        nupl: 1 - 1 / w,
         puell: w,
         mctc: 10 * w,
-        rctc: 5 + w,
-        feesUsd: 1000 * w,
+        feesUsd: 10 * w,
+        minerRev: 1000,
       };
     });
-    const res = computeOnchainRisk(rows, 365);
+    const res = computeOnchainRisk(rows, 30);
     const defaults = ONCHAIN_RISK_INPUTS.filter((d) => d.default).map((d) => d.key);
-    // NUPL is a monotone transform of MVRV, so its ranks are identical
-    assert.deepEqual(res.inputs.nupl, res.inputs.mvrv);
-    const i = 1199;
+    const i = 399;
     const expected = defaults.reduce((s, k) => s + res.inputs[k][i]!, 0) / defaults.length;
     assert.ok(Math.abs(res.composite[i]! - expected) < 1e-12);
-    // first composite only once the fee ratio (730 + 365 burn-in) exists
-    const first = res.composite.findIndex((v) => v !== null);
-    assert.equal(first, 729 + 365);
+    // all dates fall in the open cycle: MVRV uses its fixed current band
+    const [lo, hi] = ONCHAIN_RISK_INPUTS.find((d) => d.key === "mvrv")!.current;
+    const w = rows[i].mvrv!;
+    assert.ok(Math.abs(res.inputs.mvrv[i]! - Math.min(1, Math.max(0, (w - lo) / (hi - lo)))) < 1e-12);
+    // fee share = 30-day mean of fees ÷ revenue: first value on day 30
+    assert.equal(res.inputs.fees.findIndex((v) => v !== null), 29);
     for (const v of res.composite) if (v !== null) assert.ok(v >= 0 && v <= 1);
   });
 });

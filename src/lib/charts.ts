@@ -198,14 +198,16 @@ export const CHARTS: ChartDef[] = [
     title: "Short Term Bubble Risk",
     category: "Risk",
     scope: "asset",
-    description: "How stretched price is above or below its 20-week average, ranked against history.",
+    description: "Price divided by its 20-week SMA: how far it has run above or fallen below the bull-market baseline.",
     explanation: [
-      "Where the main risk metric measures extension from a multi-year fair value, this one measures extension from the 20-week SMA — the same baseline as the Bull Market Support Band — percentile-ranked the same way, within a trailing four-year window. It captures short-term froth rather than cycle-scale valuation.",
-      "The two risks disagree in useful ways: mid-bull, cycle risk can be moderate while short-term bubble risk pins near 1.0 after a vertical few weeks — historically a local-top warning even when the larger trend had further to run.",
+      "The headline line is the closing price divided by the 20-week simple moving average, the same baseline as the Bull Market Support Band. 1.0 means price sits on the average; 1.33 means it is 33% above it; 0.8 means 20% below. Where the main risk metric measures extension from a multi-year fair value, this measures extension from a few months of trend, so it captures short-term froth rather than cycle-scale valuation. The 20-week SMA here is the mean of the last 140 daily closes, which tracks an average of weekly closes to within about 1%.",
+      "Bitcoin's short-term peaks have shrunk each cycle: the ratio passed 6 in April 2013, reached about 3.1 at the December 2017 top and 2.5 in January 2021, and the local tops since (October 2021, March and November 2024) came in at 1.5–1.6; the 2025 high only reached about 1.25. The reference lines at 1.4 and 2.0 mark the extended and bubble zones. Readings well below 1 come with capitulation and have historically marked the deeper parts of bear markets.",
+      "The lower panel ranks the same extension (in logs) within a trailing four-year window and scales it to 0–1, which makes different assets comparable: a stock that rarely strays 20% from its average and a coin that routinely strays 60% both read near 1 at their own extremes.",
     ],
     explanationByClass: forEquities([
-      "Where the main risk metric measures extension from a multi-year fair value, this one measures extension from the 20-week SMA of weekly closes — the same baseline as the Bull Market Support Band — percentile-ranked within a trailing four-year window of 1,008 trading days. It captures short-term froth rather than long-run valuation.",
-      "The two risks disagree in useful ways: trend risk can be moderate while short-term bubble risk pins near 1.0 after a vertical few weeks — an earnings gap, an index inclusion, a short squeeze — which has historically been a local-top warning even when the larger trend had further to run. On an index, readings near 1.0 are rarer and usually mark the melt-up phase of a bull market.",
+      "The headline line is the closing price divided by the 20-week simple moving average of weekly closes, the same baseline as the Bull Market Support Band. 1.0 means price sits on the average; 1.2 means it is 20% above it. It captures short-term froth rather than long-run valuation, which is what the main risk metric measures.",
+      "Stocks and indices stray far less from their 20-week average than crypto does, so the reference lines at 1.4 and 2.0 are rarely reached outside a squeeze or a mania; for an index, 1.15–1.2 is already stretched. Gaps after earnings, index inclusions and short squeezes produce the spikes.",
+      "The lower panel ranks the same extension (in logs) within a trailing four-year window of 1,008 trading days and scales it to 0–1, so {symbol}'s reading can be compared with other assets: near 1 means as stretched as it has been in four years.",
     ]),
   },
   {
@@ -1060,11 +1062,11 @@ export const CHARTS: ChartDef[] = [
     category: "On-Chain",
     scope: "btc",
     description:
-      "A 0–1 score averaging MVRV, MVRV-Z, Puell, MCap/Thermocap and fees, each ranked against its own history; price painted by the score, inputs toggleable.",
+      "A 0–1 score averaging MVRV, MVRV-Z, Puell, MCap/Thermocap and fee share, each scaled between its own cycle floor and ceiling; price painted by the score, inputs toggleable.",
     explanation: [
-      "Each on-chain valuation metric has its own scale and its own quirks, so this chart puts them on a common one. On every date, each input is replaced by its percentile rank among all of its own earlier readings: 0.1 means lower than 90% of everything seen up to that day. The composite is the average of the inputs that are switched on. Because a rank only uses data that existed on the day, the history is what the score would actually have said at the time, with no refitting after the fact. Percentiles rather than a running min–max of log values were chosen because a single early extreme (MVRV and Puell both printed outliers in 2010–2011) would pin a min–max scale for ever and squash every later reading toward the middle, while a rank just counts it once.",
-      "MVRV, MVRV-Z and the Puell Multiple are oscillators already and are ranked as they are. Market cap ÷ thermocap and dollar fees trend over the years (thermocap only grows, fees grow with use), so they are ranked as a ratio to their own trailing average instead: MCTC against its 365-day mean, and the 7-day mean of fees against the 730-day mean. NUPL and RCap/Thermocap are available as toggles but off by default. NUPL is 1 − 1/MVRV, so it ranks identically to MVRV and switching it on just doubles MVRV's weight; RCTC moves too slowly to say much about timing. Each input needs a year of earlier history before it gets a score, and the default composite starts in mid-2013, once fees have enough history.",
-      "Read it like the other 0–1 risk scores on the site. The deep bear-market lows of January 2015, December 2018 and mid-to-late 2022 all printed below 0.1, and the 2013 and 2017 tops above 0.9. The 2021 double top scored lower (about 0.87 in April and 0.61 in November) because fees and miner revenue never got as stretched as price. It is a valuation gauge, not a timer: it can sit in the bottom decile for months. Inputs that are paywalled with full history, such as terminal price, supply in profit and miner balances, are deliberately left out instead of being approximated.",
+      "Each on-chain valuation metric has its own scale and its own drift, so this chart puts them on a common one. The history is split into market cycles at the bear-market lows of November 2011, January 2015, December 2018 and November 2022. Within a cycle every input is scaled between a floor and a ceiling and clipped to 0–1: for finished cycles the floor is the input's value at the low that opened the cycle and the ceiling is its highest reading before the next low. So each input reads 0 at every major low and 1 at its own top, and the shrinking peaks of later cycles (MVRV topped near 5.9 in 2013, 4.7 in 2017, 4.0 in 2021 and 2.8 in 2024) still register as tops. The composite is the plain average of whichever inputs are switched on.",
+      "The current cycle has no finished top, so its floor and ceiling are fixed constants: MVRV 0.633–2.65, MVRV-Z −0.555–4.57, the 7-day mean Puell Multiple 0.343–2.47 (log scale), market cap ÷ thermocap 11.3–46.3 (log scale), and fees as a share of miner revenue (30-day mean) 0.7%–13%. They were fitted to published readings of an established version of this composite between November 2022 and November 2026, and over those four years each input's readings fit one fixed band to within about 0.01. Fees are measured as a share of what miners earn rather than in dollars, because dollar fees trend up with price and adoption while the share has sat at its floor (under 1%) since 2025. The method uses hindsight: a past cycle's ceiling was not known until its top, so treat the history as a description of each cycle, not a backtest. The lower panel keeps the previous, look-ahead-free version (each input's percentile rank among its own earlier readings) for comparison; it runs higher at mid-range levels.",
+      "Read it like the other 0–1 risk scores on the site. The 2011, 2015, 2018 and 2022 lows all scored under 0.1, and the 2011, 2013, 2017 and early-2021 tops above 0.8. The reference version also includes terminal price and miner cap ÷ thermocap, which need coin-days-destroyed and miner-balance data that are not available for free with full history, so they are left out rather than approximated. Both have read near zero through late 2026, so this five-input average runs about 0.02 above that seven-input version at current levels. It is a valuation gauge, not a timer: it can sit near the floor for months.",
     ],
   },
   {
@@ -1348,10 +1350,10 @@ export const CHARTS: ChartDef[] = [
     title: "Risk Dashboard",
     category: "Risk",
     scope: "global",
-    description: "Current risk, momentum, and cycle position across all tracked assets.",
+    description: "A grouped crypto risk summary (price and on-chain metrics) plus current risk, momentum and cycle position for every tracked asset.",
     explanation: [
-      "Every tracked asset gets the same treatment BTC does: its own quantile-regression fan fitted to its full price history, with risk = the price's current percentile inside that fan. The table sorts by market cap and adds 24h/30d/1y returns, the Mayer Multiple, and whether price sits above its 20-week SMA (the bull-market line).",
-      "This is the screen for relative positioning: which majors are stretched, which are washed out, and whether risk is broadly synchronized (macro-driven markets) or dispersed (rotation markets). Assets marked * have under two years of history — their fans are fitted to a single partial cycle, so read those risk values loosely.",
+      "The top of the page rolls the site's 0–1 crypto risk readings into groups. Price metrics averages Bitcoin's risk metric and the total crypto market cap's position against its long-run trendline. On-chain metrics averages the five inputs of the on-chain risk composite: MVRV, MVRV-Z, the Puell Multiple, market cap ÷ thermocap and fees as a share of miner revenue. Each group is the plain mean of its inputs, and the summary is the plain mean of the groups that have data; nothing is re-normalised. The table shows each input now, a month ago, a year ago and four years ago. A social group (search interest, app-store rank, YouTube and X activity) is listed but empty: none of those inputs has free history, so the summary currently averages two groups rather than three.",
+      "Below it, every tracked asset gets the same treatment BTC does: its own quantile-regression fan fitted to its full price history, with risk = the price's current percentile inside that fan. The table sorts by market cap and adds 24h/30d/1y returns, the Mayer Multiple, and whether price sits above its 20-week SMA (the bull-market line). This is the screen for relative positioning: which majors are stretched, which are washed out, and whether risk is broadly synchronized (macro-driven markets) or dispersed (rotation markets). Assets marked * have under two years of history — their fans are fitted to a single partial cycle, so read those risk values loosely.",
     ],
   },
   {
@@ -1361,7 +1363,7 @@ export const CHARTS: ChartDef[] = [
     scope: "global",
     description: "Current risk, momentum and drawdown position across every tracked stock and index.",
     explanation: [
-      "Every tracked stock and index gets the same treatment Bitcoin does: its own quantile-regression fan fitted to its full price history (log price against log time since listing), with risk = the price's current percentile inside that fan. The table adds 24h/30d/1y returns, the 30-day return relative to each asset's benchmark, the Mayer Multiple (price over the 200-day SMA), and whether price sits above its 20-week SMA — computed over 100 trading days, since these markets trade about 252 days a year.",
+      "Every tracked stock and index gets the same treatment Bitcoin does: its own quantile-regression fan fitted to its full price history (log price against log time since listing), with risk = the price's current percentile inside that fan. The table adds 24h/30d/1y returns, the 30-day return relative to each asset's benchmark, the Mayer Multiple (price over the 200-day SMA), and whether price sits above its 20-week SMA — computed from weekly closes (each week ends on its last trading day).",
       "The grouping is by sector — big tech, semiconductors, AI infrastructure and power, indices — because that is how equity risk clusters: a semiconductor sell-off reprices every name in that row at once. Risk dispersed across sectors is a rotation market; risk uniformly high or low across the board is a macro market, the same read the crypto dashboard offers.",
       "Calibration caveat: each fan is fitted per asset, so 0.9 means \"in the top decile of that stock's own historical extension\", and a company in a secular re-rating can stay there for years. Names marked * have under two years of history — their fans are fitted to a fragment — and companies that changed shape through a spin-off or SPAC listing (Vertiv, GE Vernova, Constellation Energy) start their series at the relevant listing date.",
     ],
@@ -1408,10 +1410,10 @@ export const CHARTS: ChartDef[] = [
     title: "Total Crypto Market Cap & Trendline",
     category: "Market Cap",
     scope: "global",
-    description: "Aggregate market cap of tracked assets with a fitted trendline and bands.",
+    description: "Aggregate crypto market cap against a log-log regression trendline counted from Bitcoin's genesis block.",
     explanation: [
-      "The total market cap of all tracked assets (log scale) with a quantile-regression trendline: the middle curve is the median fit, the outer curves the 15th/85th percentile bands. It's the market-wide version of BTC's fair-value model.",
-      "Total market cap is arguably a better cycle gauge than BTC's price alone because it absorbs rotation: alt seasons that leave BTC flat still show up here. Note the aggregate is built from our tracked asset set, so early history (pre-2017) undercounts the then-fragmented market.",
+      "The total market cap of the tracked assets (log scale) with a long-run trendline. The trendline is an ordinary least-squares fit of the log of market cap against the log of days since Bitcoin's genesis block on 3 January 2009, using every day with equal weight. Counting time from genesis rather than from the first row of data is what bends the line: each year adds a smaller share to the elapsed time, so the trend's growth rate falls over time, which is the diminishing-returns shape the market has followed. The outer lines are the 15th and 85th percentiles of the distance from the trend, drawn parallel to it on the log scale.",
+      "The tracked aggregate starts in 2014. To let the fit see the 2011 and 2013 cycles, Bitcoin's own market cap stands in for the total from January 2011 to the end of 2013, when Bitcoin was over 90% of the whole market; that stretch is drawn as a thinner line. Total market cap is a better cycle gauge than Bitcoin's price alone because it absorbs rotation, though early history undercounts the then-fragmented long tail of coins.",
     ],
   },
   {
@@ -1419,10 +1421,10 @@ export const CHARTS: ChartDef[] = [
     title: "Total Crypto Valuation vs. Trendline",
     category: "Market Cap",
     scope: "global",
-    description: "Extension of the total market cap above or below its fitted trendline.",
+    description: "Total market cap divided by its long-run trendline, and the same extension as a 0–1 risk.",
     explanation: [
-      "This is the trendline chart flattened into a single oscillator: the ratio of total market cap to its median trendline fit. 1.0 means the market sits exactly on trend; 2.0 means double the trend; 0.5 means half.",
-      "Cycle tops have historically pushed the ratio far above 1 and bear bottoms well below it, making this the market-wide cousin of the risk metric. Reading today's value against past extremes is the quickest \"is crypto as a whole cheap or dear?\" check on the site.",
+      "This is the trendline chart flattened into a single oscillator: the total market cap divided by the regression trendline from the companion chart. 1.0 means the market sits exactly on trend, 2.0 at double it, 0.5 at half. Cycle tops have pushed the ratio far above 1 (about 10× in January 2018 and 4× in November 2021) and bear-market lows well below it.",
+      "The lower panel turns the extension into a 0–1 risk: the log of the ratio placed between the lowest and the highest values it has taken since 2011, so 0 is the furthest below trend the market has been and 1 the furthest above. Because the range uses the whole history, a new record low or high rescales every past date. Late 2026 set a new record low, with the market at about a third of the trendline, so the risk reads near 0.",
     ],
   },
   {
@@ -1536,11 +1538,11 @@ export const CHARTS: ChartDef[] = [
     category: "Macro",
     scope: "global",
     description:
-      "Fed balance sheet minus the Treasury General Account and reverse repo, plus ECB and BoJ assets in dollars, against Bitcoin.",
+      "Fed balance sheet minus the Treasury General Account and reverse repo, plus the ECB, BoJ, People's Bank of China and Bank of England balance sheets in dollars, against Bitcoin.",
     explanation: [
-      "US net liquidity is the Fed's total assets (WALCL) minus the Treasury General Account (WTREGEN, the government's cash at the Fed) minus the overnight reverse repo facility (RRPONTSYD). Money sitting in the TGA or parked at the RRP is on the Fed's balance sheet but is not available to markets, so subtracting both gives a better read of the reserves actually circulating than the balance sheet alone. The global line adds the Eurosystem's total assets (ECBASSETSW) and the Bank of Japan's (JPNASSETS), converted to dollars at the daily EUR/USD and USD/JPY rates.",
-      "Every input is taken as of the Fed's weekly Wednesday reporting date; the BoJ reports monthly and carries forward until its next print. Converting to dollars means currency moves change the global total even when no central bank does anything: a 10% drop in the yen shrinks the BoJ's contribution by about 10%. The People's Bank of China and the Bank of England are not on FRED and are left out, so this measure is smaller than broader global-liquidity series and its moves can differ from theirs.",
-      "Bitcoin is drawn on the left log axis (toggle the S&P 500 in the legend). Liquidity's rise from 2020 to late 2021 and the drawdown through 2022 line up with the last crypto cycle; the second panel shows the year-over-year change, which is where turning points appear first. The relationship is loose week to week and has held better at the scale of a cycle. Grey bands are NBER recessions.",
+      "US net liquidity is the Fed's total assets (WALCL) minus the Treasury General Account (WTREGEN, the government's cash at the Fed) minus the overnight reverse repo facility (RRPONTSYD). Money sitting in the TGA or parked at the RRP is on the Fed's balance sheet but is not available to markets, so subtracting both gives a better read of the reserves actually circulating than the balance sheet alone. The global line adds the total assets of the Eurosystem (ECBASSETSW), the Bank of Japan (JPNASSETS), the People's Bank of China and the Bank of England, each converted to dollars at the daily exchange rate. The Chinese and British balance sheets come from the Bank for International Settlements' central-bank total assets dataset, which publishes them monthly in local currency.",
+      "Every input is taken as of the Fed's weekly Wednesday reporting date. The BoJ, PBoC and BoE report monthly; each month's figure counts from the end of that month and carries forward until the next print, so the latest PBoC and BoE values are usually one to two months old. Converting to dollars means currency moves change the global total even when no central bank does anything: a 10% drop in the yen shrinks the BoJ's contribution by about 10%, which is why a rising dollar reads as falling liquidity. The third panel shows each central bank's assets in dollars so you can see which one moved the total.",
+      "Bitcoin is drawn on the left log axis (toggle the S&P 500 in the legend). Liquidity's rise from 2020 to a peak near $31 trillion in late 2021 and the drawdown through 2022 line up with the last crypto cycle; the second panel shows the year-over-year change, which is where turning points appear first. The relationship is loose week to week and has held better at the scale of a cycle. Grey bands are NBER recessions.",
     ],
   },
   {
@@ -1682,15 +1684,54 @@ export const CHARTS: ChartDef[] = [
   },
   {
     slug: "recession-risk",
-    title: "Recession Risk Composite",
+    title: "Macro Recession Risk",
     category: "Macro",
     scope: "global",
     description:
-      "A transparent 0–1 recession gauge averaging four public signals: yield-curve inversion, the Sahm rule, jobless claims and financial conditions.",
+      "A coincident 0–1 recession gauge from 1947: employment, national income and product, production and business, and the yield curve, weighted 1/1/1/0.2.",
+    explanation: [
+      "This gauge asks whether the US economy is in a recession now, not whether one is coming. It combines four categories of FRED data. Employment: job openings, quits, initial and continued jobless claims, and the 3-month average unemployment rate against its 24-month average. National income and product: real GDP, real GDI, real GNP, real GNI, real private investment, real imports and federal tax receipts, each as a year-over-year change. Production and business: industrial production, real manufacturing and trade sales, and business inventories, year over year. Interest rates: how far the 10y − 3m and 10y − 2y spreads are inverted (1 percentage point of inversion scores 1).",
+      "Every input except the yield curve is turned into a 0–1 score by the same rule. A reading at or below its 90th percentile across non-recession months scores 0, so ordinary expansion noise stays at zero, and a reading as bad as the median peak the input reached inside past NBER recessions scores 1. Each category is the average of the inputs that exist that month (job openings and quits start in 2000, business inventories in 1992), and the headline is a weighted average with employment, income and production at 1 and interest rates at 0.2. The curve gets a low weight because it inverts a year or more before recessions start and is usually positive again by the time they arrive. Quarterly national-accounts data and monthly releases carry forward for up to four months until the next print.",
+      "The result sits near 0 through expansions and peaked between about 0.5 and 1 in every recession since 1948 except the shallow 1990–91 one, which reached 0.36. In 2023 it rose to about 0.13, as real investment, imports and tax receipts fell year over year and the curve was deeply inverted, without a recession following. The calibration uses NBER's recession dates, which are only known in hindsight, so treat history as a fit rather than a forecast record. For signals that tend to move before a recession, see the leading recession signals chart. Grey bands are NBER recessions.",
+    ],
+  },
+  {
+    slug: "recession-risk-leading",
+    title: "Leading Recession Signals",
+    category: "Macro",
+    scope: "global",
+    description:
+      "A transparent 0–1 gauge of four early-warning signals: yield-curve inversion, the Sahm rule, jobless claims and financial conditions.",
     explanation: [
       "Each month gets four scores between 0 and 1, and the composite is their plain average. Yield curve: the share of the last 12 months in which the 10-year minus 3-month spread averaged below zero (12 inverted months = 1). Sahm rule: the 3-month average unemployment rate minus its lowest 3-month average of the prior 12 months, divided by 0.5, so the textbook trigger scores 1. Jobless claims: the month's average initial claims against their lowest monthly average of the past year, where a 20% rise scores 1. Financial conditions: the month's average Chicago Fed NFCI divided by 0.5, with anything looser than average (below zero) scoring 0. Scores are capped at 0 and 1, and a month appears only once all four inputs have reported, so the series starts in 1982 and ends a month or two behind.",
-      "The thresholds are round numbers chosen in advance, not fitted to past recessions, and the weights are equal. On revised data, and counting from the first recession month in FRED's USREC series, the composite crossed 0.5 about ten months before the 1990 recession, one month before 2001, two months before 2008, and only once the 2020 recession had begun, since a pandemic gives no warning. It also crossed 0.5 in August–September 2023 and from May 2024 to January 2025, when the inverted curve and the Sahm trigger lined up and no recession followed. Treat a high reading as conditions that have preceded recessions, not a forecast.",
-      "Expect it to be late or wrong around shocks and when a single input is distorted (the curve was inverted for two years with no recession). It uses revised data, so past readings look cleaner than they did in real time, especially the Sahm component. The second panel shows each component so you can see which one is driving the reading. Grey bands are NBER recessions.",
+      "This is a leading gauge, unlike the coincident macro recession risk: half its weight is on the yield curve and financial conditions, which deteriorate before output and jobs do. The thresholds are round numbers chosen in advance, not fitted to past recessions, and the weights are equal. On revised data, and counting from the first recession month in FRED's USREC series, it crossed 0.5 about ten months before the 1990 recession, one month before 2001, two months before 2008, and only once the 2020 recession had begun, since a pandemic gives no warning. It also crossed 0.5 in August–September 2023 and from May 2024 to January 2025, when the inverted curve and the Sahm trigger lined up and no recession followed. Treat a high reading as conditions that have preceded recessions, not a forecast.",
+      "Expect it to be early, late or wrong around shocks and when a single input is distorted (the curve was inverted for two years with no recession). It uses revised data, so past readings look cleaner than they did in real time, especially the Sahm component. The second panel shows each component so you can see which one is driving the reading. Grey bands are NBER recessions.",
+    ],
+  },
+  {
+    slug: "liquidity-risk",
+    title: "Liquidity Risk",
+    category: "Macro",
+    scope: "global",
+    description:
+      "A monthly 0–1 score of US liquidity conditions from the policy rate, Treasury yields, the dollar, the Fed's net liquidity and funding stress.",
+    explanation: [
+      "Five gauges of how tight money is, each scaled 0–1 between its loosest and tightest month since 2004. Policy rate: the effective fed funds rate. Yields: the 10-year Treasury yield. Dollar strength: the dollar index level. Central-bank liquidity: the year-over-year change in US net liquidity (Fed assets minus the Treasury General Account and reverse repo), inverted so that a shrinking balance of reserves scores high. Funding stress: the TED spread (3-month LIBOR over 3-month bills) until July 2021, when LIBOR was being retired, then SOFR minus the interest the Fed pays on reserves. The score is the average of the five, rescaled so its own history runs from 0 to 1.",
+      "Low readings are loose regimes and high readings tight ones; the reference lines split the range into very loose, loose, tight and very tight quarters. The history shows the policy cycle clearly: about 0.85–0.9 in 2006–07 with rates at 5.25%, under 0.1 by late 2008 once the Fed had cut to zero and started buying bonds, near 0.1–0.2 through the zero-rate years, about 0.55–0.6 in 2018–19 as rates rose and the balance sheet shrank, near 0 again by late 2020, and at its tightest in October 2023. It read about 0.89 in October 2026, with the 10-year yield's monthly average at its highest of the whole period and the dollar strong.",
+      "Every scale uses the whole 2004–2026 range, so a new extreme rescales past readings. Funding stress mostly shows the 2007–08 crisis and the March 2020 dash for cash, while the policy rate and yields drive most of the rest. Bitcoin is on the left log axis for comparison: crypto's big rallies have come from loose regimes, and 2022's bear market from the fastest move into a tight one. Grey bands are NBER recessions.",
+    ],
+  },
+  {
+    slug: "business-cycles",
+    title: "Business Cycle Indicator",
+    category: "Macro",
+    scope: "global",
+    description:
+      "(S&P 500 ÷ unemployment²) × fed funds rate × CPI inflation, divided by M2: one monthly line for where the US cycle stands.",
+    explanation: [
+      "Each month multiplies four readings of the cycle and divides by the money supply: the S&P 500's month-end close, divided by the square of the unemployment rate, times the effective fed funds rate, times CPI inflation over the past year (in percent), divided by M2 in billions of dollars. Late in an expansion stocks are high, unemployment is low, and the Fed has raised rates to fight inflation, so all four push the line up together. In a recession stocks fall, unemployment jumps (and is squared), and the Fed cuts, so the line collapses. Dividing by M2 takes out the decades of money growth that would otherwise make every new cycle look larger than the last.",
+      "The macro inputs are the latest figures published by the end of each month, so the current month uses the previous month's unemployment, fed funds and money supply. October 2025's CPI was never published because of the government shutdown, so there is no year-over-year inflation figure for October 2026 and September's carries forward. Peaks came in near 0.43 in early 1980, 0.46 in mid-2000 and 0.43 in early 2023; the 2006 peak was much lower (about 0.18) because inflation and rates were moderate. The lower panel shows the same product without the M2 division.",
+      "It is a description of the cycle's stage, not a timing tool: the line can stay high for years in a long expansion, and its sharpest falls come once a recession is already under way. Grey bands are NBER recessions.",
     ],
   },
   {

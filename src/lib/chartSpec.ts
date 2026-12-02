@@ -72,6 +72,7 @@ import { BTC_FAKE_OUTS, midtermElectionDays } from "../../scripts/lib/eventDates
 import type { ChartPageAsset } from "../components/chart-page/types";
 import type { CompositeRiskInput } from "../components/CompositeRiskChart";
 import { onchainRiskSpec, realizedPriceSpec, withRealizedPrice } from "./onchainSpec";
+import { riskDashboardSpec } from "./riskDashboardSpec";
 import type { StatTableColumn, StatTableRow, StatTileDef } from "../components/StatTable";
 import { priceRows, smaDistanceSpec, weeklyStreaksSpec } from "./weeklySpecs";
 import { benchmarkRatio, displayRows, flippeningSpec, runningRoiSpec } from "./returnSpecs";
@@ -840,18 +841,43 @@ export function chartSpec(slug: string, asset: ChartPageAsset): ChartSpec | null
     }
     case "short-term-bubble-risk": {
       const ta = loadTa(asset.id).rows;
-      return one({
-        kind: "metric",
-        props: {
-          points: taPoints(ta, (r) => r.bubble),
-          colorByValue: true,
-          height: 460,
-          thresholds: [
-            { value: 0.9, color: "rgba(222,107,90,0.7)", label: "frothy" },
-            { value: 0.1, color: "rgba(130,181,122,0.7)", label: "washed out" },
-          ],
-        },
-      });
+      const ratio = metricPoints(rows, (r) =>
+        r.sma20w && r.sma20w > 0 ? Number((r.close / r.sma20w).toFixed(4)) : null,
+      );
+      const last = ratio.at(-1);
+      return {
+        blocks: [
+          {
+            kind: "metric",
+            props: {
+              points: ratio,
+              color: "#e6a144",
+              height: 420,
+              thresholds: [
+                { value: 2, color: "rgba(222,107,90,0.85)", label: "2.0× bubble" },
+                { value: 1.4, color: "rgba(222,107,90,0.55)", label: "1.4× extended" },
+                { value: 1, color: "rgba(162,147,130,0.6)", label: "at the 20W SMA" },
+              ],
+            },
+          },
+          ...(last
+            ? [{ kind: "note" as const, props: { text: `Latest (${last.date}): price is ${last.value.toFixed(3)}× its 20-week SMA.` } }]
+            : []),
+          { kind: "heading", props: { text: "Extension percentile within the trailing four years (0–1)" } },
+          {
+            kind: "metric",
+            props: {
+              points: taPoints(ta, (r) => r.bubble),
+              colorByValue: true,
+              height: 280,
+              thresholds: [
+                { value: 0.9, color: "rgba(222,107,90,0.7)", label: "frothy" },
+                { value: 0.1, color: "rgba(130,181,122,0.7)", label: "washed out" },
+              ],
+            },
+          },
+        ],
+      };
     }
     case "roi-after-halving": {
       const eventRoi = loadEventRoi(asset.id);
@@ -1111,7 +1137,7 @@ export function chartSpec(slug: string, asset: ChartPageAsset): ChartSpec | null
     }
     // ---------------------------------------------------------------- global
     case "risk-dashboard":
-      return one({ kind: "asset-table", props: { assets: loadAssetsSummary().assets } });
+      return riskDashboardSpec();
     case "equity-risk-dashboard": {
       const assets = loadAssetsSummary().assets.filter((a) => a.class === "equity" || a.class === "index");
       const sorted = [...assets].sort(
@@ -1632,30 +1658,97 @@ export function chartSpec(slug: string, asset: ChartPageAsset): ChartSpec | null
       });
     }
     case "market-cap-logarithmic-regression": {
-      const agg = loadMcapAggregates().rows;
-      return one({
-        kind: "multi-series",
-        props: {
-          rightLog: true,
-          series: [
-            { label: "total mcap $B", color: "#e6a144", points: agg.map((r) => ({ date: r.date, value: r.total })) },
-            { label: "median fit", color: "#c9bba6", dashed: true, lineWidth: 1, points: agg.map((r) => ({ date: r.date, value: r.fair })) },
-            { label: "τ 0.15", color: "rgba(130,181,122,0.6)", lineWidth: 1, points: agg.map((r) => ({ date: r.date, value: r.fairLow })) },
-            { label: "τ 0.85", color: "rgba(222,107,90,0.6)", lineWidth: 1, points: agg.map((r) => ({ date: r.date, value: r.fairHigh })) },
-          ],
-        },
-      });
+      const { rows: agg, trend } = loadMcapAggregates();
+      const pre = trend?.proxy ?? [];
+      type TrendPoint = { date: string; fair: number; fairLow: number; fairHigh: number };
+      const pts = (pick: (r: TrendPoint) => number) => [
+        ...pre.map((r) => ({ date: r.date, value: pick(r) })),
+        ...agg.map((r) => ({ date: r.date, value: pick(r) })),
+      ];
+      const last = agg.at(-1);
+      return {
+        blocks: [
+          {
+            kind: "multi-series",
+            props: {
+              rightLog: true,
+              series: [
+                { label: "total mcap $B", color: "#e6a144", points: agg.map((r) => ({ date: r.date, value: r.total })) },
+                ...(pre.length
+                  ? [
+                      {
+                        label: "BTC mcap $B (stand-in before 2014)",
+                        color: "rgba(230,161,68,0.55)",
+                        lineWidth: 1,
+                        points: pre.map((r) => ({ date: r.date, value: r.total })),
+                      },
+                    ]
+                  : []),
+                { label: "trendline", color: "#c9bba6", dashed: true, lineWidth: 1, points: pts((r) => r.fair) },
+                { label: "15th pct band", color: "rgba(130,181,122,0.6)", lineWidth: 1, points: pts((r) => r.fairLow) },
+                { label: "85th pct band", color: "rgba(222,107,90,0.6)", lineWidth: 1, points: pts((r) => r.fairHigh) },
+              ],
+            },
+          },
+          ...(trend && last
+            ? [
+                {
+                  kind: "note" as const,
+                  props: {
+                    text: `Trendline: ln(total $B) = ${trend.a.toFixed(3)} + ${trend.b.toFixed(3)} × ln(days since ${trend.origin}), least squares on every day from ${trend.fitFrom}. Latest (${last.date}): total $${(last.total / 1000).toFixed(2)}T, trendline $${(last.fair / 1000).toFixed(2)}T.`,
+                  },
+                },
+              ]
+            : []),
+        ],
+      };
     }
     case "market-cap-vs-fair-value": {
-      const agg = loadMcapAggregates().rows;
-      return one({
-        kind: "metric",
-        props: {
-          points: agg.map((r) => ({ date: r.date, value: Number((r.total / r.fair).toFixed(3)) })),
-          height: 460,
-          thresholds: [{ value: 1, color: "rgba(162,147,130,0.5)", label: "on trend" }],
+      const { rows: agg, trend } = loadMcapAggregates();
+      const pre = trend?.proxy ?? [];
+      const ratioPts = [
+        ...pre.map((r) => ({ date: r.date, value: Number((r.total / r.fair).toFixed(3)) })),
+        ...agg.map((r) => ({ date: r.date, value: Number((r.total / r.fair).toFixed(3)) })),
+      ];
+      const riskPts = [
+        ...pre.map((r) => ({ date: r.date, value: r.trendRisk })),
+        ...agg.flatMap((r) => (r.trendRisk === undefined ? [] : [{ date: r.date, value: r.trendRisk }])),
+      ];
+      const last = agg.at(-1);
+      const blocks: Block[] = [
+        {
+          kind: "metric",
+          props: {
+            points: ratioPts,
+            height: 400,
+            thresholds: [{ value: 1, color: "rgba(162,147,130,0.5)", label: "on trend" }],
+          },
         },
-      });
+      ];
+      if (riskPts.length) {
+        blocks.push(
+          { kind: "heading", props: { text: "Trendline risk: ln(total ÷ trend) between its record low (0) and record high (1)" } },
+          {
+            kind: "metric",
+            props: {
+              points: riskPts,
+              colorByValue: true,
+              height: 280,
+              thresholds: [
+                { value: 0.8, color: "rgba(222,107,90,0.7)", label: "0.8" },
+                { value: 0.2, color: "rgba(130,181,122,0.7)", label: "0.2" },
+              ],
+            },
+          },
+        );
+      }
+      if (last && last.trendRisk !== undefined) {
+        blocks.push({
+          kind: "note",
+          props: { text: `Latest (${last.date}): ${(last.total / last.fair).toFixed(3)}× the trendline, risk ${last.trendRisk.toFixed(3)}.` },
+        });
+      }
+      return { blocks };
     }
     case "altcoin-market-capitalizations": {
       const agg = loadMcapAggregates().rows;

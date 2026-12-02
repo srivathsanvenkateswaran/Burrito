@@ -23,6 +23,14 @@ import {
   type Band,
   type Row,
 } from "./macro";
+import {
+  businessCycle,
+  coincidentRecessionRisk,
+  liquidityRisk,
+  LIQUIDITY_COMPONENTS,
+  RECESSION_CATEGORY_LABELS,
+  RECESSION_WEIGHTS,
+} from "./macroRisk";
 
 const GRID_GREY = "rgba(162,147,130,0.5)";
 const OVERLAY = "rgba(237,227,212,0.55)";
@@ -33,6 +41,15 @@ const note = (text: string): Block => ({ kind: "note", props: { text } });
 
 function hasFred(id: string): boolean {
   return fs.existsSync(path.join(process.cwd(), "data", "raw", "fred", `${id}.json`));
+}
+
+function hasCbta(id: string): boolean {
+  return fs.existsSync(path.join(process.cwd(), "data", "raw", "cbta", `${id}.json`));
+}
+
+/** data/raw/cbta/<id>.json (scripts/fetch-cbta.ts): central-bank total assets, local-currency billions, dated month-end. */
+function loadCbta(id: string): { rows: Row[] } {
+  return JSON.parse(fs.readFileSync(path.join(process.cwd(), "data", "raw", "cbta", `${id}.json`), "utf8"));
 }
 
 function bands(from: string): Band[] {
@@ -108,6 +125,58 @@ function targetRate(): Row[] | null {
   const upper = loadFred("fed-target-upper").rows;
   const old = hasFred("fed-target") ? loadFred("fed-target").rows.filter((r) => r.date < upper[0].date) : [];
   return [...old, ...upper];
+}
+
+/** FRED file ids (data/raw/fred/<id>.json) behind each coincident-recession component key. */
+const RECESSION_FRED: Record<string, string> = {
+  jolts: "jolts",
+  quits: "quits",
+  icsa: "icsa",
+  ccsa: "ccsa",
+  unrate: "unrate",
+  gdp: "real-gdp",
+  gdi: "real-gdi",
+  investment: "real-investment",
+  imports: "real-imports",
+  taxes: "fed-tax-receipts",
+  gnp: "real-gnp",
+  gni: "real-gni",
+  indpro: "indpro",
+  sales: "real-sales",
+  inventories: "business-inventories",
+  t10y3m: "t10y3m",
+  t10y2y: "t10y2y",
+};
+
+/** Coincident recession risk from whichever component files exist. */
+export function loadRecessionRisk() {
+  const series: Record<string, Row[]> = {};
+  for (const [key, id] of Object.entries(RECESSION_FRED)) if (hasFred(id)) series[key] = loadFred(id).rows;
+  return coincidentRecessionRisk(series, loadFred("usrec").rows);
+}
+
+/** Monthly liquidity risk (null when an input file is missing). */
+export function loadLiquidityRisk() {
+  const need = ["ffr", "dgs10", "tga", "on-rrp", "ted-spread", "sofr", "iorb"];
+  if (!need.every(hasFred)) return null;
+  const liq = netLiquidity({
+    fed: loadFedAssets().rows,
+    tga: loadFred("tga").rows,
+    rrp: loadFred("on-rrp").rows,
+    ecb: [],
+    boj: [],
+    usdPerEur: [],
+    jpyPerUsd: [],
+  });
+  return liquidityRisk({
+    ffr: loadFred("ffr").rows,
+    dgs10: loadFred("dgs10").rows,
+    dxy: closes(loadAssetDaily("dxy").rows),
+    netLiquidity: liq.map((r) => ({ date: r.date, value: r.us })),
+    ted: loadFred("ted-spread").rows,
+    sofr: loadFred("sofr").rows,
+    iorb: loadFred("iorb").rows,
+  });
 }
 
 export function macroSpec(slug: string): ChartSpec | null {
@@ -266,15 +335,22 @@ export function macroSpec(slug: string): ChartSpec | null {
       });
 
     case "global-net-liquidity": {
+      const fedRows = loadFedAssets().rows;
+      const withChina = hasCbta("pboc") && hasFred("cny-per-usd");
+      const withUk = hasCbta("boe") && hasFred("usd-per-gbp");
       const liq = netLiquidity({
-        fed: loadFedAssets().rows,
+        fed: fedRows,
         tga: loadFred("tga").rows,
         rrp: loadFred("on-rrp").rows,
         ecb: loadFred("ecb-assets").rows,
         boj: loadFred("boj-assets").rows,
         usdPerEur: loadFred("usd-per-eur").rows,
         jpyPerUsd: loadFred("jpy-per-usd").rows,
+        ...(withChina ? { pboc: loadCbta("pboc").rows, cnyPerUsd: loadFred("cny-per-usd").rows } : {}),
+        ...(withUk ? { boe: loadCbta("boe").rows, usdPerGbp: loadFred("usd-per-gbp").rows } : {}),
       });
+      const fedT = new Map(fedRows.map((r) => [r.date, Number((r.value / 1000).toFixed(3))]));
+      const bank = (k: "ecb" | "boj" | "pboc" | "boe") => liq.map((r) => ({ date: r.date, value: r[k] ?? null }));
       const start = liq[0]?.date ?? "";
       const global = liq.map((r) => ({ date: r.date, value: r.global }));
       const us = liq.map((r) => ({ date: r.date, value: r.us }));
@@ -311,10 +387,26 @@ export function macroSpec(slug: string): ChartSpec | null {
               bands: bands(start),
             },
           },
+          heading("Central-bank total assets in dollars, $ trillions"),
+          {
+            kind: "multi-series",
+            props: {
+              height: 300,
+              series: [
+                { label: "Fed", color: "#8ba7c9", lineWidth: 1, points: liq.map((r) => ({ date: r.date, value: fedT.get(r.date) ?? null })) },
+                { label: "ECB", color: "#82b57a", lineWidth: 1, points: bank("ecb") },
+                { label: "BoJ", color: "#b391bf", lineWidth: 1, points: bank("boj") },
+                ...(withChina ? [{ label: "PBoC", color: "#de6b5a", lineWidth: 1, points: bank("pboc") }] : []),
+                ...(withUk ? [{ label: "BoE", color: "#c9a06a", lineWidth: 1, points: bank("boe") }] : []),
+              ],
+            },
+          },
           ...(lastRow && peak?.global && lastRow.global
             ? [
                 note(
-                  `Latest (${lastRow.date}): global $${lastRow.global.toFixed(2)}T, US $${lastRow.us.toFixed(2)}T. ` +
+                  `Latest (${lastRow.date}): global $${lastRow.global.toFixed(2)}T, US $${lastRow.us.toFixed(2)}T` +
+                    `${lastRow.ecb != null ? `, ECB $${lastRow.ecb.toFixed(2)}T` : ""}${lastRow.boj != null ? `, BoJ $${lastRow.boj.toFixed(2)}T` : ""}` +
+                    `${lastRow.pboc != null ? `, PBoC $${lastRow.pboc.toFixed(2)}T` : ""}${lastRow.boe != null ? `, BoE $${lastRow.boe.toFixed(2)}T` : ""}. ` +
                     `The global measure peaked at $${peak.global.toFixed(2)}T on ${peak.date} and is ` +
                     `$${(peak.global - lastRow.global).toFixed(2)}T below that peak.`,
                 ),
@@ -405,6 +497,62 @@ export function macroSpec(slug: string): ChartSpec | null {
     }
 
     case "recession-risk": {
+      const { rows, calibration } = loadRecessionRisk();
+      const from = rows[0]?.date ?? "";
+      const pick = (k: "summary" | "employment" | "income" | "production" | "rates") =>
+        rows.map((r) => ({ date: r.date, value: r[k] }));
+      const spxLabel = "S&P 500 (log, left)";
+      const last = rows.at(-1);
+      const cats = ["employment", "income", "production", "rates"] as const;
+      const catColors = { employment: "#8ba7c9", income: "#e6a144", production: "#82b57a", rates: "#b391bf" };
+      const nCal = Object.values(calibration).filter(Boolean).length;
+      return {
+        blocks: [
+          heading("Coincident recession risk (0 = expansion, 1 = every category in recession territory)"),
+          {
+            kind: "multi-series",
+            props: {
+              leftLog: true,
+              series: [
+                { label: "recession risk", color: "#de6b5a", points: pick("summary") },
+                overlay(spxLabel, "#82b57a", monthly(spx(from))),
+              ],
+              thresholds: [{ value: 0.5, color: GRID_GREY, label: "0.5" }],
+              bands: bands(from),
+              defaultHidden: [spxLabel],
+            },
+          },
+          heading("Categories (each 0–1)"),
+          {
+            kind: "multi-series",
+            props: {
+              height: 340,
+              series: cats.map((c) => ({
+                label: `${RECESSION_CATEGORY_LABELS[c]} (weight ${RECESSION_WEIGHTS[c]})`,
+                color: catColors[c],
+                lineWidth: 1,
+                points: pick(c),
+              })),
+              bands: bands(from),
+              defaultHidden: [`${RECESSION_CATEGORY_LABELS.rates} (weight ${RECESSION_WEIGHTS.rates})`],
+            },
+          },
+          ...(last
+            ? [
+                note(
+                  `Latest (${last.date.slice(0, 7)}): ${last.summary.toFixed(3)} — ` +
+                    cats
+                      .map((c) => `${RECESSION_CATEGORY_LABELS[c]} ${last[c] === null ? "n/a" : last[c]!.toFixed(3)}`)
+                      .join(", ") +
+                    `. ${nCal} components; quarterly and monthly inputs carry forward up to four months until the next release.`,
+                ),
+              ]
+            : []),
+        ],
+      };
+    }
+
+    case "recession-risk-leading": {
       const risk = recessionRisk({
         t10y3m: loadFred("t10y3m").rows,
         unrate: loadFred("unrate").rows,
@@ -449,6 +597,101 @@ export function macroSpec(slug: string): ChartSpec | null {
                     `Sahm ${last.sahm.toFixed(2)}, claims ${last.claims.toFixed(2)}, NFCI ${last.nfci.toFixed(2)}.`,
                 ),
               ]
+            : []),
+        ],
+      };
+    }
+
+    case "liquidity-risk": {
+      const rows = loadLiquidityRisk();
+      if (!rows || rows.length === 0) return one(note("Liquidity risk inputs have not been fetched yet."));
+      const from = rows[0].date;
+      const btcLabel = "BTC/USD (log, left)";
+      const spxLabel = "S&P 500 (log, left)";
+      const last = rows.at(-1)!;
+      const colors = ["#e6a144", "#8ba7c9", "#82b57a", "#b391bf", "#de6b5a"];
+      return {
+        blocks: [
+          heading("Liquidity risk (0 = loosest, 1 = tightest since 2004)"),
+          {
+            kind: "multi-series",
+            props: {
+              leftLog: true,
+              series: [
+                { label: "liquidity risk", color: "#e6a144", points: rows.map((r) => ({ date: r.date, value: r.risk })) },
+                overlay(btcLabel, OVERLAY, monthly(btc(from))),
+                overlay(spxLabel, "#82b57a", monthly(spx(from))),
+              ],
+              thresholds: [
+                { value: 0.75, color: "rgba(222,107,90,0.6)", label: "very tight" },
+                { value: 0.5, color: GRID_GREY, label: "tight" },
+                { value: 0.25, color: "rgba(130,181,122,0.6)", label: "loose" },
+              ],
+              bands: bands(from),
+              defaultHidden: [spxLabel],
+            },
+          },
+          heading("Components (each 0–1 across the period)"),
+          {
+            kind: "multi-series",
+            props: {
+              height: 320,
+              series: LIQUIDITY_COMPONENTS.map((c, i) => ({
+                label: c.label,
+                color: colors[i],
+                lineWidth: 1,
+                points: rows.map((r) => ({ date: r.date, value: r.components[c.key] })),
+              })),
+              bands: bands(from),
+            },
+          },
+          note(
+            `Latest (${last.date.slice(0, 7)}): ${last.risk.toFixed(3)} — ` +
+              LIQUIDITY_COMPONENTS.map((c) => `${c.label} ${last.components[c.key].toFixed(2)}`).join(", ") +
+              ".",
+          ),
+        ],
+      };
+    }
+
+    case "business-cycles": {
+      const rows = businessCycle({
+        spx: closes(loadAssetDaily("spx").rows),
+        unrate: loadFred("unrate").rows,
+        ffr: loadFred("ffr").rows,
+        cpi: loadFred("cpi").rows,
+        m2: loadFred("m2").rows,
+      });
+      const from = rows[0]?.date ?? "";
+      const last = rows.at(-1);
+      const spxLabel = "S&P 500 (log, left)";
+      return {
+        blocks: [
+          heading("(S&P 500 ÷ unemployment²) × fed funds × CPI YoY ÷ M2"),
+          {
+            kind: "multi-series",
+            props: {
+              leftLog: true,
+              series: [
+                { label: "business cycle ÷ M2", color: "#e6a144", points: rows.map((r) => ({ date: r.date, value: r.value })) },
+                overlay(spxLabel, "#82b57a", monthly(spx(from))),
+              ],
+              bands: bands(from),
+              defaultHidden: [spxLabel],
+            },
+          },
+          heading("Without the M2 division"),
+          {
+            kind: "multi-series",
+            props: {
+              height: 300,
+              series: [{ label: "(SPX ÷ UNRATE²) × FEDFUNDS × CPI YoY", color: "#8ba7c9", points: rows.map((r) => ({ date: r.date, value: r.raw })) }],
+              bands: bands(from),
+              showLegend: false,
+            },
+          },
+          ...(last
+            ? [note(`Latest (${last.date.slice(0, 7)}, S&P 500 month-end close with the latest published macro inputs): ${last.value.toFixed(3)} (${last.raw.toFixed(0)} before dividing by M2).`)]
             : []),
         ],
       };

@@ -149,13 +149,13 @@ const INPUT_COLORS: Record<string, string> = {
   puell: "#82b57a",
   mctc: "#b391bf",
   fees: "#de6b5a",
-  nupl: "#7fb5a8",
-  rctc: "#c9a06a",
 };
+
+const fmtBound = (v: number) => (Math.abs(v) >= 10 ? v.toFixed(1) : Math.abs(v) >= 0.1 ? v.toFixed(3) : v.toPrecision(2));
 
 export function onchainRiskSpec(): ChartSpec {
   const { inputs, rows } = loadOnchainRisk();
-  const r = rows.filter((x) => x.date >= "2012-01-01");
+  const r = rows.filter((x) => x.date >= "2011-01-01");
   const round3 = (v: unknown) => (typeof v === "number" ? Number(v.toFixed(3)) : null);
   const series: CompositeRiskInput[] = inputs.map((inp) => ({
     key: inp.key,
@@ -164,6 +164,13 @@ export function onchainRiskSpec(): ChartSpec {
     defaultOn: inp.default,
     values: r.map((x) => round3(x[inp.key])),
   }));
+  const hasPct = r.some((x) => typeof x.riskPct === "number");
+  const bandText = inputs
+    .map((i) => {
+      const cur = i.bands?.at(-1);
+      return `${i.label} = ${i.transform}${cur ? `, current band ${fmtBound(cur.lower)}–${fmtBound(cur.upper)}` : ""}`;
+    })
+    .join("; ");
   return {
     blocks: [
       {
@@ -179,14 +186,28 @@ export function onchainRiskSpec(): ChartSpec {
           ],
         },
       },
-      {
-        kind: "note",
-        props: {
-          text: `Inputs (each an expanding-window percentile, no look-ahead): ${inputs
-            .map((i) => `${i.label} = ${i.transform}${i.default ? "" : " (off by default)"}`)
-            .join("; ")}.`,
-        },
-      },
+      { kind: "note", props: { text: `Inputs, each scaled between its cycle floor and ceiling and clipped to 0–1: ${bandText}.` } },
+      ...(hasPct
+        ? ([
+            { kind: "heading", props: { text: "Cycle-band composite vs. the look-ahead-free percentile version" } },
+            {
+              kind: "multi-series",
+              props: {
+                height: 300,
+                series: [
+                  { label: "cycle-band composite (default)", color: "#ede3d4", points: r.map((x) => ({ date: x.date, value: round3(x.risk) })) },
+                  {
+                    label: "expanding-percentile composite",
+                    color: "#8ba7c9",
+                    lineWidth: 1,
+                    points: r.map((x) => ({ date: x.date, value: round3(x.riskPct) })),
+                  },
+                ],
+                thresholds: [{ value: 0.1, color: "rgba(130,181,122,0.7)", label: "0.1" }],
+              },
+            },
+          ] as ChartSpec["blocks"])
+        : []),
     ],
   };
 }
