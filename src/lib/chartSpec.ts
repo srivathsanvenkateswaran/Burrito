@@ -48,6 +48,7 @@ import {
   metricPoints,
   taPoints,
   type AssetSummary,
+  type McapAggRow,
 } from "./data";
 import type { ChartMarker, SeriesDef } from "../components/MultiSeriesChart";
 import type { MetricPoint } from "../components/MetricChart";
@@ -74,6 +75,8 @@ export interface MultiSeriesProps {
   leftLog?: boolean;
   height?: number;
   showLegend?: boolean;
+  /** Legend becomes toggle buttons; these labels start hidden. */
+  defaultHidden?: string[];
 }
 
 export interface MetricProps {
@@ -1323,12 +1326,32 @@ export function chartSpec(slug: string, asset: ChartPageAsset): ChartSpec | null
     }
     case "dominance": {
       const agg = loadMcapAggregates().rows;
+      const pts = (pick: (r: McapAggRow) => number | null | undefined) =>
+        agg.map((r) => ({ date: r.date, value: pick(r) ?? null }));
       return one({
         kind: "multi-series",
         props: {
+          defaultHidden: ["USDT dominance %", "stablecoin dominance %"],
           series: [
-            { label: "BTC dominance %", color: "#e6a144", points: agg.map((r) => ({ date: r.date, value: r.btcDom })) },
-            { label: "ETH dominance %", color: "#8ba7c9", points: agg.map((r) => ({ date: r.date, value: r.ethDom })) },
+            { label: "BTC dominance %", color: "#e6a144", points: pts((r) => r.btcDom) },
+            { label: "BTC dominance ex-stablecoins %", color: "#de6b5a", lineWidth: 1, points: pts((r) => r.btcDomExStables) },
+            { label: "ETH dominance %", color: "#8ba7c9", points: pts((r) => r.ethDom) },
+            { label: "USDT dominance %", color: "#82b57a", points: pts((r) => r.usdtDom) },
+            { label: "stablecoin dominance %", color: "#b391bf", points: pts((r) => r.stableDom) },
+          ],
+        },
+      });
+    }
+    case "btc-usdt-dominance": {
+      // USDT's early caps are a rounding error of the market (<0.005% before Feb 2015)
+      const agg = loadMcapAggregates().rows.filter((r) => r.date >= "2015-02-01" && r.btcUsdtDom != null);
+      return one({
+        kind: "multi-series",
+        props: {
+          rightLog: true,
+          series: [
+            { label: "BTC price ÷ USDT dominance", color: "#e6a144", points: agg.map((r) => ({ date: r.date, value: r.btcUsdtDom ?? null })) },
+            { label: "USDT dominance % (left)", color: "#82b57a", lineWidth: 1, scale: "left", points: agg.map((r) => ({ date: r.date, value: r.usdtDom ?? null })) },
           ],
         },
       });
@@ -1361,7 +1384,8 @@ export function chartSpec(slug: string, asset: ChartPageAsset): ChartSpec | null
     }
     case "altcoin-market-capitalizations": {
       const agg = loadMcapAggregates().rows;
-      return one({
+      const blocks: Block[] = [];
+      blocks.push({
         kind: "multi-series",
         props: {
           rightLog: true,
@@ -1371,6 +1395,58 @@ export function chartSpec(slug: string, asset: ChartPageAsset): ChartSpec | null
           ],
         },
       });
+      const ratios = agg.filter((r) => r.date >= "2017-01-01");
+      const at = (pick: (r: McapAggRow) => number | null | undefined) =>
+        ratios.map((r) => ({ date: r.date, value: pick(r) ?? null }));
+      blocks.push({ kind: "heading", props: { text: "ratios to Bitcoin's market cap" } });
+      blocks.push({
+        kind: "multi-series",
+        props: {
+          rightLog: true,
+          defaultHidden: ["alts incl. USDC ÷ BTC"],
+          series: [
+            { label: "alts ÷ BTC (ex-stablecoins)", color: "#8ba7c9", points: at((r) => r.altBtc) },
+            { label: "alts incl. USDC ÷ BTC", color: "#7fb5a8", points: at((r) => r.altBtcUsdc) },
+            { label: "ETH ÷ BTC market cap", color: "#b391bf", points: at((r) => r.ethBtc) },
+          ],
+        },
+      });
+      return { blocks };
+    }
+    case "stablecoin-market-cap": {
+      const agg = loadMcapAggregates().rows.filter((r) => r.date >= "2017-01-01");
+      const pts = (pick: (r: McapAggRow) => number | null | undefined, from = "2017-01-01") =>
+        agg.filter((r) => r.date >= from).map((r) => ({ date: r.date, value: pick(r) ?? null }));
+      // before 2019 the total was a few $B, so its % changes run to hundreds and swamp the scale
+      const chgFrom = "2019-01-01";
+      return {
+        blocks: [
+          {
+            kind: "multi-series",
+            props: {
+              defaultHidden: [],
+              series: [
+                { label: "all stablecoins ($B)", color: "#e6a144", type: "area", points: pts((r) => r.stables) },
+                { label: "USDT ($B)", color: "#82b57a", lineWidth: 1, points: pts((r) => r.usdt) },
+                { label: "USDC ($B)", color: "#8ba7c9", lineWidth: 1, points: pts((r) => r.usdc) },
+              ],
+            },
+          },
+          { kind: "heading", props: { text: "change in total stablecoin market cap, %" } },
+          {
+            kind: "multi-series",
+            props: {
+              height: 260,
+              defaultHidden: [],
+              series: [
+                { label: "30d change %", color: "#8ba7c9", lineWidth: 1, points: pts((r) => r.stablesChg30d, chgFrom) },
+                { label: "90d change %", color: "#e6a144", lineWidth: 1, points: pts((r) => r.stablesChg90d, chgFrom) },
+              ],
+              thresholds: [{ value: 0, color: "rgba(162,147,130,0.5)", label: "0" }],
+            },
+          },
+        ],
+      };
     }
     case "ssr": {
       const agg = loadMcapAggregates().rows.filter((r) => r.ssr !== null && r.date >= "2017-01-01");

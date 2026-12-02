@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useChartColors } from "./ThemeProvider";
 import { DateRangeBar, ExpandButton } from "./ChartControls";
 import {
@@ -48,6 +48,11 @@ interface Props {
   leftLog?: boolean;
   height?: number;
   showLegend?: boolean;
+  /**
+   * Makes the legend a row of toggle buttons; the labels listed start hidden.
+   * Pass [] for toggles with everything visible. Omit for a static legend.
+   */
+  defaultHidden?: string[];
 }
 
 function ts(date: string): UTCTimestamp {
@@ -62,16 +67,20 @@ export default function MultiSeriesChart({
   leftLog = false,
   height = 460,
   showLegend = true,
+  defaultHidden,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const cc = useChartColors();
+  const toggleable = defaultHidden !== undefined;
+  const [hidden, setHidden] = useState<string[]>(defaultHidden ?? []);
 
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
 
-    const hasLeft = series.some((s) => s.scale === "left");
+    const visible = series.filter((s) => !hidden.includes(s.label));
+    const hasLeft = visible.some((s) => s.scale === "left");
     const chart = createChart(container, {
       autoSize: true,
       layout: {
@@ -100,7 +109,7 @@ export default function MultiSeriesChart({
     });
 
     let firstSeries: ISeriesApi<"Line" | "Histogram" | "Area"> | null = null;
-    series.forEach((def, idx) => {
+    visible.forEach((def, idx) => {
       const common = {
         priceLineVisible: false,
         lastValueVisible: false,
@@ -164,7 +173,10 @@ export default function MultiSeriesChart({
       chart.remove();
       chartRef.current = null;
     };
-  }, [series, markers, thresholds, rightLog, leftLog, cc]);
+  }, [series, markers, thresholds, rightLog, leftLog, hidden, cc]);
+
+  const toggle = (label: string) =>
+    setHidden((h) => (h.includes(label) ? h.filter((l) => l !== label) : [...h, label]));
 
   const dates = series.flatMap((s) => [s.points[0]?.date, s.points.at(-1)?.date]).filter(Boolean) as string[];
   const minDate = dates.length ? dates.reduce((a, b) => (a < b ? a : b)) : "";
@@ -177,6 +189,28 @@ export default function MultiSeriesChart({
     >
       <div className="flex flex-wrap items-center gap-3 border-b border-line/70 px-4 py-2.5">
         {showLegend &&
+          toggleable &&
+          series.map((s) => {
+            const active = !hidden.includes(s.label);
+            return (
+              <button
+                key={s.label}
+                onClick={() => toggle(s.label)}
+                aria-pressed={active}
+                className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors ${
+                  active ? "border-faint/60 text-fg" : "border-line text-faint hover:border-faint/60"
+                }`}
+              >
+                <span
+                  className="inline-block h-2 w-2 rounded-full"
+                  style={{ backgroundColor: s.color, opacity: active ? 1 : 0.35 }}
+                />
+                {s.label}
+              </button>
+            );
+          })}
+        {showLegend &&
+          !toggleable &&
           series.map((s) => (
             <span key={s.label} className="flex items-center gap-1.5 text-xs text-muted">
               <span
