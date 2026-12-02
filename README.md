@@ -97,6 +97,21 @@ non-US IP. The `backfill-equities.yml` GitHub Actions workflow (manual trigger) 
 same script from a US-based runner and commits full listing history; see
 [docs/data-pipeline.md](docs/data-pipeline.md) for the fallback chain.
 
+### Ask AI (local, free)
+
+Every chart page has an **Ask AI** button that answers questions about the chart with
+Burrito's own numbers. Because the site is static, it runs on your machine: install the
+[opencode](https://opencode.ai) CLI (`curl -fsSL https://opencode.ai/install | bash`), then
+
+```bash
+npm run ai        # starts the bridge on http://127.0.0.1:7878
+```
+
+The bridge sends your question plus a compact digest of the chart's data to one of
+opencode's free models, through a read-only agent (`.opencode/agent/burrito-analyst.md`)
+that can look up anything else in `data/` and `docs/`. No API key needed. Your question and
+the chart digest go to the free model's provider. Details: [docs/ask-ai.md](docs/ask-ai.md).
+
 ## Deploying
 
 The site is a Next.js static export (`output: "export"`) served straight from Cloudflare

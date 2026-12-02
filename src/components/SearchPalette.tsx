@@ -24,6 +24,7 @@ const PAGE_ENTRIES: Entry[] = [
   { href: "/docs/risk-metric", title: "Risk Metric Methodology", category: "Docs", description: "How the 0–1 risk score and quantile regression fan work." },
   { href: "/docs/data-pipeline", title: "Data Sources & Pipeline", category: "Docs", description: "Where every number comes from; the self-updating loop." },
   { href: "/docs/snapshot", title: "Market Snapshot", category: "Docs", description: "Today's readings, regenerated daily." },
+  { href: "/docs/ask-ai", title: "Ask AI", category: "Docs", description: "Ask questions about any chart, run locally with a free model." },
   { href: "/docs/faq", title: "FAQ", category: "Docs", description: "Why numbers differ, update cadence, licensing." },
 ];
 
