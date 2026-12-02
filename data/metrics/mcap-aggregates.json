@@ -1,5 +1,5 @@
 {
-"updatedAt": "2026-12-02T13:50:38.291Z",
+"updatedAt": "2026-12-02T14:25:32.526Z",
 "rows": [
 {"date":"2014-01-01","total":9.767,"btcDom":94.02,"ethDom":0,"alt":0.584,"altExEthStables":0.584,"ssr":null,"stables":0,"usdt":null,"usdc":null,"stablesChg30d":null,"stablesChg90d":null,"stableDom":0,"usdtDom":null,"btcDomExStables":94.02,"btcUsdtDom":null,"altBtc":0.0636,"altBtcUsdc":null,"ethBtc":null,"fair":3.2,"fairLow":0.2,"fairHigh":5.4},
 {"date":"2014-01-02","total":10.203,"btcDom":93.92,"ethDom":0,"alt":0.62,"altExEthStables":0.62,"ssr":null,"stables":0,"usdt":null,"usdc":null,"stablesChg30d":null,"stablesChg90d":null,"stableDom":0,"usdtDom":null,"btcDomExStables":93.92,"btcUsdtDom":null,"altBtc":0.0647,"altBtcUsdc":null,"ethBtc":null,"fair":3.2,"fairLow":0.2,"fairHigh":5.4},
