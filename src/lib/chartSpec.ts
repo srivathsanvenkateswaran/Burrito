@@ -59,6 +59,8 @@ import type { YearSeries } from "../components/YtdRoiChart";
 import type { PeriodReturn } from "../components/PeriodHeatmap";
 import type { BarSeries } from "../components/CategoryBars";
 import type { ChartPageAsset } from "../components/chart-page/types";
+import type { CompositeRiskInput } from "../components/CompositeRiskChart";
+import { onchainRiskSpec, realizedPriceSpec, withRealizedPrice } from "./onchainSpec";
 
 export interface Threshold {
   value: number;
@@ -92,6 +94,14 @@ export interface RiskColoredProps {
   points: RiskPricePoint[];
   legendText?: string;
   gradientCss?: string;
+}
+
+export interface CompositeRiskProps {
+  dates: string[];
+  price: (number | null)[];
+  inputs: CompositeRiskInput[];
+  thresholds?: Threshold[];
+  priceLabel?: string;
 }
 
 export interface DaysAxisProps {
@@ -149,6 +159,7 @@ export type Block =
   | { kind: "metric"; props: MetricProps }
   | { kind: "price"; props: PriceProps }
   | { kind: "risk-colored"; props: RiskColoredProps }
+  | { kind: "composite-risk"; props: CompositeRiskProps }
   | { kind: "days-axis"; props: DaysAxisProps }
   | { kind: "milestone"; props: MilestoneProps }
   | { kind: "ytd-roi"; props: YtdRoiProps }
@@ -269,7 +280,7 @@ function sma(points: { date: string; value: number | null }[], window: number) {
  */
 export function priceSpec(assetId: string, symbol: string): ChartSpec {
   if (hasMetrics(assetId)) {
-    return one({ kind: "price", props: { rows: loadMetrics(assetId).rows } });
+    return one({ kind: "price", props: { rows: withRealizedPrice(assetId, loadMetrics(assetId).rows) } });
   }
   const { rows } = loadAssetDaily(assetId);
   return one({
@@ -297,7 +308,7 @@ export function chartSpec(slug: string, asset: ChartPageAsset): ChartSpec | null
   const { rows } = hasMetrics(asset.id) ? loadMetrics(asset.id) : { rows: [] };
   switch (slug) {
     case "price":
-      return one({ kind: "price", props: { rows } });
+      return one({ kind: "price", props: { rows: withRealizedPrice(asset.id, rows) } });
     case "volume": {
       const daily = loadAssetDaily(asset.id).rows;
       const vol = daily.map((r) => ({ date: r.date, value: r.volumeUsd ?? r.volume ?? null }));
@@ -1018,6 +1029,10 @@ export function chartSpec(slug: string, asset: ChartPageAsset): ChartSpec | null
           thresholds: [{ value: 1, color: "rgba(162,147,130,0.5)", label: "1× (bottom)" }],
         },
       });
+    case "realized-price":
+      return realizedPriceSpec();
+    case "onchain-risk":
+      return onchainRiskSpec();
     case "mvrv": {
       const oc = loadOnchainBtc().rows;
       return one({

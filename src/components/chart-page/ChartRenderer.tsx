@@ -10,6 +10,7 @@ import { useEffect, useState } from "react";
 import type { Block, ChartSpec } from "@/lib/chartSpec";
 import ChartCard from "@/components/ChartCard";
 import CategoryBars from "@/components/CategoryBars";
+import CompositeRiskChart from "@/components/CompositeRiskChart";
 import CorrelationMatrix from "@/components/CorrelationMatrix";
 import CryptoHeatmap from "@/components/CryptoHeatmap";
 import DaysAxisChart from "@/components/DaysAxisChart";
@@ -34,6 +35,8 @@ function renderBlock(block: Block) {
       return <PriceChart {...block.props} />;
     case "risk-colored":
       return <RiskColoredPrice {...block.props} />;
+    case "composite-risk":
+      return <CompositeRiskChart {...block.props} />;
     case "days-axis":
       return <DaysAxisChart {...block.props} />;
     case "milestone":
