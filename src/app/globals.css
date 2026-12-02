@@ -185,6 +185,13 @@ body {
   font-size: 0.85rem;
   margin: 1rem 0;
 }
+/* wide reference tables scroll inside the article instead of widening the page */
+@media (max-width: 640px) {
+  .docs-prose table {
+    display: block;
+    overflow-x: auto;
+  }
+}
 .docs-prose th {
   text-align: left;
   font-family: var(--font-mono);

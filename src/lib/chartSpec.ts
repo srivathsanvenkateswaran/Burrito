@@ -944,7 +944,12 @@ export function chartSpec(slug: string, asset: ChartPageAsset): ChartSpec | null
         props: { ...study, lastDate: file.updatedThrough, symbol: asset.symbol },
       });
     }
-    case "cycles-deviation":
+    case "cycles-deviation": {
+      const deviation = loadEventRoi(asset.id).deviation;
+      if (deviation.length === 0)
+        return note(
+          `${asset.symbol} has no completed cycle before the current one in this history, so there is no prior-cycle average to measure against yet.`,
+        );
       return one({
         kind: "days-axis",
         props: {
@@ -952,23 +957,29 @@ export function chartSpec(slug: string, asset: ChartPageAsset): ChartSpec | null
             {
               label: "current cycle vs. prior-cycle average",
               color: "#e6a144",
-              points: loadEventRoi(asset.id).deviation.map((p) => ({ day: p.day, value: p.pct })),
+              points: deviation.map((p) => ({ day: p.day, value: p.pct })),
             },
           ],
           thresholds: [{ value: 0, color: "rgba(162,147,130,0.5)", label: "on trend" }],
         },
       });
+    }
     case "roi-bands": {
       const bands = loadRoiBands(asset.id);
       const dates = rows.map((r) => r.date);
       const colors = ["#82b57a", "#8ba7c9", "#e6a144", "#de6b5a"];
+      // a multiple the asset has never reached in any window (100× for most stocks) draws nothing
+      const reached = bands
+        .map((b, i) => ({ b, color: colors[i % colors.length] }))
+        .filter(({ b }) => b.days.some((d) => d !== null));
+      if (reached.length === 0) return note(`${asset.symbol} has not yet reached any of the tracked multiples.`);
       return one({
         kind: "multi-series",
         props: {
           rightLog: true,
-          series: bands.map((b, i) => ({
+          series: reached.map(({ b, color }) => ({
             label: `days to ${b.multiple}×`,
-            color: colors[i % colors.length],
+            color,
             lineWidth: 1,
             points: dates.map((date, j) => ({ date, value: b.days[j] })),
           })),
@@ -1023,7 +1034,7 @@ export function chartSpec(slug: string, asset: ChartPageAsset): ChartSpec | null
       // hardcoding BTC's cutoff date.
       const firstIdx = taAll.findIndex((r) => r.stUp !== null || r.stDown !== null);
       const ta = firstIdx === -1 ? taAll : taAll.slice(firstIdx);
-      return one({
+      const chart: Block = {
         kind: "multi-series",
         props: {
           rightLog: true,
@@ -1033,7 +1044,20 @@ export function chartSpec(slug: string, asset: ChartPageAsset): ChartSpec | null
             { label: "downtrend stop", color: "#de6b5a", lineWidth: 1, points: ta.map((r) => ({ date: r.date, value: r.stDown })) },
           ],
         },
-      });
+      };
+      if (firstIdx !== -1) return one(chart);
+      // close-only history (high == low on every bar): no range, so no stops
+      return {
+        blocks: [
+          {
+            kind: "note",
+            props: {
+              text: `${asset.symbol}'s history here is daily closes only, with no highs or lows, so the supertrend stops (built on the daily range) cannot be drawn; only the close is shown.`,
+            },
+          },
+          chart,
+        ],
+      };
     }
     case "stablecoin-supply": {
       const { rows: supplyRows } = loadSupply(asset.id);

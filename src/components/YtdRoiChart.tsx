@@ -277,11 +277,11 @@ export default function YtdRoiChart({
     >
       <div className="flex flex-wrap items-center gap-3 border-b border-line/70 px-4 py-3">
         {presetGroups.map(({ name, presets }) => (
-          <div key={name} className="flex items-center gap-1.5">
+          <div key={name} className="flex min-w-0 flex-wrap items-center gap-1.5">
             <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-faint">
               {name}
             </span>
-            <div className="flex gap-0.5 rounded-md bg-ink p-0.5">
+            <div className="flex flex-wrap gap-0.5 rounded-md bg-ink p-0.5">
               {presets.map(({ label, pick }) => {
                 const active = sameSet(selected, pick(pickable));
                 return (

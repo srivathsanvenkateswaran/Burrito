@@ -48,7 +48,9 @@ function resolveWikilinks(md: string): string {
 }
 
 export function renderDoc(slug: string): { title: string; html: string } | null {
-  const file = path.join(docsDir, `${slug || "index"}.md`);
+  let file = path.join(docsDir, `${slug || "index"}.md`);
+  // /docs/charts → docs/charts/index.md
+  if (!fs.existsSync(file) && slug) file = path.join(docsDir, slug, "index.md");
   if (!fs.existsSync(file)) return null;
   const { meta, body } = parseFrontmatter(fs.readFileSync(file, "utf8"));
   const html = marked.parse(resolveWikilinks(body), { async: false }) as string;
