@@ -5,7 +5,7 @@ tags: [burrito, charts, macro]
 
 # Macro Charts
 
-21 charts. Part of the [[charts/index|chart reference]].
+24 charts. Part of the [[charts/index|chart reference]].
 
 ## Inflation YoY
 
@@ -65,13 +65,13 @@ Net-liquidity thinking (balance sheet minus RRP and the Treasury's account) is w
 
 ## Global Net Liquidity
 
-*Fed balance sheet minus the Treasury General Account and reverse repo, plus ECB and BoJ assets in dollars, against Bitcoin.*
+*Fed balance sheet minus the Treasury General Account and reverse repo, plus the ECB, BoJ, People's Bank of China and Bank of England balance sheets in dollars, against Bitcoin.*
 
-US net liquidity is the Fed's total assets (WALCL) minus the Treasury General Account (WTREGEN, the government's cash at the Fed) minus the overnight reverse repo facility (RRPONTSYD). Money sitting in the TGA or parked at the RRP is on the Fed's balance sheet but is not available to markets, so subtracting both gives a better read of the reserves actually circulating than the balance sheet alone. The global line adds the Eurosystem's total assets (ECBASSETSW) and the Bank of Japan's (JPNASSETS), converted to dollars at the daily EUR/USD and USD/JPY rates.
+US net liquidity is the Fed's total assets (WALCL) minus the Treasury General Account (WTREGEN, the government's cash at the Fed) minus the overnight reverse repo facility (RRPONTSYD). Money sitting in the TGA or parked at the RRP is on the Fed's balance sheet but is not available to markets, so subtracting both gives a better read of the reserves actually circulating than the balance sheet alone. The global line adds the total assets of the Eurosystem (ECBASSETSW), the Bank of Japan (JPNASSETS), the People's Bank of China and the Bank of England, each converted to dollars at the daily exchange rate. The Chinese and British balance sheets come from the Bank for International Settlements' central-bank total assets dataset, which publishes them monthly in local currency.
 
-Every input is taken as of the Fed's weekly Wednesday reporting date; the BoJ reports monthly and carries forward until its next print. Converting to dollars means currency moves change the global total even when no central bank does anything: a 10% drop in the yen shrinks the BoJ's contribution by about 10%. The People's Bank of China and the Bank of England are not on FRED and are left out, so this measure is smaller than broader global-liquidity series and its moves can differ from theirs.
+Every input is taken as of the Fed's weekly Wednesday reporting date. The BoJ, PBoC and BoE report monthly; each month's figure counts from the end of that month and carries forward until the next print, so the latest PBoC and BoE values are usually one to two months old. Converting to dollars means currency moves change the global total even when no central bank does anything: a 10% drop in the yen shrinks the BoJ's contribution by about 10%, which is why a rising dollar reads as falling liquidity. The third panel shows each central bank's assets in dollars so you can see which one moved the total.
 
-Bitcoin is drawn on the left log axis (toggle the S&P 500 in the legend). Liquidity's rise from 2020 to late 2021 and the drawdown through 2022 line up with the last crypto cycle; the second panel shows the year-over-year change, which is where turning points appear first. The relationship is loose week to week and has held better at the scale of a cycle. Grey bands are NBER recessions.
+Bitcoin is drawn on the left log axis (toggle the S&P 500 in the legend). Liquidity's rise from 2020 to a peak near $31 trillion in late 2021 and the drawdown through 2022 line up with the last crypto cycle; the second panel shows the year-over-year change, which is where turning points appear first. The relationship is loose week to week and has held better at the scale of a cycle. Grey bands are NBER recessions.
 
 [View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/global-net-liquidity)
 
@@ -203,17 +203,53 @@ FRED only distributes about the last three years of this index (from December 20
 
 [View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/high-yield-spread)
 
-## Recession Risk Composite
+## Macro Recession Risk
 
-*A transparent 0–1 recession gauge averaging four public signals: yield-curve inversion, the Sahm rule, jobless claims and financial conditions.*
+*A coincident 0–1 recession gauge from 1947: employment, national income and product, production and business, and the yield curve, weighted 1/1/1/0.2.*
+
+This gauge asks whether the US economy is in a recession now, not whether one is coming. It combines four categories of FRED data. Employment: job openings, quits, initial and continued jobless claims, and the 3-month average unemployment rate against its 24-month average. National income and product: real GDP, real GDI, real GNP, real GNI, real private investment, real imports and federal tax receipts, each as a year-over-year change. Production and business: industrial production, real manufacturing and trade sales, and business inventories, year over year. Interest rates: how far the 10y − 3m and 10y − 2y spreads are inverted (1 percentage point of inversion scores 1).
+
+Every input except the yield curve is turned into a 0–1 score by the same rule. A reading at or below its 90th percentile across non-recession months scores 0, so ordinary expansion noise stays at zero, and a reading as bad as the median peak the input reached inside past NBER recessions scores 1. Each category is the average of the inputs that exist that month (job openings and quits start in 2000, business inventories in 1992), and the headline is a weighted average with employment, income and production at 1 and interest rates at 0.2. The curve gets a low weight because it inverts a year or more before recessions start and is usually positive again by the time they arrive. Quarterly national-accounts data and monthly releases carry forward for up to four months until the next print.
+
+The result sits near 0 through expansions and peaked between about 0.5 and 1 in every recession since 1948 except the shallow 1990–91 one, which reached 0.36. In 2023 it rose to about 0.13, as real investment, imports and tax receipts fell year over year and the curve was deeply inverted, without a recession following. The calibration uses NBER's recession dates, which are only known in hindsight, so treat history as a fit rather than a forecast record. For signals that tend to move before a recession, see the leading recession signals chart. Grey bands are NBER recessions.
+
+[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/recession-risk)
+
+## Leading Recession Signals
+
+*A transparent 0–1 gauge of four early-warning signals: yield-curve inversion, the Sahm rule, jobless claims and financial conditions.*
 
 Each month gets four scores between 0 and 1, and the composite is their plain average. Yield curve: the share of the last 12 months in which the 10-year minus 3-month spread averaged below zero (12 inverted months = 1). Sahm rule: the 3-month average unemployment rate minus its lowest 3-month average of the prior 12 months, divided by 0.5, so the textbook trigger scores 1. Jobless claims: the month's average initial claims against their lowest monthly average of the past year, where a 20% rise scores 1. Financial conditions: the month's average Chicago Fed NFCI divided by 0.5, with anything looser than average (below zero) scoring 0. Scores are capped at 0 and 1, and a month appears only once all four inputs have reported, so the series starts in 1982 and ends a month or two behind.
 
-The thresholds are round numbers chosen in advance, not fitted to past recessions, and the weights are equal. On revised data, and counting from the first recession month in FRED's USREC series, the composite crossed 0.5 about ten months before the 1990 recession, one month before 2001, two months before 2008, and only once the 2020 recession had begun, since a pandemic gives no warning. It also crossed 0.5 in August–September 2023 and from May 2024 to January 2025, when the inverted curve and the Sahm trigger lined up and no recession followed. Treat a high reading as conditions that have preceded recessions, not a forecast.
+This is a leading gauge, unlike the coincident macro recession risk: half its weight is on the yield curve and financial conditions, which deteriorate before output and jobs do. The thresholds are round numbers chosen in advance, not fitted to past recessions, and the weights are equal. On revised data, and counting from the first recession month in FRED's USREC series, it crossed 0.5 about ten months before the 1990 recession, one month before 2001, two months before 2008, and only once the 2020 recession had begun, since a pandemic gives no warning. It also crossed 0.5 in August–September 2023 and from May 2024 to January 2025, when the inverted curve and the Sahm trigger lined up and no recession followed. Treat a high reading as conditions that have preceded recessions, not a forecast.
 
-Expect it to be late or wrong around shocks and when a single input is distorted (the curve was inverted for two years with no recession). It uses revised data, so past readings look cleaner than they did in real time, especially the Sahm component. The second panel shows each component so you can see which one is driving the reading. Grey bands are NBER recessions.
+Expect it to be early, late or wrong around shocks and when a single input is distorted (the curve was inverted for two years with no recession). It uses revised data, so past readings look cleaner than they did in real time, especially the Sahm component. The second panel shows each component so you can see which one is driving the reading. Grey bands are NBER recessions.
 
-[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/recession-risk)
+[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/recession-risk-leading)
+
+## Liquidity Risk
+
+*A monthly 0–1 score of US liquidity conditions from the policy rate, Treasury yields, the dollar, the Fed's net liquidity and funding stress.*
+
+Five gauges of how tight money is, each scaled 0–1 between its loosest and tightest month since 2004. Policy rate: the effective fed funds rate. Yields: the 10-year Treasury yield. Dollar strength: the dollar index level. Central-bank liquidity: the year-over-year change in US net liquidity (Fed assets minus the Treasury General Account and reverse repo), inverted so that a shrinking balance of reserves scores high. Funding stress: the TED spread (3-month LIBOR over 3-month bills) until July 2021, when LIBOR was being retired, then SOFR minus the interest the Fed pays on reserves. The score is the average of the five, rescaled so its own history runs from 0 to 1.
+
+Low readings are loose regimes and high readings tight ones; the reference lines split the range into very loose, loose, tight and very tight quarters. The history shows the policy cycle clearly: about 0.85–0.9 in 2006–07 with rates at 5.25%, under 0.1 by late 2008 once the Fed had cut to zero and started buying bonds, near 0.1–0.2 through the zero-rate years, about 0.55–0.6 in 2018–19 as rates rose and the balance sheet shrank, near 0 again by late 2020, and at its tightest in October 2023. It read about 0.89 in October 2026, with the 10-year yield's monthly average at its highest of the whole period and the dollar strong.
+
+Every scale uses the whole 2004–2026 range, so a new extreme rescales past readings. Funding stress mostly shows the 2007–08 crisis and the March 2020 dash for cash, while the policy rate and yields drive most of the rest. Bitcoin is on the left log axis for comparison: crypto's big rallies have come from loose regimes, and 2022's bear market from the fastest move into a tight one. Grey bands are NBER recessions.
+
+[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/liquidity-risk)
+
+## Business Cycle Indicator
+
+*(S&P 500 ÷ unemployment²) × fed funds rate × CPI inflation, divided by M2: one monthly line for where the US cycle stands.*
+
+Each month multiplies four readings of the cycle and divides by the money supply: the S&P 500's month-end close, divided by the square of the unemployment rate, times the effective fed funds rate, times CPI inflation over the past year (in percent), divided by M2 in billions of dollars. Late in an expansion stocks are high, unemployment is low, and the Fed has raised rates to fight inflation, so all four push the line up together. In a recession stocks fall, unemployment jumps (and is squared), and the Fed cuts, so the line collapses. Dividing by M2 takes out the decades of money growth that would otherwise make every new cycle look larger than the last.
+
+The macro inputs are the latest figures published by the end of each month, so the current month uses the previous month's unemployment, fed funds and money supply. October 2025's CPI was never published because of the government shutdown, so there is no year-over-year inflation figure for October 2026 and September's carries forward. Peaks came in near 0.43 in early 1980, 0.46 in mid-2000 and 0.43 in early 2023; the 2006 peak was much lower (about 0.18) because inflation and rates were moderate. The lower panel shows the same product without the M2 division.
+
+It is a description of the cycle's stage, not a timing tool: the line can stay high for years in a long expansion, and its sharpest falls come once a recession is already under way. Grey bands are NBER recessions.
+
+[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/business-cycles)
 
 ## Bear Markets & Quantitative Tightening
 

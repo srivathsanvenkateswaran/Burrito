@@ -33,11 +33,11 @@ Round numbers act as psychological support and resistance, and this chart makes 
 
 ## Days Since % Decline
 
-*A running counter of days since the last single-day drop of 5%, 10%, or 20%.*
+*Days since BTC last closed 10%, 20%, 25%, 30%, 40%, 50% or 60% below its running peak.*
 
-The counter rises by one each day and resets to zero whenever a daily drop of at least the chosen size (5%, 10%, 20%) occurs, with price shown behind it for context.
+Each counter tracks one drawdown size. It follows the highest daily close since its last reset, rises by one every calendar day, and drops to zero on the first close that sits the chosen percentage below that high. The high then resets to that day's close, so the counter only fires again after another full leg down of the same size from a new high, or from that low. Only daily closes count, so an intraday wick through the threshold that recovers by the close does not reset anything. Price is drawn behind the counters on a log scale; the 10%, 20% and 30% counters show first and the legend switches on the 25%, 40%, 50% and 60% ones.
 
-Long stretches without a big red day are a feature of maturing bull markets — and the counter's height going into a top measures how complacent the market had become. The declining frequency of 10%+ days across the years is also one of the cleanest views of Bitcoin's falling volatility.
+The smaller thresholds measure how long a trend has gone without a meaningful correction: a 10% counter in the hundreds of days is a market that has climbed without a pullback, which is when complacency builds. The larger ones measure time since the last real bear-market leg; when several of them reset on the same day, a crash or capitulation has just happened, and how long they then run tells you how long the market has gone without another.
 
 **Available for:** crypto · equities · indices
 
@@ -45,11 +45,11 @@ Long stretches without a big red day are a feature of maturing bull markets — 
 
 ## Days Since % Gain
 
-*A running counter of days since the last single-day gain of 5%, 10%, or 20%.*
+*Days since BTC last closed 10%, 20%, 25%, 30%, 40%, 50% or 60% above its running low.*
 
-The mirror image of Days Since % Decline: the counter resets whenever a single-day gain of at least the chosen size occurs.
+The mirror image of Days Since % Decline. Each counter follows the lowest daily close since its last reset and drops to zero on the first close that sits the chosen percentage above it; the low then resets to that day's close, so another full leg up of the same size is needed before it fires again. Only daily closes count, and the 10%, 20% and 30% counters show first.
 
-Big green days cluster in two regimes: euphoric bull runs and violent bear-market rallies. A very tall counter means the market has gone a long time without explosive upside — historically common in late bears and early accumulation phases, when volatility is compressed.
+Large rallies off a low cluster in two regimes: bull-market advances and violent bear-market bounces. A very tall counter at the larger thresholds means the market has gone a long time without a sustained move up, which has historically been common in late bears and early accumulation phases, when volatility is compressed.
 
 **Available for:** crypto · equities · indices
 

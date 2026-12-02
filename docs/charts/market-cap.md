@@ -5,7 +5,7 @@ tags: [burrito, charts, market-cap]
 
 # Market Cap Charts
 
-11 charts. Part of the [[charts/index|chart reference]].
+12 charts. Part of the [[charts/index|chart reference]].
 
 ## Crypto Heatmap
 
@@ -75,23 +75,35 @@ Tether's supply has grown structurally for a decade, which pushes USDT dominance
 
 [View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/btc-usdt-dominance)
 
+## Flippening Index
+
+*Ethereum's market cap divided by Bitcoin's: the flippening is this ratio crossing 1.0.*
+
+The flippening is the scenario in which Ethereum's market cap overtakes Bitcoin's. The index is simply ETH market cap ÷ BTC market cap, drawn on a log scale with the flip marked at 1.0, and the tiles give today's reading, the record and the ETH gain that would close the gap with Bitcoin's market cap held where it is (1 ÷ index − 1).
+
+It has come close once. In June 2017, at the height of the ICO boom, the index reached 0.82, and it was still 0.65 in February 2018. The 2021 cycle peaked lower, at about 0.55 in December 2021, and every high since has been lower again: about 0.37 in January 2024 and about 0.26 in August 2025. A falling series of highs says the market has been pricing ETH less as a challenger to Bitcoin and more as the largest altcoin.
+
+This is a market-cap ratio, not the ETH/BTC price ratio traders quote (roughly 0.02 to 0.15 over the same years, about a sixth of the index because ETH has about six times as many coins). The two move together, but the market-cap version also carries the difference in supply growth: ETH's supply grew quickly before 2022 and has been roughly flat since, while Bitcoin's issuance keeps falling at each halving.
+
+[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/flippening-index)
+
 ## Total Crypto Market Cap & Trendline
 
-*Aggregate market cap of tracked assets with a fitted trendline and bands.*
+*Aggregate crypto market cap against a log-log regression trendline counted from Bitcoin's genesis block.*
 
-The total market cap of all tracked assets (log scale) with a quantile-regression trendline: the middle curve is the median fit, the outer curves the 15th/85th percentile bands. It's the market-wide version of BTC's fair-value model.
+The total market cap of the tracked assets (log scale) with a long-run trendline. The trendline is an ordinary least-squares fit of the log of market cap against the log of days since Bitcoin's genesis block on 3 January 2009, using every day with equal weight. Counting time from genesis rather than from the first row of data is what bends the line: each year adds a smaller share to the elapsed time, so the trend's growth rate falls over time, which is the diminishing-returns shape the market has followed. The outer lines are the 15th and 85th percentiles of the distance from the trend, drawn parallel to it on the log scale.
 
-Total market cap is arguably a better cycle gauge than BTC's price alone because it absorbs rotation: alt seasons that leave BTC flat still show up here. Note the aggregate is built from our tracked asset set, so early history (pre-2017) undercounts the then-fragmented market.
+The tracked aggregate starts in 2014. To let the fit see the 2011 and 2013 cycles, Bitcoin's own market cap stands in for the total from January 2011 to the end of 2013, when Bitcoin was over 90% of the whole market; that stretch is drawn as a thinner line. Total market cap is a better cycle gauge than Bitcoin's price alone because it absorbs rotation, though early history undercounts the then-fragmented long tail of coins.
 
 [View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/market-cap-logarithmic-regression)
 
 ## Total Crypto Valuation vs. Trendline
 
-*Extension of the total market cap above or below its fitted trendline.*
+*Total market cap divided by its long-run trendline, and the same extension as a 0–1 risk.*
 
-This is the trendline chart flattened into a single oscillator: the ratio of total market cap to its median trendline fit. 1.0 means the market sits exactly on trend; 2.0 means double the trend; 0.5 means half.
+This is the trendline chart flattened into a single oscillator: the total market cap divided by the regression trendline from the companion chart. 1.0 means the market sits exactly on trend, 2.0 at double it, 0.5 at half. Cycle tops have pushed the ratio far above 1 (about 10× in January 2018 and 4× in November 2021) and bear-market lows well below it.
 
-Cycle tops have historically pushed the ratio far above 1 and bear bottoms well below it, making this the market-wide cousin of the risk metric. Reading today's value against past extremes is the quickest "is crypto as a whole cheap or dear?" check on the site.
+The lower panel turns the extension into a 0–1 risk: the log of the ratio placed between the lowest and the highest values it has taken since 2011, so 0 is the furthest below trend the market has been and 1 the furthest above. Because the range uses the whole history, a new record low or high rescales every past date. Late 2026 set a new record low, with the market at about a third of the trendline, so the risk reads near 0.
 
 [View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/market-cap-vs-fair-value)
 

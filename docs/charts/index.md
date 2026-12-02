@@ -5,7 +5,7 @@ tags: [burrito, charts]
 
 # Chart Reference
 
-All 131 charts with full explanations, grouped by category. Generated from the site's chart registry — regenerated automatically when charts change.
+All 135 charts with full explanations, grouped by category. Generated from the site's chart registry — regenerated automatically when charts change.
 
 - [[charts/price|Price]] — 5 charts
 - [[charts/risk|Risk]] — 8 charts
@@ -14,7 +14,7 @@ All 131 charts with full explanations, grouped by category. Generated from the s
 - [[charts/returns|Returns]] — 10 charts
 - [[charts/momentum|Momentum]] — 9 charts
 - [[charts/valuation|Valuation]] — 1 charts
-- [[charts/market-cap|Market Cap]] — 11 charts
+- [[charts/market-cap|Market Cap]] — 12 charts
 - [[charts/breadth|Breadth]] — 8 charts
 - [[charts/on-chain|On-Chain]] — 12 charts
 - [[charts/mining|Mining]] — 7 charts
@@ -22,7 +22,7 @@ All 131 charts with full explanations, grouped by category. Generated from the s
 - [[charts/derivatives|Derivatives]] — 4 charts
 - [[charts/social|Social]] — 1 charts
 - [[charts/sentiment|Sentiment]] — 1 charts
-- [[charts/macro|Macro]] — 21 charts
+- [[charts/macro|Macro]] — 24 charts
 - [[charts/metals|Metals]] — 5 charts
 - [[charts/other|Other]] — 4 charts
 
