@@ -24,14 +24,35 @@ export interface StoreOptions {
   lockTimeoutMs: number;
 }
 
-let options: StoreOptions = { readOnly: false, idleCloseMs: null, lockTimeoutMs: 60_000 };
+interface State {
+  options: StoreOptions;
+  handle: Handle | null;
+  opening: Promise<Handle> | null;
+  queue: Promise<unknown>;
+  idleTimer: ReturnType<typeof setTimeout> | null;
+  exitHookInstalled: boolean;
+  writeListeners: Set<() => void>;
+}
+
+// Kept on globalThis so Next's separate server bundles (and dev hot reloads)
+// share one connection and one queue instead of each opening the file.
+const G = globalThis as typeof globalThis & { __burritoStore?: State };
+const S: State = (G.__burritoStore ??= {
+  options: { readOnly: false, idleCloseMs: null, lockTimeoutMs: 60_000 },
+  handle: null,
+  opening: null,
+  queue: Promise.resolve(),
+  idleTimer: null,
+  exitHookInstalled: false,
+  writeListeners: new Set(),
+});
 
 export function configureStore(patch: Partial<StoreOptions>): void {
-  options = { ...options, ...patch };
+  S.options = { ...S.options, ...patch };
 }
 
 export function storeOptions(): Readonly<StoreOptions> {
-  return options;
+  return S.options;
 }
 
 interface Handle {
@@ -41,11 +62,6 @@ interface Handle {
   conn: DuckDBConnection;
 }
 
-let handle: Handle | null = null;
-let opening: Promise<Handle> | null = null;
-let queue: Promise<unknown> = Promise.resolve();
-let idleTimer: ReturnType<typeof setTimeout> | null = null;
-let exitHookInstalled = false;
 
 export type Params = DuckDBValue[];
 
@@ -115,7 +131,7 @@ function makeConn(conn: DuckDBConnection): Conn {
 }
 
 async function createInstance(file: string, readOnly: boolean): Promise<DuckDBInstance> {
-  const deadline = Date.now() + options.lockTimeoutMs;
+  const deadline = Date.now() + S.options.lockTimeoutMs;
   let wait = 100;
   for (;;) {
     try {
@@ -130,7 +146,7 @@ async function createInstance(file: string, readOnly: boolean): Promise<DuckDBIn
 
 async function openHandle(): Promise<Handle> {
   const file = dbPath();
-  const readOnly = options.readOnly;
+  const readOnly = S.options.readOnly;
   if (readOnly && !fs.existsSync(file)) {
     throw new Error(`No database at ${file}. Run \`npm run db:import\` (from the old JSON) or \`npm run data:refresh\`.`);
   }
@@ -140,8 +156,8 @@ async function openHandle(): Promise<Handle> {
   const h: Handle = { path: file, readOnly, instance, conn };
   if (!readOnly) {
     await migrate(makeConn(conn));
-    if (!exitHookInstalled) {
-      exitHookInstalled = true;
+    if (!S.exitHookInstalled) {
+      S.exitHookInstalled = true;
       // Close (and so checkpoint the WAL into the file) however the script ends.
       process.on("exit", () => closeHandleSync());
     }
@@ -152,8 +168,8 @@ async function openHandle(): Promise<Handle> {
 }
 
 function closeHandleSync(): void {
-  const h = handle;
-  handle = null;
+  const h = S.handle;
+  S.handle = null;
   if (!h) return;
   try {
     h.conn.closeSync();
@@ -169,62 +185,61 @@ function closeHandleSync(): void {
 
 async function getHandle(): Promise<Handle> {
   // A changed BURRITO_DB (tests) or mode reopens.
-  if (handle && (handle.path !== dbPath() || handle.readOnly !== options.readOnly)) closeHandleSync();
-  if (handle) return handle;
-  if (!opening) {
-    opening = openHandle().finally(() => {
-      opening = null;
+  if (S.handle && (S.handle.path !== dbPath() || S.handle.readOnly !== S.options.readOnly)) closeHandleSync();
+  if (S.handle) return S.handle;
+  if (!S.opening) {
+    S.opening = openHandle().finally(() => {
+      S.opening = null;
     });
   }
-  handle = await opening;
-  return handle;
+  S.handle = await S.opening;
+  return S.handle;
 }
 
 function scheduleIdleClose(): void {
-  if (options.idleCloseMs === null) return;
-  if (idleTimer) clearTimeout(idleTimer);
-  idleTimer = setTimeout(() => {
-    idleTimer = null;
+  if (S.options.idleCloseMs === null) return;
+  if (S.idleTimer) clearTimeout(S.idleTimer);
+  S.idleTimer = setTimeout(() => {
+    S.idleTimer = null;
     // Only close when nothing is queued behind the last statement.
-    const tail = queue;
+    const tail = S.queue;
     void tail.then(() => {
-      if (queue === tail) closeHandleSync();
+      if (S.queue === tail) closeHandleSync();
     });
-  }, options.idleCloseMs);
-  idleTimer.unref?.();
+  }, S.options.idleCloseMs);
+  S.idleTimer.unref?.();
 }
 
 /** Runs `fn` with exclusive use of the connection. */
 export function exec<T>(fn: (c: Conn) => Promise<T>): Promise<T> {
-  if (idleTimer) {
-    clearTimeout(idleTimer);
-    idleTimer = null;
+  if (S.idleTimer) {
+    clearTimeout(S.idleTimer);
+    S.idleTimer = null;
   }
-  const run = queue.then(async () => {
+  const run = S.queue.then(async () => {
     const h = await getHandle();
     return fn(makeConn(h.conn));
   });
-  queue = run.catch(() => undefined);
-  void queue.then(scheduleIdleClose);
+  S.queue = run.catch(() => undefined);
+  void S.queue.then(scheduleIdleClose);
   return run;
 }
 
-const writeListeners = new Set<() => void>();
 
 /** Called after every committed write in this process (the sync cache drops its copies). */
 export function onWrite(fn: () => void): void {
-  writeListeners.add(fn);
+  S.writeListeners.add(fn);
 }
 
 /** Runs `fn` inside BEGIN … COMMIT (ROLLBACK on throw). */
 export function tx<T>(fn: (c: Conn) => Promise<T>): Promise<T> {
-  if (options.readOnly) return Promise.reject(new Error("store is read-only in this process"));
+  if (S.options.readOnly) return Promise.reject(new Error("store is read-only in this process"));
   return exec(async (c) => {
     await c.run("BEGIN TRANSACTION");
     try {
       const out = await fn(c);
       await c.run("COMMIT");
-      for (const l of writeListeners) l();
+      for (const l of S.writeListeners) l();
       return out;
     } catch (err) {
       await c.run("ROLLBACK").catch(() => undefined);
@@ -239,8 +254,8 @@ export function query<T = Record<string, unknown>>(sql: string, params?: Params)
 
 /** Checkpoints and releases the file. Scripts may call it at the end; the exit hook covers the rest. */
 export async function closeStore(): Promise<void> {
-  await queue;
-  const h = handle;
+  await S.queue;
+  const h = S.handle;
   if (h && !h.readOnly) await h.conn.run("CHECKPOINT").catch(() => undefined);
   closeHandleSync();
 }
@@ -250,9 +265,9 @@ export async function closeStore(): Promise<void> {
  * opens it afresh (the server calls this when a refresh swapped the file).
  */
 export function reopenStore(): void {
-  const tail = queue;
+  const tail = S.queue;
   void tail.then(() => {
-    if (queue === tail) closeHandleSync();
+    if (S.queue === tail) closeHandleSync();
     else reopenStore();
   });
 }

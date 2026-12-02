@@ -1,7 +1,7 @@
 /**
  * The interactive tools under /tools. Kept apart from the chart registry
- * (`charts.ts`): a tool has no prebuilt chart payload, it computes in the
- * browser from `public/chart-data/<id>/_tools.json`.
+ * (`charts.ts`): a tool has no chart payload of its own, it computes in the
+ * browser from the compact series at /api/chart/<id>/_tools.
  *
  * Pure data, safe for client components (Sidebar, SearchPalette).
  */

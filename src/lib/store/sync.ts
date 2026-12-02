@@ -19,7 +19,7 @@ import { exec, onWrite, reopenStore } from "./db";
 import { loadDatasetIn } from "./datasets";
 
 const CATALOG = "@catalog";
-const MISSING = Symbol("missing");
+const MISSING = Symbol.for("burrito.dataset.missing");
 
 export class DataPending extends Error {
   constructor(public readonly keys: string[]) {
@@ -32,16 +32,25 @@ export function isDataPending(err: unknown): err is DataPending {
   return err instanceof DataPending || (err as Error | undefined)?.name === "DataPending";
 }
 
-const cache = new Map<string, unknown>();
-let catalog: Set<string> | null = null;
-let version: string | null = null;
+interface CacheState {
+  cache: Map<string, unknown>;
+  catalog: Set<string> | null;
+  version: string | null;
+  listeners: Set<(version: string) => void>;
+}
+
+// One cache per process, shared by every server bundle (see db.ts).
+const G = globalThis as typeof globalThis & { __burritoData?: CacheState };
+const fresh = !G.__burritoData;
+const C: CacheState = (G.__burritoData ??= { cache: new Map(), catalog: null, version: null, listeners: new Set() });
 
 // A script that writes and then reads in one process must not see its old copies.
-onWrite(() => {
-  cache.clear();
-  catalog = null;
-});
-const listeners = new Set<(version: string) => void>();
+if (fresh) {
+  onWrite(() => {
+    C.cache.clear();
+    C.catalog = null;
+  });
+}
 
 function fileVersion(): string {
   try {
@@ -55,14 +64,14 @@ function fileVersion(): string {
 /** The current data version; clears the cache (and tells listeners) when the file changed. */
 export function dataVersion(): string {
   const v = fileVersion();
-  if (v !== version) {
-    const changed = version !== null;
-    version = v;
-    cache.clear();
-    catalog = null;
+  if (v !== C.version) {
+    const changed = C.version !== null;
+    C.version = v;
+    C.cache.clear();
+    C.catalog = null;
     if (changed) {
       reopenStore();
-      for (const fn of listeners) fn(v);
+      for (const fn of C.listeners) fn(v);
     }
   }
   return v;
@@ -70,20 +79,20 @@ export function dataVersion(): string {
 
 /** Called with the new version whenever the data changes (the chart cache uses it). */
 export function onDataChange(fn: (version: string) => void): () => void {
-  listeners.add(fn);
-  return () => listeners.delete(fn);
+  C.listeners.add(fn);
+  return () => C.listeners.delete(fn);
+}
+
+/** A key the loaded catalog doesn't list is known to be missing without a query. */
+function knownMissing(key: string): boolean {
+  return C.catalog !== null && !C.catalog.has(key);
 }
 
 /** The dataset's file-shaped object. Throws DataPending on a cache miss, and an error if it doesn't exist. */
-/** A key the loaded catalog doesn't list is known to be missing without a query. */
-function knownMissing(key: string): boolean {
-  return catalog !== null && !catalog.has(key);
-}
-
 export function readDataset<T>(key: string): T {
   if (knownMissing(key)) throw new Error(`no dataset ${key} (run npm run data:refresh)`);
-  if (!cache.has(key)) throw new DataPending([key]);
-  const v = cache.get(key);
+  if (!C.cache.has(key)) throw new DataPending([key]);
+  const v = C.cache.get(key);
   if (v === MISSING) throw new Error(`no dataset ${key} (run npm run data:refresh)`);
   return v as T;
 }
@@ -91,36 +100,36 @@ export function readDataset<T>(key: string): T {
 /** Like readDataset, but null when the dataset doesn't exist. */
 export function readDatasetOrNull<T>(key: string): T | null {
   if (knownMissing(key)) return null;
-  if (!cache.has(key)) throw new DataPending([key]);
-  const v = cache.get(key);
+  if (!C.cache.has(key)) throw new DataPending([key]);
+  const v = C.cache.get(key);
   return v === MISSING ? null : (v as T);
 }
 
 export function hasDataset(key: string): boolean {
-  if (!catalog) throw new DataPending([CATALOG]);
-  return catalog.has(key);
+  if (!C.catalog) throw new DataPending([CATALOG]);
+  return C.catalog.has(key);
 }
 
 /** Dataset keys under a prefix ("metrics/" …), from the catalog. */
 export function datasetKeysSync(prefix = ""): string[] {
-  if (!catalog) throw new DataPending([CATALOG]);
-  return [...catalog].filter((k) => k.startsWith(prefix)).sort();
+  if (!C.catalog) throw new DataPending([CATALOG]);
+  return [...C.catalog].filter((k) => k.startsWith(prefix)).sort();
 }
 
 /** Loads datasets into the cache. */
 export async function preload(keys: string[]): Promise<void> {
   dataVersion();
-  const want = keys.filter((k) => (k === CATALOG ? !catalog : !cache.has(k)));
+  const want = keys.filter((k) => (k === CATALOG ? !C.catalog : !C.cache.has(k)));
   if (!want.length) return;
   await exec(async (c) => {
     for (const k of want) {
       if (k === CATALOG) {
         const rows = await c.all<{ key: string }>("SELECT key FROM datasets");
-        catalog = new Set(rows.map((r) => r.key));
+        C.catalog = new Set(rows.map((r) => r.key));
         continue;
       }
       const v = await loadDatasetIn(c, k);
-      cache.set(k, v === null ? MISSING : v);
+      C.cache.set(k, v === null ? MISSING : v);
     }
   });
 }
@@ -145,12 +154,12 @@ export async function withData<T>(fn: () => T | Promise<T>): Promise<T> {
 /** Loads the catalog plus every dataset whose key starts with one of `prefixes`. */
 export async function preloadPrefixes(prefixes: string[]): Promise<void> {
   await preload([CATALOG]);
-  await preload([...catalog!].filter((k) => prefixes.some((p) => k.startsWith(p))));
+  await preload([...C.catalog!].filter((k) => prefixes.some((p) => k.startsWith(p))));
 }
 
 /** Drops every cached dataset (tests, or after a write in the same process). */
 export function clearDataCache(): void {
-  cache.clear();
-  catalog = null;
-  version = null;
+  C.cache.clear();
+  C.catalog = null;
+  C.version = null;
 }

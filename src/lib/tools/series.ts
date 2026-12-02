@@ -1,9 +1,9 @@
 /**
  * The compact per-asset series the interactive tools run on.
  *
- * `scripts/build-chart-data.ts` writes one `public/chart-data/<id>/_tools.json`
- * per full-suite asset with `encodeToolSeries`; the tools fetch it in the
- * browser and expand it with `decodeToolSeries`. Dates are stored as a start
+ * /api/chart/<id>/_tools serves one per full-suite asset, built with
+ * `encodeToolSeries`; the tools fetch it in the browser and expand it with
+ * `decodeToolSeries`. Dates are stored as a start
  * date plus day gaps (mostly 1 for crypto, 1 or 3 for equities), which keeps
  * Bitcoin's 16 years under 100 KB.
  *

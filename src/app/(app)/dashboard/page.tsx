@@ -2,6 +2,7 @@ import Link from "next/link";
 import { CHARTS } from "@/lib/charts";
 import { chartText, hasChartsPage } from "@/lib/chartText";
 import { loadMetrics } from "@/lib/data";
+import { pageData } from "@/lib/server/data";
 import ChartRenderer from "@/components/chart-page/ChartRenderer";
 
 function riskTone(risk: number): string {
@@ -33,11 +34,11 @@ function Stat({
   );
 }
 
-export default function Home() {
-  const metrics = loadMetrics();
-  const rows = metrics.rows;
-  const latest = rows.at(-1)!;
-  const prev = rows.at(-2)!;
+export default async function Home() {
+  const { latest, prev } = await pageData(() => {
+    const rows = loadMetrics().rows;
+    return { latest: rows.at(-1)!, prev: rows.at(-2)! };
+  });
   const dayChange = ((latest.close - prev.close) / prev.close) * 100;
 
   return (
@@ -78,7 +79,7 @@ export default function Home() {
       </div>
 
       <section className="mb-10">
-        <ChartRenderer src="/chart-data/btc/_price.json" />
+        <ChartRenderer asset="btc" slug="_price" />
       </section>
 
       <section>

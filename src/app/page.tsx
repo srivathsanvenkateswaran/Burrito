@@ -6,6 +6,7 @@ import { loadMetrics, loadTa } from "@/lib/data";
 import { riskColor } from "@/lib/colors";
 import { PAGE_ASSETS, type AssetClass } from "@/lib/assets";
 import { computedSuiteIds } from "@/lib/assetStats";
+import { pageData } from "@/lib/server/data";
 
 const FEATURED = [
   "risk",
@@ -40,15 +41,19 @@ function Sparkline({ points }: { points: number[] }) {
   );
 }
 
-export default function Landing() {
-  const suiteIds = computedSuiteIds();
-  const rows = loadMetrics().rows;
-  const latest = rows.at(-1)!;
-  const prev = rows.at(-2)!;
+export default async function Landing() {
+  const { suiteIds, latest, prev, drawdown, yearCloses } = await pageData(() => {
+    const rows = loadMetrics().rows;
+    return {
+      suiteIds: computedSuiteIds(),
+      latest: rows.at(-1)!,
+      prev: rows.at(-2)!,
+      drawdown: loadTa().rows.at(-1)!.drawdown ?? 0,
+      yearCloses: rows.slice(-365).map((r) => r.close),
+    };
+  });
   const changePct = ((latest.close - prev.close) / prev.close) * 100;
   const risk = latest.risk ?? 0.5;
-  const drawdown = loadTa().rows.at(-1)!.drawdown ?? 0;
-  const yearCloses = rows.slice(-365).map((r) => r.close);
   const featured = FEATURED.map((slug) => CHARTS.find((c) => c.slug === slug)!);
   const classCounts = PAGE_ASSETS.reduce(
     (acc, a) => {

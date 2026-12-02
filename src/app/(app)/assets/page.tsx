@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { groupAssets, PAGE_ASSETS } from "@/lib/assets";
 import { assetStat } from "@/lib/assetStats";
-import { loadSupply } from "@/lib/data";
+import { loadSupply, type SupplyRow } from "@/lib/data";
+import { pageData } from "@/lib/server/data";
 import { riskColor } from "@/lib/colors";
 import { fmtPct, fmtPrice } from "@/lib/format";
 
@@ -11,8 +12,17 @@ function fmtSupply(v: number): string {
   return `$${(v / 1e6).toFixed(0)}M`;
 }
 
-export default function AssetsIndex() {
+export default async function AssetsIndex() {
   const groups = groupAssets(PAGE_ASSETS);
+  const supplyById = await pageData(
+    () =>
+      new Map<string, SupplyRow | null>(
+        PAGE_ASSETS.filter((a) => a.suite === "supply").map((a) => [a.id, loadSupply(a.id).rows.at(-1) ?? null]),
+      ),
+  );
+  const statById = await pageData(
+    () => new Map(PAGE_ASSETS.filter((a) => a.suite !== "supply").map((a) => [a.id, assetStat(a.id)])),
+  );
 
   return (
     <main className="px-4 py-6 sm:px-8 sm:py-8">
@@ -32,8 +42,7 @@ export default function AssetsIndex() {
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {g.items.map((a) => {
                 if (a.suite === "supply") {
-                  const { rows } = loadSupply(a.id);
-                  const last = rows.at(-1);
+                  const last = supplyById.get(a.id);
                   return (
                     <Link
                       key={a.id}
@@ -57,7 +66,7 @@ export default function AssetsIndex() {
                   );
                 }
 
-                const stat = assetStat(a.id);
+                const stat = statById.get(a.id)!;
                 return (
                   <Link
                     key={a.id}

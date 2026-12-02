@@ -1,13 +1,15 @@
 "use client";
 
 /**
- * Fetches a chart's spec (public/chart-data/<asset>/<slug>.json, written by
- * scripts/build-chart-data.ts) and renders its blocks with the same components
- * the server used to render inline. Keeping the series out of the HTML and the
- * RSC payload is what took the chart pages from megabytes to kilobytes.
+ * Fetches a chart's spec from /api/chart/<asset>/<slug> (built on request
+ * from the local database, src/lib/server/charts.ts) and renders its blocks.
+ * Keeping the series out of the HTML and the RSC payload keeps the pages
+ * small. The URL carries the data version; when a refresh bumps it, the
+ * chart refetches and the old one stays on screen until the new one lands.
  */
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import type { Block, ChartSpec } from "@/lib/chartSpec";
+import { chartUrl, useDataVersion } from "@/components/DataVersion";
 import ChartCard from "@/components/ChartCard";
 import CategoryBars from "@/components/CategoryBars";
 import CompositeRiskChart from "@/components/CompositeRiskChart";
@@ -99,16 +101,23 @@ function spacing(blocks: Block[], i: number): string {
 }
 
 export default function ChartRenderer({
-  src,
+  asset,
+  slug,
   height = 460,
 }: {
-  src: string;
+  asset: string;
+  /** A chart slug, or `_price` for the price chart. */
+  slug: string;
   /** Plot height of the placeholder, so the page doesn't jump when data lands. */
   height?: number;
 }) {
-  // The result carries the src it came from, so a change of src falls back to
-  // the placeholder without the effect having to reset state synchronously.
-  const [loaded, setLoaded] = useState<{ src: string; spec: ChartSpec | null } | null>(null);
+  const { version } = useDataVersion();
+  const base = `${asset}/${slug}`;
+  const src = chartUrl(asset, slug, version);
+  // The result carries the URL it came from. A new data version for the same
+  // chart keeps showing the previous spec until the refetch lands; a different
+  // chart falls back to the placeholder.
+  const [loaded, setLoaded] = useState<{ base: string; src: string; spec: ChartSpec | null } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -118,17 +127,17 @@ export default function ChartRenderer({
         return res.json() as Promise<ChartSpec>;
       })
       .then((data) => {
-        if (!cancelled) setLoaded({ src, spec: data });
+        if (!cancelled) setLoaded({ base, src, spec: data });
       })
       .catch(() => {
-        if (!cancelled) setLoaded({ src, spec: null });
+        if (!cancelled) setLoaded({ base, src, spec: null });
       });
     return () => {
       cancelled = true;
     };
-  }, [src]);
+  }, [base, src]);
 
-  const current = loaded && loaded.src === src ? loaded : null;
+  const current = loaded && loaded.base === base && (loaded.src === src || loaded.spec) ? loaded : null;
 
   if (current && !current.spec) {
     return (
@@ -152,13 +161,14 @@ export default function ChartRenderer({
     );
   }
 
+  // Keyed by URL: a refetch after a data refresh remounts the charts with the new series.
   return (
-    <>
+    <Fragment key={current.src}>
       {current.spec.blocks.map((block, i) => (
         <div key={i} className={spacing(current.spec!.blocks, i)}>
           {renderBlock(block)}
         </div>
       ))}
-    </>
+    </Fragment>
   );
 }

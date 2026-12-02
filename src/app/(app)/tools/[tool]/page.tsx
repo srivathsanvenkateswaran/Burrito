@@ -3,6 +3,7 @@ import Link from "next/link";
 import { TOOLS, toolBySlug } from "@/lib/tools/registry";
 import { toolAssets } from "@/lib/tools/assets";
 import { loadMetrics } from "@/lib/data";
+import { pageData } from "@/lib/server/data";
 import DcaTool from "@/components/tools/DcaTool";
 import ExitTool from "@/components/tools/ExitTool";
 import ForwardReturnsTool from "@/components/tools/ForwardReturnsTool";
@@ -24,8 +25,10 @@ export default async function ToolPage({ params }: { params: Promise<{ tool: str
   const { tool } = await params;
   const def = toolBySlug(tool);
   if (!def) notFound();
-  const assets = toolAssets();
-  const through = loadMetrics().updatedThrough;
+  const { assets, through } = await pageData(() => ({
+    assets: toolAssets(),
+    through: loadMetrics().updatedThrough,
+  }));
 
   let body: React.ReactNode;
   switch (def.slug) {

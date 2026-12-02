@@ -1,18 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { assetChartSlugs, FULL_SUITE_IDS, getAsset, toChartAsset, type AssetDef } from "@/lib/assets";
+import { assetChartSlugs, getAsset, toChartAsset, type AssetDef } from "@/lib/assets";
 import { chartBySlug } from "@/lib/charts";
 import { chartText } from "@/lib/chartText";
 import { hasMetrics, loadMetrics, loadSupply } from "@/lib/data";
+import { pageData } from "@/lib/server/data";
 import { fmtPct, fmtPrice } from "@/lib/format";
 import { Stat, riskTone } from "@/components/StatTile";
 import ChartRenderer from "@/components/chart-page/ChartRenderer";
-
-export const dynamicParams = false;
-
-export function generateStaticParams() {
-  return [...FULL_SUITE_IDS, "usdt"].map((asset) => ({ asset }));
-}
 
 function classLabel(cls: string): string {
   if (cls === "fx") return "FX";
@@ -41,7 +36,7 @@ function Heading({ def }: { def: AssetDef }) {
 }
 
 function ChartGrid({ id, def }: { id: string; def: AssetDef }) {
-  const slugs = assetChartSlugs(id, hasMetrics(id));
+  const slugs = assetChartSlugs(id, true);
   const chartAsset = toChartAsset(def);
   if (slugs.length === 0) return null;
   return (
@@ -73,8 +68,10 @@ export default async function AssetPage({ params }: { params: Promise<{ asset: s
 
   // --- USDT: supply-only asset, no price/risk suite ---------------------
   if (def.suite === "supply") {
-    const { rows, updatedThrough } = loadSupply(id);
-    const last = rows.at(-1);
+    const { last, updatedThrough } = await pageData(() => {
+      const s = loadSupply(id);
+      return { last: s.rows.at(-1), updatedThrough: s.updatedThrough };
+    });
     return (
       <main className="px-4 py-6 sm:px-8 sm:py-8">
         <Heading def={def} />
@@ -104,11 +101,16 @@ export default async function AssetPage({ params }: { params: Promise<{ asset: s
   }
 
   // --- Full-suite asset without a computed suite yet (e.g. spcx: too young) ---
-  if (!hasMetrics(id)) {
+  const metrics = await pageData(() => {
+    if (!hasMetrics(id)) return null;
+    const m = loadMetrics(id);
+    return { last: m.rows.at(-1)!, updatedThrough: m.updatedThrough };
+  });
+  if (!metrics) {
     return (
       <main className="px-4 py-6 sm:px-8 sm:py-8">
         <Heading def={def} />
-        <ChartRenderer src={`/chart-data/${id}/_price.json`} />
+        <ChartRenderer asset={id} slug="_price" />
         <p className="mt-4 max-w-2xl text-xs text-faint">
           {def.name}&apos;s listing is too recent for the fitted risk and cycle suite — those charts need
           roughly a year of history before the fit means anything. This is the raw close price so far.
@@ -118,8 +120,7 @@ export default async function AssetPage({ params }: { params: Promise<{ asset: s
   }
 
   // --- Normal full-suite asset -------------------------------------------
-  const { rows, updatedThrough } = loadMetrics(id);
-  const last = rows.at(-1)!;
+  const { last, updatedThrough } = metrics;
 
   return (
     <main className="px-4 py-6 sm:px-8 sm:py-8">
@@ -147,7 +148,7 @@ export default async function AssetPage({ params }: { params: Promise<{ asset: s
       </div>
 
       <section className="mb-10">
-        <ChartRenderer src={`/chart-data/${id}/_price.json`} />
+        <ChartRenderer asset={id} slug="_price" />
       </section>
 
       <section>

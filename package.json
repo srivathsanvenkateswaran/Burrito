@@ -4,8 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "npm run build:chart-data && next build",
-    "build:chart-data": "tsx scripts/build-chart-data.ts",
+    "build": "next build",
     "start": "next start",
     "lint": "eslint",
     "data:backfill": "tsx scripts/backfill.ts",

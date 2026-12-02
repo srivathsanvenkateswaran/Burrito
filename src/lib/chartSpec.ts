@@ -1,8 +1,7 @@
 /**
- * Pure data shaping for every chart page, split out of the old server-rendered
- * ChartBody so the result can be written to a static JSON file at build time
- * (scripts/build-chart-data.ts) and fetched by the browser instead of being
- * inlined into every page's HTML and RSC payload.
+ * Pure data shaping for every chart page. The result is served as JSON by
+ * /api/chart/<asset>/<slug> (src/lib/server/charts.ts) and fetched by the
+ * browser instead of being inlined into every page's HTML and RSC payload.
  *
  * `chartSpec(slug, asset)` returns a serializable `ChartSpec`: a list of blocks,
  * each naming a chart component (`kind`) and carrying that component's props.

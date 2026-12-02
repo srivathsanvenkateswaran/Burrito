@@ -1,7 +1,7 @@
 /**
  * Server-side list of assets the tools can load: the full chart suite with
- * computed metrics (so `_tools.json` exists). Reads the filesystem — server
- * components and build scripts only.
+ * computed metrics (so /api/chart/<id>/_tools exists). Reads the dataset
+ * catalog, so call it inside `pageData()`/`withData()` on the server.
  */
 import { FULL_SUITE } from "../../../scripts/lib/assets";
 import { hasMetrics } from "@/lib/data";
