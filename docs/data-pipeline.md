@@ -13,15 +13,15 @@ site redeploys. This page documents each link in that chain.
 
 1. `data:update` — append yesterday's closed candle for BTC (Binance, blockchain.info fallback; close-only fallback days are refetched from Binance once it answers)
 2. `data:assets` — same for the other 26 tracked coins (TON continues from Kraken since Binance halted TONUSDT)
-3. `data:external` — Fear & Greed, DXY (Yahoo), Fed balance sheet (FRED)
+3. `data:external` — Fear & Greed, Fed balance sheet (FRED)
 4. `data:fred` — 24 US macro series
 5. `data:mcaps` — market caps (Coin Metrics + CoinGecko supply estimates)
 6. `data:onchain` — Coin Metrics on-chain, blockchain.com network stats, Wikipedia views
-7. `data:equities` — daily bar for each of the 27 equities and 3 indices (Yahoo, Nasdaq.com/Cboe/Naver fallback); non-fatal if it fails
+7. `data:equities` — daily bar for each of the 29 equities, 3 indices, gold, silver and DXY (Yahoo, Nasdaq.com/Cboe/Naver fallback); non-fatal if it fails
 8. `data:stables` — USDT circulating supply (DefiLlama); non-fatal if it fails
 9. `data:sec` — SEC shares outstanding for equity market cap; **runs Mondays only** (and on manual dispatch) since filings update quarterly, not daily
 10. `data:derivs` — futures/options OI and long/short positioning (upsert; history accumulates)
-11. `data:compute` — the full per-asset suite (fans, risk, cycles, TA) for all 33 full-suite assets: BTC, ETH, SOL, 27 equities, 3 indices
+11. `data:compute` — the full per-asset suite (fans, risk, cycles, TA) for all 38 full-suite assets: BTC, ETH, SOL, 29 equities, 3 indices, gold, silver, DXY
 12. `data:compute-assets` — cross-asset aggregates: `assets-summary.json`, market-cap aggregates, altseason, breadth
 13. `data:compute-stables` — USDT supply-only derived series
 14. `data:compute-cross` — cross-asset correlations and normalized comparisons (crypto vs equities, BTC vs SPX/NVDA, …)
@@ -48,7 +48,8 @@ full-history backfill from a GitHub-hosted (US) runner, where Yahoo answers inst
 | Binance futures | OI, long/short | **only 30 days retro** — burrito accumulates history forward from July 2026. `fapi.binance.com` also returns 451 to US runners and has no unblocked mirror, so the cron cannot update these; history after 2026-07-04 only exists where a non-US run filled the trailing 30 days |
 | Coin Metrics (community) | mcaps, MVRV, addresses, fees, exchange flows | free tier lacks SOPR/CDD/HODL; realized cap derived as mcap ÷ MVRV |
 | CoinGecko | supply snapshots | mcaps for SOL/AVAX/TON/etc. are **estimates**: current supply × historical price |
-| Yahoo Finance | daily OHLCV + adjusted close for all 27 equities and 3 indices, full listing history | **429s from non-US IPs**, including this repo's local dev; GitHub-hosted runners are US-Azure IPs and work — see [[faq]] |
+| Yahoo Finance | daily OHLCV + adjusted close for all 29 equities and 3 indices, gold/silver futures (`GC=F`, `SI=F`) and DXY, full listing history | **429s from non-US IPs**, including this repo's local dev; GitHub-hosted runners are US-Azure IPs and work — see [[faq]]. Full history is requested with `period1/period2`: `range=max` silently returns weekly/monthly bars. The spoofed-browser UA is throttled first, so a 429 is retried once with a plain UA |
+| World Bank Pink Sheet | gold and silver monthly average prices, 1968-04 onward (`data:metals-history`, one-off) | monthly averages, not closes; CC BY 4.0; used only before the futures history starts (2000-08) |
 | Nasdaq.com | equity/index OHLCV fallback when Yahoo 429s | **10-year window only**, split-adjusted but not dividend-adjusted |
 | Cboe | S&P 500 close-only fallback (`SPX_History.csv`) | 1975 onward, no key, close only |
 | Naver Finance | Samsung Electronics (005930) daily OHLCV in KRW | primary source (Yahoo `005930.KS` as fallback); loose non-strict JSON |

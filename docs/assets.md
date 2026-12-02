@@ -6,8 +6,9 @@ tags: [burrito, assets, data]
 # Asset Coverage
 
 Burrito runs the same chart suite — price, risk, cycles, TA, ROI, drawdown, the
-quantile-regression fan — over 33 full-suite assets: Bitcoin, Ethereum, Solana, 27
-equities, and 3 indices. Everything else in the tracked universe (24 more coins, USDT,
+quantile-regression fan — over 38 full-suite assets: Bitcoin, Ethereum, Solana, 29
+equities, 3 indices, gold, silver and the US Dollar Index (the last three with a reduced
+set; see "Metals and the dollar" below). Everything else in the tracked universe (24 more coins, USDT,
 USDC, DAI) gets a lighter treatment; see the notes below the table.
 
 ## Full-suite coverage
@@ -47,6 +48,11 @@ USDC, DAI) gets a lighter treatment; see the notes below the table.
 | SPX | S&P 500 | index | Indices | Yahoo, fallback Cboe | 1975-01-02 (Cboe series start) | The benchmark for every other asset in this registry except itself. |
 | NDX | Nasdaq-100 | index | Indices | Yahoo, fallback Nasdaq.com | 1985-10-01 | The 100 largest non-financial Nasdaq companies; heavily tech-weighted. |
 | IXIC | Nasdaq Composite | index | Indices | Yahoo, fallback Nasdaq.com | 1971-02-05 | All Nasdaq-listed common stock, broader than the Nasdaq-100. |
+| COIN | Coinbase | equity | Crypto equities | Yahoo, fallback Nasdaq.com | 2021-04-14 (direct listing) | Largest US crypto exchange and custodian for most spot BTC ETFs; a leveraged read on crypto activity. |
+| MSTR | Strategy | equity | Crypto equities | Yahoo, fallback Nasdaq.com | 1998-06-11 | Formerly MicroStrategy; the largest corporate BTC holder, trades as a leveraged BTC proxy. |
+| XAU | Gold | commodity | Metals | Yahoo `GC=F` (COMEX front-month future) | 2000-08-30; monthly back to 1968-04 (World Bank) | Benchmark: S&P 500. |
+| XAG | Silver | commodity | Metals | Yahoo `SI=F` (COMEX front-month future) | 2000-08-30; monthly back to 1968-04 (World Bank) | Benchmark: gold, so its vs-benchmark chart is the silver/gold ratio. |
+| DXY | US Dollar Index | fx | Currencies | Yahoo `DX-Y.NYB` | 1971-01-04 | The dollar against a fixed six-currency basket. No benchmark. |
 
 USDT (stablecoin, `suite: "supply"`) tracks circulating supply only, from DefiLlama, back
 to 2017-11-29 — see [[data-pipeline]]. USDC and DAI keep the existing market-cap-only
@@ -76,6 +82,10 @@ by class because volatility differs by class:
   without flagging every double-digit correction.
 - **Index: 19%** — just under the conventional 20% bear-market line, so the dot-com,
   financial-crisis and 2022 drawdowns register without a stricter cut hiding them.
+- **Commodity: 35%** — catches gold's 2011–15 bear (−45%) and silver's (−70%) without
+  splitting a metals bull market at every 20% correction.
+- **FX: 19%** — like the indices; only DXY's two long bear markets (1985–92, 2001–08) and
+  the moves of similar size qualify.
 
 A peak is the all-time high before a qualifying drawdown; the bottom is the lowest close
 between that peak and the point price recovers to a new all-time high (or the series end).
@@ -119,3 +129,25 @@ render for BTC:
 Volume charts are offered for crypto and equities but not indices (an index itself has no
 traded volume), and a few charts — `roi-after-halving` chief among them — only render when
 the asset actually has the underlying event (BTC's four halvings).
+
+## Metals and the dollar
+
+Gold, silver and DXY trade about 252 sessions a year (`periodsPerYear: 252`) and use the
+equity windows. They are opt-in classes (`commodity`, `fx`): only the charts listed in
+`src/lib/classCharts.ts` render for them, with their own explanation text, because charts
+built on share volume, listing dates or crypto cycles say nothing about a futures contract
+or an exchange rate.
+
+- **Gold and silver** are Yahoo's continuous front-month COMEX futures, daily from
+  2000-08-30. Futures step by the contract-roll spread when the front month changes, usually
+  a fraction of a percent. No free long daily spot series was found: FRED's LBMA fixes
+  were discontinued in 2022 and Stooq's download now sits behind a browser check. For the
+  long view, `data:metals-history` stores the World Bank Pink Sheet monthly *average*
+  prices from 1968-04 (`data/raw/{gold,silver}/monthly-history.json`, CC BY 4.0); the
+  `monthly-trend` chart splices them in before August 2000. The daily suite (risk, fan,
+  cycles) still covers 2000 onward only.
+- **DXY** has no growth trend (about 120 in 1971, about 105 today), so no log-regression
+  fair value or risk is computed for it (`fair`, `bandLow`, `bandHigh` and `risk` are
+  null), and the risk, fan and cycle charts are not offered.
+- The cross-asset charts `btc-gold-ratio`, `btc-silver-ratio`, `gold-silver-ratio`,
+  `metals-lead-lag` and `silver-vs-btc` live under the Metals category.
