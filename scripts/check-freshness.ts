@@ -2,13 +2,13 @@
  * Fails (exit 1) when any full-suite or summary asset's raw daily series is
  * further behind than its class allows. Reference date is the newest BTC
  * candle; BTC itself is checked against the last closed UTC day. Binance
- * futures files (data/raw/derivs) are reported as warnings only: fapi has no
+ * futures series (raw/derivs/*) are reported as warnings only: fapi has no
  * unblocked mirror, so they cannot update from US-hosted runners.
  * Run: `npm run data:check`.
  */
 import fs from "node:fs";
-import path from "node:path";
 import { ASSETS } from "./lib/assets";
+import { listDatasets } from "../src/lib/store/datasets";
 import {
   checkFreshness,
   daysBetween,
@@ -18,44 +18,42 @@ import {
   MAX_LAG_DAYS,
   type FreshnessInput,
 } from "./lib/freshness";
-import { lastClosedUtcDate, readSeries } from "./lib/marketData";
+import { lastClosedUtcDate } from "./lib/marketData";
+
+/** Last stored date per raw dataset key, from the catalog. */
+let lastDates = new Map<string, string | null>();
 
 function lastDateOf(id: string): string | null {
-  return readSeries(id)?.rows.at(-1)?.date ?? null;
+  return lastDates.get(`raw/${id}/daily`) ?? null;
 }
 
 function derivsWarnings(reference: string): string[] {
-  const dir = path.join(process.cwd(), "data", "raw", "derivs");
-  if (!fs.existsSync(dir)) return [];
   const out: string[] = [];
-  for (const file of fs.readdirSync(dir).filter((f) => f.endsWith(".json")).sort()) {
-    const rows = JSON.parse(fs.readFileSync(path.join(dir, file), "utf8")).rows as { date: string }[];
-    const last = rows.at(-1)?.date ?? null;
+  for (const [key, last] of [...lastDates].filter(([k]) => k.startsWith("raw/derivs/")).sort()) {
     const lag = last ? daysBetween(last, reference) : null;
     if (lag === null || lag > MAX_LAG_DAYS.crypto) {
-      out.push(`derivs/${file}: last ${last ?? "missing"} (${lag ?? "-"}d behind ${reference})`);
+      out.push(`${key.slice(4)}: last ${last ?? "missing"} (${lag ?? "-"}d behind ${reference})`);
     }
   }
   return out;
 }
 
 /**
- * The coin-universe snapshots (data/raw/universe/top.json) are optional for
+ * The coin-universe snapshots (raw/universe/top) are optional for
  * the aggregates (forward-filled two weeks, then the registry coins stand
  * in), so a lag is a warning, not a failure.
  */
 function universeWarnings(reference: string): string[] {
-  const file = path.join(process.cwd(), "data", "raw", "universe", "top.json");
-  if (!fs.existsSync(file)) return ["universe/top.json: missing (run npm run data:universe)"];
-  const rows = JSON.parse(fs.readFileSync(file, "utf8")).rows as [string, unknown][];
-  const last = rows.at(-1)?.[0] ?? null;
+  if (!lastDates.has("raw/universe/top")) return ["universe/top: missing (run npm run data:universe)"];
+  const last = lastDates.get("raw/universe/top") ?? null;
   const lag = last ? daysBetween(last, reference) : null;
   return lag === null || lag > MAX_LAG_DAYS.crypto
-    ? [`universe/top.json: last ${last ?? "missing"} (${lag ?? "-"}d behind ${reference})`]
+    ? [`universe/top: last ${last ?? "missing"} (${lag ?? "-"}d behind ${reference})`]
     : [];
 }
 
-function main() {
+async function main() {
+  lastDates = new Map((await listDatasets("raw/")).map((d) => [d.key, d.lastDate]));
   const btcLast = lastDateOf("btc");
   const closed = lastClosedUtcDate();
   const reference = btcLast ?? closed;
@@ -106,4 +104,7 @@ function main() {
   console.log("\nAll series within their staleness limits.");
 }
 
-main();
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

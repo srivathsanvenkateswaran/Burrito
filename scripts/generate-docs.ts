@@ -9,6 +9,7 @@ import path from "node:path";
 import type { ChartDef } from "../src/lib/charts";
 import { CHARTS, CATEGORIES } from "../src/lib/charts";
 import { chartAppliesTo, chartText, type AssetClass } from "../src/lib/chartText";
+import { loadDataset } from "../src/lib/store/datasets";
 
 const docsDir = path.join(process.cwd(), "docs");
 const chartsDir = path.join(docsDir, "charts");
@@ -69,15 +70,19 @@ function chartReference() {
   console.log(`chart reference: ${CATEGORIES.length} category docs, ${CHARTS.length} charts`);
 }
 
-function snapshot() {
-  const read = (p: string) =>
-    JSON.parse(fs.readFileSync(path.join(process.cwd(), "data", p), "utf8"));
-  const daily = read("metrics/btc/daily.json");
+async function snapshot() {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped like the JSON.parse it replaces
+  const read = async (key: string): Promise<any> => {
+    const v = await loadDataset(key);
+    if (!v) throw new Error(`snapshot: no dataset ${key}`);
+    return v;
+  };
+  const daily = await read("metrics/btc/daily");
   const latest = daily.rows.at(-1);
-  const summary = read("metrics/assets-summary.json");
-  const agg = read("metrics/mcap-aggregates.json").rows.at(-1);
-  const oc = read("metrics/onchain-btc.json").rows.at(-1);
-  const fng = read("raw/fear-greed.json").rows.at(-1);
+  const summary = await read("metrics/assets-summary");
+  const agg = (await read("metrics/mcap-aggregates")).rows.at(-1);
+  const oc = (await read("metrics/onchain-btc")).rows.at(-1);
+  const fng = (await read("raw/fear-greed")).rows.at(-1);
 
   const top = summary.assets
     .slice(0, 10)
@@ -154,6 +159,13 @@ function vaultZip() {
   console.log(`vault zip: ${(size / 1024).toFixed(0)}KB`);
 }
 
-chartReference();
-snapshot();
-vaultZip();
+async function main() {
+  chartReference();
+  await snapshot();
+  vaultZip();
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

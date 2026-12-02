@@ -1,6 +1,6 @@
 /**
- * FRED macro series → data/raw/fred/<id>.json. Full refetch daily (files are
- * small). Uses the keyed JSON API when FRED_API_KEY is set; without a key (or
+ * FRED macro series → raw/fred/<id> (series 'fred:<FREDID>'). Full refetch
+ * on every run: the series are small and FRED revises past values. Uses the keyed JSON API when FRED_API_KEY is set; without a key (or
  * when the API call fails) it falls back to FRED's keyless CSV download
  * (fredgraph.csv), which serves the same observations.
  *
@@ -9,6 +9,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
+import { saveDataset } from "./lib/io";
 
 // registry id → FRED series id
 const SERIES: Record<string, string> = {
@@ -137,8 +138,6 @@ async function main() {
   if (!key) console.warn("fred: FRED_API_KEY not set — using the keyless CSV download");
   const only = process.argv.slice(2);
   const entries = Object.entries(SERIES).filter(([id]) => only.length === 0 || only.includes(id));
-  const dir = path.join(process.cwd(), "data", "raw", "fred");
-  fs.mkdirSync(dir, { recursive: true });
   let ok = 0;
   for (const [id, fredId] of entries) {
     try {
@@ -150,10 +149,9 @@ async function main() {
         if (key) console.warn(`${id} (${fredId}): API failed (${err}); trying CSV`);
         rows = await fetchCsv(fredId);
       }
-      fs.writeFileSync(
-        path.join(dir, `${id}.json`),
-        JSON.stringify({ updatedAt: new Date().toISOString(), fredId, rows }),
-      );
+      // Full history each time: FRED revises past values (GDP, payrolls), so
+      // the whole series is replaced rather than appended to.
+      await saveDataset(`raw/fred/${id}`, { updatedAt: new Date().toISOString(), fredId, rows });
       console.log(`${id} (${fredId}): ${rows.length} rows (${rows[0]?.date} → ${rows.at(-1)?.date})`);
       ok++;
     } catch (err) {

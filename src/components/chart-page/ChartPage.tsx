@@ -2,6 +2,7 @@ import { AskAIChartButton } from "@/components/AskAI";
 import { chartText } from "@/lib/chartText";
 import type { ChartDef } from "@/lib/charts";
 import { hasMetrics, loadMetrics, loadSupply } from "@/lib/data";
+import { isDataPending, withData } from "@/lib/store/sync";
 import ChartBody from "./ChartBody";
 import type { ChartPageAsset } from "./types";
 
@@ -10,15 +11,16 @@ function updatedThrough(asset: ChartPageAsset): string {
   if (hasMetrics(asset.id)) return loadMetrics(asset.id).updatedThrough;
   try {
     return loadSupply(asset.id).updatedThrough;
-  } catch {
+  } catch (err) {
+    if (isDataPending(err)) throw err;
     return "";
   }
 }
 
 /** Shared page shell for both `/charts/[slug]` (BTC) and `/assets/[asset]/[slug]`. */
-export default function ChartPage({ def, asset }: { def: ChartDef; asset: ChartPageAsset }) {
+export default async function ChartPage({ def, asset }: { def: ChartDef; asset: ChartPageAsset }) {
   const text = chartText(def, asset);
-  const through = updatedThrough(asset);
+  const through = await withData(() => updatedThrough(asset));
 
   return (
     <main className="px-4 py-6 sm:px-8 sm:py-8">

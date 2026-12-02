@@ -2,7 +2,7 @@
  * Daily snapshot of the Coinbase app's rank in Apple's US App Store charts,
  * from Apple's public RSS chart feeds (free, no key). The feeds only show the
  * current chart, so history exists only from the first run onward; this
- * script appends one row per UTC day to data/raw/social/coinbase-app-rank.json.
+ * script appends one row per UTC day to raw/social/coinbase-app-rank.
  *
  *   tsx scripts/fetch-app-rank.ts
  *
@@ -10,8 +10,7 @@
  * Finance apps (top 100) and `overall` the rank among all free apps (top 100);
  * null means outside the top 100.
  */
-import fs from "node:fs";
-import path from "node:path";
+import { loadDataset, upsertSeriesRows } from "./lib/io";
 
 /** Coinbase: Buy Crypto & Stocks. */
 export const COINBASE_APP_ID = "886427730";
@@ -47,15 +46,16 @@ async function rank(url: string): Promise<number | null> {
 }
 
 async function main() {
-  const file = path.join(process.cwd(), "data", "raw", "social", "coinbase-app-rank.json");
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const prev: RankRow[] = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")).rows : [];
+  const key = "raw/social/coinbase-app-rank";
+  const prev: RankRow[] = (await loadDataset<{ rows: RankRow[] }>(key))?.rows ?? [];
   const row: RankRow = { date: new Date().toISOString().slice(0, 10), finance: await rank(FEEDS.finance), overall: await rank(FEEDS.overall) };
   const rows = upsertRow(prev, row);
-  fs.writeFileSync(
-    file,
-    JSON.stringify({ updatedAt: new Date().toISOString(), appId: COINBASE_APP_ID, source: "Apple iTunes RSS top free apps (US)", rows }),
-  );
+  // Only today's snapshot is new; upsert it into the stored history.
+  await upsertSeriesRows(key, [{ ...row }], {
+    updatedAt: new Date().toISOString(),
+    appId: COINBASE_APP_ID,
+    source: "Apple iTunes RSS top free apps (US)",
+  });
   console.log(`coinbase app rank ${row.date}: finance ${row.finance ?? ">100"}, overall ${row.overall ?? ">100"} (${rows.length} days stored)`);
 }
 

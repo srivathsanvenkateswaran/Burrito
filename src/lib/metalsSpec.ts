@@ -5,8 +5,6 @@
  * calls `metalsChartSpec()` first and falls through when it returns null.
  * Build-time only (reads data/ through the filesystem).
  */
-import fs from "node:fs";
-import path from "node:path";
 import {
   anchoredPath,
   bullAnchors,
@@ -25,6 +23,7 @@ import {
   type Point,
 } from "../../scripts/lib/metals";
 import { hasMetrics, loadMetrics } from "./data";
+import { readDatasetOrNull } from "./store/sync";
 import type { Block, ChartSpec } from "./chartSpec";
 import type { ChartPageAsset } from "../components/chart-page/types";
 
@@ -56,9 +55,7 @@ const fmt = (v: number, digits = 2) => v.toLocaleString("en-US", { maximumFracti
 
 /** Long monthly history (World Bank Pink Sheet averages) for gold/silver, or null. */
 function monthlyHistory(id: string): MonthClose[] | null {
-  const file = path.join(process.cwd(), "data", "raw", id, "monthly-history.json");
-  if (!fs.existsSync(file)) return null;
-  return (JSON.parse(fs.readFileSync(file, "utf8")) as { rows: MonthClose[] }).rows;
+  return readDatasetOrNull<{ rows: MonthClose[] }>(`raw/${id}/monthly-history`)?.rows ?? null;
 }
 
 function monthlyTrendSpec(asset: ChartPageAsset): ChartSpec {

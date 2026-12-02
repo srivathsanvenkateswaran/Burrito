@@ -209,6 +209,13 @@ export function exec<T>(fn: (c: Conn) => Promise<T>): Promise<T> {
   return run;
 }
 
+const writeListeners = new Set<() => void>();
+
+/** Called after every committed write in this process (the sync cache drops its copies). */
+export function onWrite(fn: () => void): void {
+  writeListeners.add(fn);
+}
+
 /** Runs `fn` inside BEGIN … COMMIT (ROLLBACK on throw). */
 export function tx<T>(fn: (c: Conn) => Promise<T>): Promise<T> {
   if (options.readOnly) return Promise.reject(new Error("store is read-only in this process"));
@@ -217,6 +224,7 @@ export function tx<T>(fn: (c: Conn) => Promise<T>): Promise<T> {
     try {
       const out = await fn(c);
       await c.run("COMMIT");
+      for (const l of writeListeners) l();
       return out;
     } catch (err) {
       await c.run("ROLLBACK").catch(() => undefined);

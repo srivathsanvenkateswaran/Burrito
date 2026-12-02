@@ -1,27 +1,27 @@
 /**
- * On-chain derivations → data/metrics/onchain-btc.json (+ eth-lite fields).
- * Sources: data/raw/onchain/{btc,eth}.json (Coin Metrics community) and
- * data/raw/onchain-bc/*.json (blockchain.com). Realized cap is derived as
+ * On-chain derivations → metrics/onchain-btc, onchain-eth, onchain-risk-btc.
+ * Sources: raw/onchain/{btc,eth} (Coin Metrics community) and
+ * raw/onchain-bc/* (blockchain.com). Realized cap is derived as
  * CapMrktCurUSD / CapMVRVCur since CapRealUSD is pro-tier.
  */
-import fs from "node:fs";
-import path from "node:path";
+import { Outputs, preloadPrefixes, readDataset } from "./lib/io";
 import { crossDates, sma } from "./lib/metrics";
 import { computeOnchainRisk, ONCHAIN_RISK_INPUTS } from "./lib/onchainRisk";
 import { mvrvZStep } from "./lib/mvrvZ";
 
-const rawDir = path.join(process.cwd(), "data", "raw");
-const outDir = path.join(process.cwd(), "data", "metrics");
+const out = new Outputs();
 
+/** A raw dataset by its old path under data/raw ("onchain/btc.json"). */
 function readJson(p: string): any {
-  return JSON.parse(fs.readFileSync(path.join(rawDir, p), "utf8"));
+  return readDataset(`raw/${p.replace(/\.json$/, "")}`);
 }
 
 function round(v: number | null | undefined, digits = 2): number | null {
   return v === null || v === undefined || !isFinite(v) ? null : Number(v.toFixed(digits));
 }
 
-function main() {
+async function main() {
+  await preloadPrefixes(["raw/onchain/", "raw/onchain-bc/"]);
   const cm = readJson("onchain/btc.json").rows as any[];
   const bcRev = new Map<string, number>(
     readJson("onchain-bc/miners-revenue.json").rows.map((r: any) => [r.date, r.value]),
@@ -114,10 +114,7 @@ function main() {
     }
   }
 
-  fs.writeFileSync(
-    path.join(outDir, "onchain-btc.json"),
-    `{\n"updatedAt": ${JSON.stringify(new Date().toISOString())},\n"ribbonEvents": ${JSON.stringify(ribbonEvents)},\n"rows": [\n${rows.map((r) => JSON.stringify(r)).join(",\n")}\n]\n}\n`,
-  );
+  out.put("metrics/onchain-btc", { updatedAt: new Date().toISOString(), ribbonEvents, rows });
 
   // eth-lite: the fields the ETH-flavored charts need
   const eth = readJson("onchain/eth.json").rows as any[];
@@ -138,10 +135,7 @@ function main() {
       price !== null && r.CapMVRVCur !== null && r.CapMVRVCur > 0 ? round(price / r.CapMVRVCur, 4) : null,
     };
   });
-  fs.writeFileSync(
-    path.join(outDir, "onchain-eth.json"),
-    `{\n"updatedAt": ${JSON.stringify(new Date().toISOString())},\n"rows": [\n${ethRows.map((r) => JSON.stringify(r)).join(",\n")}\n]\n}\n`,
-  );
+  out.put("metrics/onchain-eth", { updatedAt: new Date().toISOString(), rows: ethRows });
 
   // on-chain risk composite: each input scaled within its cycle band, averaged
   const risk = computeOnchainRisk(rows);
@@ -165,10 +159,8 @@ function main() {
     transform,
     bands: risk.bands[key].map((b) => ({ from: b.from, lower: sig(b.lower), upper: sig(b.upper) })),
   }));
-  fs.writeFileSync(
-    path.join(outDir, "onchain-risk-btc.json"),
-    `{\n"updatedAt": ${JSON.stringify(new Date().toISOString())},\n"inputs": ${JSON.stringify(riskInputs)},\n"rows": [\n${riskRows.map((r) => JSON.stringify(r)).join(",\n")}\n]\n}\n`,
-  );
+  out.put("metrics/onchain-risk-btc", { updatedAt: new Date().toISOString(), inputs: riskInputs, rows: riskRows });
+  await out.save();
 
   const last = rows.at(-1)!;
   console.log(
@@ -181,4 +173,7 @@ function main() {
   );
 }
 
-main();
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

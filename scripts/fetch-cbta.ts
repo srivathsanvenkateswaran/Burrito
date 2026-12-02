@@ -2,14 +2,13 @@
  * Central-bank total assets from the BIS "Central bank total assets" dataset
  * (WS_CBTA), for the banks FRED doesn't carry: the People's Bank of China and
  * the Bank of England. Free, keyless SDMX CSV; monthly, in billions of local
- * currency (CNY, GBP). Writes data/raw/cbta/<area>.json with rows dated to the
+ * currency (CNY, GBP). Writes raw/cbta/<area> (series bis:cbta:<area>) with rows dated to the
  * last day of the reference month, so a month's balance sheet is only "known"
  * once that month is over.
  *
  *   tsx scripts/fetch-cbta.ts
  */
-import fs from "node:fs";
-import path from "node:path";
+import { saveDataset } from "./lib/io";
 
 const AREAS: Record<string, { area: string; currency: string; name: string }> = {
   pboc: { area: "CN", currency: "CNY", name: "People's Bank of China" },
@@ -46,8 +45,6 @@ export function parseCbtaCsv(csv: string, currency: string): Row[] {
 }
 
 async function main() {
-  const dir = path.join(process.cwd(), "data", "raw", "cbta");
-  fs.mkdirSync(dir, { recursive: true });
   let ok = 0;
   for (const [id, { area, currency, name }] of Object.entries(AREAS)) {
     try {
@@ -58,10 +55,13 @@ async function main() {
       // FRED's ECB/BoJ series start in 1998–99; older history isn't needed.
       const rows = parseCbtaCsv(await res.text(), currency).filter((r) => r.date >= "1998-01-01");
       if (rows.length === 0) throw new Error("no rows");
-      fs.writeFileSync(
-        path.join(dir, `${id}.json`),
-        JSON.stringify({ updatedAt: new Date().toISOString(), source: `BIS WS_CBTA M.${area}`, name, unit: `${currency} billions`, rows }),
-      );
+      await saveDataset(`raw/cbta/${id}`, {
+        updatedAt: new Date().toISOString(),
+        source: `BIS WS_CBTA M.${area}`,
+        name,
+        unit: `${currency} billions`,
+        rows,
+      });
       console.log(`${id} (${name}): ${rows.length} rows (${rows[0].date} → ${rows.at(-1)!.date}), latest ${rows.at(-1)!.value}`);
       ok++;
     } catch (err) {

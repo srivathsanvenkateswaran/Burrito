@@ -11,6 +11,9 @@ import { recordCalibration } from "./helpers/calibration";
 import { loadMcapAggregates, loadMetrics, loadOnchainBtc, loadOnchainRisk } from "../src/lib/data";
 import { macroSpec, loadLiquidityRisk, loadRecessionRisk } from "../src/lib/macroSpec";
 import { groupScores, type GroupInput } from "../src/lib/riskGroups";
+import { SKIP_NO_DB, loadRealData } from "./helpers/data";
+
+const ready = loadRealData(["raw/", "metrics/btc/", "metrics/onchain-btc", "metrics/onchain-risk-btc", "metrics/mcap-aggregates"]);
 
 const near = (actual: number | null | undefined, expected: number, tol: number, what: string) => {
   recordCalibration(__filename, what, actual, expected);
@@ -18,7 +21,8 @@ const near = (actual: number | null | undefined, expected: number, tol: number, 
   assert.ok(Math.abs(actual - expected) <= tol, `${what}: ${actual} vs ${expected} (±${tol})`);
 };
 
-describe("composites: MVRV-Z uses σ(market cap)", () => {
+describe("composites: MVRV-Z uses σ(market cap)", { skip: SKIP_NO_DB }, async () => {
+  await ready;
   const z = new Map(loadOnchainBtc().rows.map((r) => [r.date, r.mvrvZ]));
   // 7XTLBzDzOHA (11-12 data), HNuV6mayKmk (11-17), 6EpZVnKKrOE (11-19)
   for (const [date, ben] of [
@@ -29,7 +33,8 @@ describe("composites: MVRV-Z uses σ(market cap)", () => {
     test(`${date} = ${ben}`, () => near(z.get(date), ben, 0.01, `MVRV-Z ${date}`));
 });
 
-describe("composites: on-chain risk inputs match the dashboard table", () => {
+describe("composites: on-chain risk inputs match the dashboard table", { skip: SKIP_NO_DB }, async () => {
+  await ready;
   const rows = new Map(loadOnchainRisk().rows.map((r) => [r.date, r]));
   // Dashboard input tables: 7XTL ("13 Nov" = 11-12 data), hj5y (11-13), HNu (11-17),
   // L62 (11-23), Kx7 (11-29 now, 10-29 1M, 2025-11-29 1Y, 2022-11-29 4Y).
@@ -73,14 +78,16 @@ describe("composites: on-chain risk inputs match the dashboard table", () => {
   });
 });
 
-describe("composites: short-term bubble risk is price ÷ 20W SMA", () => {
+describe("composites: short-term bubble risk is price ÷ 20W SMA", { skip: SKIP_NO_DB }, async () => {
+  await ready;
   test("2026-11-29 = 0.815 (Ben, Kx7 notes)", () => {
     const r = loadMetrics("btc").rows.find((x) => x.date === "2026-11-29")!;
     near(r.close / r.sma20w!, 0.815, 0.005, "bubble ratio");
   });
 });
 
-describe("composites: total crypto market cap trendline risk", () => {
+describe("composites: total crypto market cap trendline risk", { skip: SKIP_NO_DB }, async () => {
+  await ready;
   const rows = new Map(loadMcapAggregates().rows.map((r) => [r.date, r.trendRisk]));
   // Kx7 dashboard: now / 1M / 1Y / 4Y; HNu dashboard 11-17
   for (const [date, ben] of [
@@ -93,7 +100,8 @@ describe("composites: total crypto market cap trendline risk", () => {
     test(`${date} = ${ben}`, () => near(rows.get(date), ben, 0.04, `trend risk ${date}`));
 });
 
-describe("composites: macro recession risk (coincident)", () => {
+describe("composites: macro recession risk (coincident)", { skip: SKIP_NO_DB }, async () => {
+  await ready;
   const { rows } = loadRecessionRisk();
   const last = rows.at(-1)!;
   test("latest summary and categories near 0 (Ben 0.011; 0.006 / 0.018 / 0.010)", () => {
@@ -109,14 +117,16 @@ describe("composites: macro recession risk (coincident)", () => {
   });
 });
 
-describe("composites: liquidity risk", () => {
+describe("composites: liquidity risk", { skip: SKIP_NO_DB }, async () => {
+  await ready;
   test("latest month ≈ 0.892 (Ben, 2026-11)", () => {
     const rows = loadLiquidityRisk()!;
     near(rows.at(-1)!.risk, 0.892, 0.03, "liquidity risk");
   });
 });
 
-describe("composites: business cycle indicator", () => {
+describe("composites: business cycle indicator", { skip: SKIP_NO_DB }, async () => {
+  await ready;
   test("Nov 2026 ≈ 0.270", () => {
     const spec = macroSpec("business-cycles")!;
     const pts = (spec.blocks[1].props as { series: { points: { date: string; value: number | null }[] }[] }).series[0].points;
@@ -124,7 +134,8 @@ describe("composites: business cycle indicator", () => {
   });
 });
 
-describe("composites: global net liquidity includes PBoC and BoE", () => {
+describe("composites: global net liquidity includes PBoC and BoE", { skip: SKIP_NO_DB }, async () => {
+  await ready;
   const spec = macroSpec("global-net-liquidity")!;
   const pts = (spec.blocks[1].props as { series: { points: { date: string; value: number | null }[] }[] }).series[0].points;
   for (const [date, ben] of [

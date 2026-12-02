@@ -1,5 +1,4 @@
-import fs from "node:fs";
-import path from "node:path";
+import { hasDataset, readDataset, readDatasetOrNull } from "./store/sync";
 import type { MetricRow } from "@/components/PriceChart";
 import type { MonthlyReturn } from "@/components/MonthlyHeatmap";
 import type { YearSeries } from "@/components/YtdRoiChart";
@@ -23,24 +22,18 @@ export interface MetricsFile {
 }
 
 /**
- * Parsed-file cache, keyed by path. Static generation renders hundreds of
- * pages in one process and most of them read the same handful of files
- * (BTC's daily.json alone was parsed ~300 times per build before this).
+ * Every loader reads a dataset from the local database through the in-memory
+ * cache in lib/store/sync.ts: keys are the old file paths under data/ minus
+ * `.json`. Callers run inside `withData()` (route handlers, server
+ * components, scripts), which loads whatever is missing and re-runs them.
  */
-const jsonCache = new Map<string, unknown>();
-
 function loadJson<T>(...segments: string[]): T {
-  const file = path.join(process.cwd(), "data", ...segments);
-  const hit = jsonCache.get(file);
-  if (hit !== undefined) return hit as T;
-  const parsed = JSON.parse(fs.readFileSync(file, "utf8")) as T;
-  jsonCache.set(file, parsed);
-  return parsed;
+  return readDataset<T>(segments.join("/").replace(/\.json$/, ""));
 }
 
 /** True when the per-asset metric suite has been computed for `id` (spcx, for one, is too short). */
 export function hasMetrics(id: string): boolean {
-  return fs.existsSync(path.join(process.cwd(), "data", "metrics", id, "daily.json"));
+  return hasDataset(`metrics/${id}/daily`);
 }
 
 export function loadMetrics(asset = "btc"): MetricsFile {
@@ -232,10 +225,7 @@ export interface CrossCorrelationsFile {
  * render a "not computed yet" note instead of crashing the build.
  */
 export function loadCrossCorrelations(): CrossCorrelationsFile | null {
-  if (!fs.existsSync(path.join(process.cwd(), "data", "metrics", "correlations-cross.json"))) {
-    return null;
-  }
-  return loadJson<CrossCorrelationsFile>("metrics", "correlations-cross.json");
+  return readDatasetOrNull<CrossCorrelationsFile>("metrics/correlations-cross");
 }
 
 export interface CrossAssetFile {
@@ -249,10 +239,7 @@ export interface CrossAssetFile {
  * null until compute-assets.ts has produced it.
  */
 export function loadCrossAsset(): CrossAssetFile | null {
-  if (!fs.existsSync(path.join(process.cwd(), "data", "metrics", "cross-asset.json"))) {
-    return null;
-  }
-  return loadJson<CrossAssetFile>("metrics", "cross-asset.json");
+  return readDatasetOrNull<CrossAssetFile>("metrics/cross-asset");
 }
 
 export interface ComparisonLine {
@@ -409,8 +396,7 @@ export interface EventRoiFile {
 
 /** Event studies (scripts/compute-events.ts); null for assets without them. */
 export function loadEventStudies(asset = "btc"): EventStudiesFile | null {
-  if (!fs.existsSync(path.join(process.cwd(), "data", "metrics", asset, "event-studies.json"))) return null;
-  return loadJson<EventStudiesFile>("metrics", asset, "event-studies.json");
+  return readDatasetOrNull<EventStudiesFile>(`metrics/${asset}/event-studies`);
 }
 
 export function loadEventRoi(asset = "btc"): EventRoiFile {

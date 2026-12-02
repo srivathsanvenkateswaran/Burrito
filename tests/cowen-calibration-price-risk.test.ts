@@ -3,13 +3,11 @@
  * IntoTheCryptoverse (ITC) published: dashboard readings, chart tooltips and
  * risk ladders. The constants in scripts/lib/priceRisk.ts were fitted to these
  * with hindsight, so this guards against regressions in the model, not
- * against selection bias. Reads the real files under data/raw.
+ * against selection bias. Reads raw prices from the local database.
  */
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { recordCalibration } from "./helpers/calibration";
-import fs from "node:fs";
-import path from "node:path";
 import {
   maRisk,
   maRiskAsOf,
@@ -19,6 +17,9 @@ import {
   riskAtPrice,
   type RiskAssetClass,
 } from "../scripts/lib/priceRisk";
+import { SKIP_NO_DB, json, loadRealData } from "./helpers/data";
+
+const ready = loadRealData(["raw/"]);
 
 interface Raw {
   dates: string[];
@@ -29,7 +30,7 @@ const cache = new Map<string, Raw>();
 function raw(id: string): Raw {
   let r = cache.get(id);
   if (!r) {
-    const rows = JSON.parse(fs.readFileSync(path.join(process.cwd(), "data", "raw", id, "daily.json"), "utf8")).rows;
+    const rows = json("raw", id, "daily.json").rows;
     r = { dates: rows.map((x: { date: string }) => x.date), closes: rows.map((x: { close: number }) => x.close) };
     cache.set(id, r);
   }
@@ -65,7 +66,8 @@ function near(actual: number, expected: number, tol: number, what: string): void
   assert.ok(Math.abs(actual - expected) <= tol, `${what}: got ${actual.toFixed(3)}, ITC ${expected}, tolerance ±${tol}`);
 }
 
-describe("price-risk", () => {
+describe("price-risk", { skip: SKIP_NO_DB }, async () => {
+  await ready;
   describe("BTC dated readings", () => {
     const cases: [string, number][] = [
       ["2022-11-30", 0.234],

@@ -1,5 +1,4 @@
-import fs from "node:fs";
-import path from "node:path";
+import { getPriceSeries, replacePriceSeries, type PriceRow } from "../../src/lib/store/prices";
 
 export interface DailyRow {
   date: string; // YYYY-MM-DD (UTC for crypto; exchange-local trading date for equities/indices)
@@ -257,26 +256,26 @@ export function mergeRows(base: DailyRow[], preferred: DailyRow[]): DailyRow[] {
   return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
 }
 
-export function seriesPath(asset: string): string {
-  return path.join(process.cwd(), "data", "raw", asset.toLowerCase(), "daily.json");
+/** The stored daily series for a registry id (or symbol, lowercased), from the database. */
+export async function readSeries(asset: string): Promise<DailySeries | null> {
+  return (await getPriceSeries(asset.toLowerCase())) as DailySeries | null;
 }
 
-export function readSeries(asset: string): DailySeries | null {
-  const file = seriesPath(asset);
-  if (!fs.existsSync(file)) return null;
-  return JSON.parse(fs.readFileSync(file, "utf8"));
-}
-
-/** Write a series; `id` selects the directory when it differs from the symbol (e.g. samsung / 005930.KS). */
-export function writeSeries(series: DailySeries, id: string = series.asset): void {
-  const file = seriesPath(id);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  // One row per line keeps git diffs to exactly the appended days.
-  const rows = series.rows.map((r) => `    ${JSON.stringify(r)}`).join(",\n");
-  const head = JSON.stringify(
+/**
+ * Stores a series as the new state of `id` (default: the symbol, lowercased;
+ * e.g. samsung / 005930.KS). Only new or changed days are written, tagged
+ * with `source`; unchanged history keeps its original source.
+ */
+export async function writeSeries(
+  series: DailySeries,
+  id: string = series.asset,
+  source: string | ((row: DailyRow) => string) = "unknown",
+): Promise<{ added: number; updated: number; removed: number }> {
+  const { added, updated, removed } = await replacePriceSeries(
+    id.toLowerCase(),
     { asset: series.asset, quote: series.quote, updatedAt: series.updatedAt },
-    null,
-    2,
-  ).slice(0, -2);
-  fs.writeFileSync(file, `${head},\n  "rows": [\n${rows}\n  ]\n}\n`);
+    series.rows,
+    source as string | ((row: PriceRow) => string),
+  );
+  return { added, updated, removed };
 }

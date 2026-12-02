@@ -3,8 +3,6 @@
  * US election days and government shutdowns, snapped to the asset's own
  * trading days. Build-time only (reads FRED through ./data).
  */
-import fs from "node:fs";
-import path from "node:path";
 import {
   bpLabel,
   elections,
@@ -15,9 +13,10 @@ import {
 } from "../../scripts/lib/eventDates";
 import type { PriceEvent } from "../components/PriceChart";
 import { loadFred } from "./data";
+import { hasDataset, onDataChange } from "./store/sync";
 
 function hasFred(id: string): boolean {
-  return fs.existsSync(path.join(process.cwd(), "data", "raw", "fred", `${id}.json`));
+  return hasDataset(`raw/fred/${id}`);
 }
 
 /** decision date → change in percentage points, for every target change on record. */
@@ -28,6 +27,10 @@ function targetChangesByDate(): Map<string, number> {
 }
 
 let cache: { date: string; kind: PriceEvent["kind"]; text: string; color: string }[] | null = null;
+// Rebuilt from the Fed target series after a refresh.
+onDataChange(() => {
+  cache = null;
+});
 
 function allEvents() {
   if (cache) return cache;

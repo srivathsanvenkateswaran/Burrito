@@ -48,6 +48,25 @@ function buildSyntheticSeries(rowCount: number): DailySeries {
   return { asset: "TEST", quote: "USD", updatedAt: `${rows[rows.length - 1].date}T00:00:00.000Z`, rows };
 }
 
+/**
+ * computeAsset is pure: it takes the cached fan fit and returns its outputs.
+ * This stands in for the caller's persistence (scripts/compute.ts saves to
+ * the database) with one JSON file per output, so the tests can inspect them
+ * and the fan cache round-trips the way it does in the pipeline.
+ */
+function computeToDir(d: AssetDef, s: DailySeries, opts: { outDir: string; refit?: boolean }) {
+  const dir = path.join(opts.outDir, d.id);
+  fs.mkdirSync(dir, { recursive: true });
+  const cacheFile = path.join(dir, "fan-params.json");
+  const fanCache = fs.existsSync(cacheFile) ? JSON.parse(fs.readFileSync(cacheFile, "utf8")) : null;
+  const { outputs, ...summary } = computeAsset(d, s, { refit: opts.refit, fanCache });
+  for (const [name, v] of Object.entries(outputs)) {
+    if (name === "fan-params" && !summary.fanRefit) continue; // reused, not rewritten
+    fs.writeFileSync(path.join(dir, `${name}.json`), JSON.stringify(v));
+  }
+  return summary;
+}
+
 const ROW_COUNT = 800;
 
 const def: AssetDef = {
@@ -69,7 +88,7 @@ describe("computeAsset (integration, synthetic 800-row series)", () => {
 
   const series = buildSyntheticSeries(ROW_COUNT);
   const outDir = path.join(tmpDir, "metrics");
-  const summary = computeAsset(def, series, { outDir });
+  const summary = computeToDir(def, series, { outDir });
   const dir = path.join(outDir, def.id);
 
   const EXPECTED_FILES = [
@@ -167,7 +186,7 @@ describe("computeAsset (integration, synthetic 800-row series)", () => {
     const before = fs.readFileSync(cacheFile, "utf8");
     const mtimeBefore = fs.statSync(cacheFile).mtimeMs;
 
-    const summary2 = computeAsset(def, series, { outDir });
+    const summary2 = computeToDir(def, series, { outDir });
 
     const after = fs.readFileSync(cacheFile, "utf8");
     assert.equal(summary2.fanRefit, false);
@@ -176,7 +195,7 @@ describe("computeAsset (integration, synthetic 800-row series)", () => {
   });
 
   test("passing { refit: true } always refits", () => {
-    const summary3 = computeAsset(def, series, { outDir, refit: true });
+    const summary3 = computeToDir(def, series, { outDir, refit: true });
     assert.equal(summary3.fanRefit, true);
   });
 });
@@ -192,7 +211,7 @@ describe("time origin (B1: ln t must never be 0 on the first row)", () => {
     JSON.parse(fs.readFileSync(path.join(outDir, id, file), "utf8"));
 
   const run = (id: string, origin?: string) => {
-    computeAsset({ ...def, id, ...(origin ? { origin } : {}) }, series, { outDir, refit: true });
+    computeToDir({ ...def, id, ...(origin ? { origin } : {}) }, series, { outDir, refit: true });
     return { daily: read(id, "daily.json"), params: read(id, "fan-params.json") };
   };
 
@@ -273,16 +292,16 @@ describe("fan cache fingerprint (B2: a split must force a refit)", () => {
     })),
   });
 
-  const baseline = computeAsset(splitDef, series, { outDir, refit: true });
+  const baseline = computeToDir(splitDef, series, { outDir, refit: true });
   const baselineFair = fairLast();
 
   test("a plain append reuses the cached fit", () => {
-    const appended = computeAsset(splitDef, appendOneDay(series), { outDir });
+    const appended = computeToDir(splitDef, appendOneDay(series), { outDir });
     assert.equal(appended.fanRefit, false);
   });
 
   test("a split rewrite invalidates the cache and refits to the new price scale", () => {
-    const split = computeAsset(splitDef, appendOneDay(applySplit(series, 4)), { outDir });
+    const split = computeToDir(splitDef, appendOneDay(applySplit(series, 4)), { outDir });
     assert.equal(split.fanRefit, true, "closes[0] changed; the cached fit must not be reused");
     const ratio = baselineFair / fairLast();
     assert.ok(ratio > 3.5 && ratio < 4.5, `fair should fall by ~4x after a 4:1 split, got ${ratio}`);
@@ -290,7 +309,7 @@ describe("fan cache fingerprint (B2: a split must force a refit)", () => {
   });
 
   test("a rewrite of only the recent tail also invalidates the cache", () => {
-    computeAsset(splitDef, series, { outDir, refit: true });
+    computeToDir(splitDef, series, { outDir, refit: true });
     const tailChanged: DailySeries = {
       ...series,
       rows: series.rows.map((r, i) =>
@@ -299,12 +318,12 @@ describe("fan cache fingerprint (B2: a split must force a refit)", () => {
     };
     // Same firstDate and firstClose, same lastDate — only the fitted-through
     // close moved, which the fittedThroughClose field is there to catch.
-    assert.equal(computeAsset(splitDef, appendOneDay(tailChanged), { outDir }).fanRefit, true);
+    assert.equal(computeToDir(splitDef, appendOneDay(tailChanged), { outDir }).fanRefit, true);
   });
 
   test("changing the origin shift invalidates the cache", () => {
-    computeAsset(splitDef, series, { outDir, refit: true });
-    const shifted = computeAsset({ ...splitDef, origin: "2018-05-19" }, appendOneDay(series), {
+    computeToDir(splitDef, series, { outDir, refit: true });
+    const shifted = computeToDir({ ...splitDef, origin: "2018-05-19" }, appendOneDay(series), {
       outDir,
     });
     assert.equal(shifted.fanRefit, true);
@@ -410,7 +429,7 @@ describe("class-scaled ROI cap (S3) and close-only Supertrend (S4)", () => {
   };
 
   test("a crypto asset's ROI paths stop at the four-year cap", () => {
-    computeAsset({ ...def, id: "cyc-crypto", class: "crypto", periodsPerYear: 365 }, series, {
+    computeToDir({ ...def, id: "cyc-crypto", class: "crypto", periodsPerYear: 365 }, series, {
       outDir,
       refit: true,
     });
@@ -418,19 +437,19 @@ describe("class-scaled ROI cap (S3) and close-only Supertrend (S4)", () => {
   });
 
   test("an equity's ROI paths run past four years instead of freezing", () => {
-    computeAsset({ ...def, id: "cyc-equity", class: "equity" }, series, { outDir, refit: true });
+    computeToDir({ ...def, id: "cyc-equity", class: "equity" }, series, { outDir, refit: true });
     const day = lastDay("cyc-equity", "peaks");
     assert.ok(day > 1460, `equity path still capped at ${day} days`);
     assert.ok(day < 3650, "the ten-year cap should not be reached by a six-year series");
   });
 
   test("an index gets the same ten-year cap as an equity", () => {
-    computeAsset({ ...def, id: "cyc-index", class: "index" }, series, { outDir, refit: true });
+    computeToDir({ ...def, id: "cyc-index", class: "index" }, series, { outDir, refit: true });
     assert.equal(lastDay("cyc-index", "peaks"), lastDay("cyc-equity", "peaks"));
   });
 
   test("a close-only series leaves Supertrend null on every row and does not throw", () => {
-    computeAsset({ ...def, id: "close-only" }, cycleSeries(true), { outDir, refit: true });
+    computeToDir({ ...def, id: "close-only" }, cycleSeries(true), { outDir, refit: true });
     const ta = JSON.parse(fs.readFileSync(path.join(outDir, "close-only", "ta.json"), "utf8"));
     assert.ok(ta.rows.length > 0);
     assert.ok(

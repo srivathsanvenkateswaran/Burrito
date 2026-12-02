@@ -1,5 +1,5 @@
 /**
- * Event studies → data/metrics/<id>/event-studies.json for BTC, ETH, SOL, the
+ * Event studies → metrics/<id>/event-studies for BTC, ETH, SOL, the
  * three US indices, gold, silver and the dollar index: each asset's path
  * around Fed rate decisions, large IPOs, government shutdowns, Thanksgiving
  * and presidential terms. Which studies a page shows is decided by the chart
@@ -7,14 +7,13 @@
  *
  * Paths are stored normalised to each study's default day; the chart
  * re-normalises and averages them in the browser (scripts/lib/eventStudy.ts).
- * Needs data/raw/fred/fed-target{,-upper}.json (npm run data:fred) for the
- * rate studies; without them those studies are skipped with a warning.
+ * Needs raw/fred/fed-target{,-upper} (npm run data:fred) for the rate
+ * studies; without them those studies are skipped with a warning. Also
+ * rebuilds the `events` table (every named date, for SQL).
  */
-import fs from "node:fs";
-import path from "node:path";
 import { FULL_SUITE } from "./lib/assets";
-import { jsonLines } from "./lib/computeAsset";
-import { readSeries } from "./lib/marketData";
+import { Outputs, preload, readDatasetOrNull, seriesSync as readSeries } from "./lib/io";
+import { seedEvents } from "../src/lib/store/events";
 import {
   bpLabel,
   fedTargetChanges,
@@ -40,7 +39,6 @@ import {
   type StudyData,
 } from "./lib/eventStudy";
 
-const root = process.cwd();
 /**
  * Crypto majors with a full suite, the indices, the metals and DXY. Single
  * equities are left out: most of their history here starts in 2016, too
@@ -61,14 +59,12 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 const monthYear = (date: string) => `${MONTHS[Number(date.slice(5, 7)) - 1]} ${date.slice(0, 4)}`;
 
 function readFred(id: string): RateRow[] | null {
-  const file = path.join(root, "data", "raw", "fred", `${id}.json`);
-  if (!fs.existsSync(file)) return null;
-  return (JSON.parse(fs.readFileSync(file, "utf8")) as { rows: RateRow[] }).rows;
+  return readDatasetOrNull<{ rows: RateRow[] }>(`raw/fred/${id}`)?.rows ?? null;
 }
 
 /**
  * Daily closes. ETH's exchange history starts 2017-08-17, so earlier days
- * come from Coin Metrics' reference rate (data/raw/onchain/eth.json
+ * come from Coin Metrics' reference rate (raw/onchain/eth
  * PriceUSD, 2015-08-08 →, stored to 6 significant digits) — enough to cover
  * the December 2015 hike.
  */
@@ -76,11 +72,8 @@ function closes(id: string): CloseRow[] {
   const series = readSeries(id);
   const rows = (series?.rows ?? []).map((r) => ({ date: r.date, close: r.close }));
   if (id === "eth" && rows.length > 0) {
-    const file = path.join(root, "data", "raw", "onchain", "eth.json");
-    if (fs.existsSync(file)) {
-      const onchain = JSON.parse(fs.readFileSync(file, "utf8")) as {
-        rows: { date: string; PriceUSD: number | null }[];
-      };
+    const onchain = readDatasetOrNull<{ rows: { date: string; PriceUSD: number | null }[] }>("raw/onchain/eth");
+    if (onchain) {
       const first = rows[0].date;
       const early = onchain.rows
         .filter((r) => r.date < first && r.PriceUSD !== null && r.PriceUSD > 0)
@@ -214,7 +207,14 @@ function windowsFor(rows: CloseRow[], def: StudyDef, minDate = ""): EventWindow[
   });
 }
 
-function main() {
+async function main() {
+  await preload([
+    "raw/fred/fed-target",
+    "raw/fred/fed-target-upper",
+    "raw/onchain/eth",
+    ...ASSET_IDS.map((id) => `raw/${id}/daily`),
+  ]);
+  const out = new Outputs();
   const defs = studyDefs();
   for (const id of ASSET_IDS) {
     const rows = closes(id);
@@ -244,11 +244,14 @@ function main() {
           (s.current ? `, current ${s.current.label} day ${s.current.today}` : ""),
       );
     }
-    const dir = path.join(root, "data", "metrics", id);
-    fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, "event-studies.json"), jsonLines(file) + "\n");
+    out.put(`metrics/${id}/event-studies`, file);
     console.log(`${id} (through ${lastDate})\n  ${notes.join("\n  ")}`);
   }
+  await out.save();
+  console.log(`events table: ${await seedEvents()} dated events`);
 }
 
-main();
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

@@ -16,11 +16,10 @@
  * (~4 minutes at the polite rate). Requests are spaced DELAY_MS apart and a
  * 429 waits out the window (community limit ~10 requests / 6 s per IP).
  *
- * Output: data/raw/universe/top.json, one snapshot per line:
+ * Output: raw/universe/top (universe_snapshots), one snapshot per date:
  *   ["YYYY-MM-DD", [[id, priceUSD, mcap $M], …]]   largest first
  */
-import fs from "node:fs";
-import path from "node:path";
+import { loadDataset, saveDataset } from "./lib/io";
 import { circulatingMcap, type CmMcapRow } from "./lib/circulatingMcap";
 import { lastClosedUtcDate, toUtcDate } from "./lib/marketData";
 import {
@@ -38,7 +37,7 @@ const BASE = "https://community-api.coinmetrics.io/v4";
 const DELAY_MS = 700;
 const UPDATE_DAYS = 35;
 const REBUILD_DAYS = 10;
-const FILE = path.join(process.cwd(), "data", "raw", "universe", "top.json");
+const KEY = "raw/universe/top";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 let requests = 0;
@@ -111,13 +110,12 @@ async function fetchRows(assets: string[], start: string, batchSize: number): Pr
   return out;
 }
 
-function readStored(): Snapshot[] | null {
-  if (!fs.existsSync(FILE)) return null;
-  return parseUniverse(JSON.parse(fs.readFileSync(FILE, "utf8")));
+async function readStored(): Promise<Snapshot[] | null> {
+  const file = await loadDataset<Parameters<typeof parseUniverse>[0]>(KEY);
+  return file ? parseUniverse(file) : null;
 }
 
-function write(snaps: Snapshot[], excluded: Record<Exclude<CoinClass, "coin">, string[]>): void {
-  fs.mkdirSync(path.dirname(FILE), { recursive: true });
+async function write(snaps: Snapshot[], excluded: Record<Exclude<CoinClass, "coin">, string[]>): Promise<void> {
   const head = {
     source: "Coin Metrics community API: CapMrktEstUSD (backcast from PriceUSD before 2019-06-22) and PriceUSD",
     url: "https://docs.coinmetrics.io/api/v4",
@@ -127,13 +125,12 @@ function write(snaps: Snapshot[], excluded: Record<Exclude<CoinClass, "coin">, s
     updatedAt: new Date().toISOString(),
     excluded,
   };
-  const body = snaps.map((s) => JSON.stringify(s)).join(",\n");
-  fs.writeFileSync(FILE, `${JSON.stringify(head, null, 2).slice(0, -2)},\n  "rows": [\n${body}\n  ]\n}\n`);
+  await saveDataset(KEY, { ...head, rows: snaps });
 }
 
 async function main() {
   const full = process.argv.includes("--full");
-  const stored = full ? null : readStored();
+  const stored = full ? null : await readStored();
   const cutoff = lastClosedUtcDate();
   const lastStored = stored?.at(-1)?.[0];
   if (lastStored && lastStored >= cutoff) {
@@ -195,7 +192,7 @@ async function main() {
   for (const s of fresh) merged.set(s[0], s);
   const snaps = [...merged.values()].sort((a, b) => a[0].localeCompare(b[0]));
   for (const k of Object.keys(excluded) as (keyof typeof excluded)[]) excluded[k].sort();
-  write(snaps, excluded);
+  await write(snaps, excluded);
   const last = snaps.at(-1)!;
   const total = last[1].reduce((s, c) => s + c[2], 0);
   console.log(

@@ -11,7 +11,8 @@
  * CapMVRVCur is, so realized cap is derivable (CapMrktCurUSD / CapMVRVCur),
  * and FeeTotUSD is derivable (FeeTotNtv * PriceUSD).
  *
- * Output: data/raw/onchain/<asset>.json
+ * Output: raw/onchain/<asset> (series coinmetrics:<asset>:<Metric>). After the
+ * first run it fetches from a week before the last stored day and upserts.
  *   { updatedAt, metrics, rows: [{ date, <MetricName>: number|null, ... }] }
  *   ascending, excluding today's (UTC) still-forming values.
  *   Rounding: USD totals & counts to whole numbers, supply to whole units,
@@ -19,9 +20,8 @@
  *   significant digits. PriceUSD used to be rounded to whole dollars, which
  *   flattened every sub-$10 day (ETH read $1 through December 2015).
  */
-import fs from "node:fs";
-import path from "node:path";
 import { toUtcDate } from "./lib/marketData";
+import { lastSeriesDate, saveDataset, upsertSeriesRows } from "./lib/io";
 
 const API = "https://community-api.coinmetrics.io/v4/timeseries/asset-metrics";
 const DELAY_MS = 700; // ~8.5 req / 6 s, under the ~10 req / 6 s community limit
@@ -99,23 +99,24 @@ function round(metric: MetricName, value: number): number {
   return Number(value.toPrecision(6)); // 6 significant digits
 }
 
-function write(asset: string, rows: Row[]) {
-  const file = path.join(process.cwd(), "data", "raw", "onchain", `${asset}.json`);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(
-    file,
-    JSON.stringify({ updatedAt: new Date().toISOString(), metrics: METRICS, rows }),
-  );
-  return file;
+/** Days refetched before the last stored date (Coin Metrics revises recent values). */
+const OVERLAP_DAYS = 7;
+
+async function write(asset: string, rows: Row[], incremental: boolean): Promise<string> {
+  const key = `raw/onchain/${asset}`;
+  const header = { updatedAt: new Date().toISOString(), metrics: METRICS };
+  if (incremental) await upsertSeriesRows(key, rows, header);
+  else await saveDataset(key, { ...header, rows });
+  return key;
 }
 
-/** Fetch full daily history of all metrics for one asset (wide rows). */
-async function fetchAsset(asset: string): Promise<Row[]> {
+/** Daily history of all metrics for one asset (wide rows), from `since` (or the start). */
+async function fetchAsset(asset: string, since: string | null): Promise<Row[]> {
   const rows: Row[] = [];
   const today = toUtcDate(Date.now());
   let url: string | undefined =
     `${API}?assets=${asset}&metrics=${METRICS.join(",")}&frequency=1d` +
-    `&page_size=10000&paging_from=start`;
+    `&page_size=10000&paging_from=start${since ? `&start_time=${since}` : ""}`;
   while (url) {
     const body = await getJson(url);
     for (const r of body.data as any[]) {
@@ -138,13 +139,15 @@ async function main() {
   let failures = 0;
   for (const [i, asset] of ASSETS.entries()) {
     try {
-      const rows = await fetchAsset(asset);
+      const last = await lastSeriesDate(`raw/onchain/${asset}`);
+      const since = last ? toUtcDate(Date.parse(`${last}T00:00:00Z`) - OVERLAP_DAYS * 86_400_000) : null;
+      const rows = await fetchAsset(asset, since);
       if (rows.length === 0) {
         console.warn(`${asset}: no rows returned`);
         failures++;
         continue;
       }
-      const file = write(asset, rows);
+      const file = await write(asset, rows, since !== null);
       console.log(
         `${asset}: ${rows.length} rows (${rows[0].date} → ${rows.at(-1)!.date}) → ${file}`,
       );
@@ -155,7 +158,7 @@ async function main() {
     if (i < ASSETS.length - 1) await sleep(DELAY_MS);
   }
   console.log(`done: ${requestCount} requests`);
-  // partial failure is fine (stale files stay); total failure should fail the job
+  // partial failure is fine (stored series stay); total failure fails the step
   if (failures === ASSETS.length) process.exit(1);
 }
 

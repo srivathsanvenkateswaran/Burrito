@@ -119,3 +119,65 @@ export async function upsertPrices(
     return { added: rows.length - updated, updated, lastDate: d };
   });
 }
+
+const PRICE_KEYS = ["open", "high", "low", "close", "volumeUsd", "adjClose", "volume"] as const;
+
+function sameRow(a: PriceRow, b: PriceRow): boolean {
+  return PRICE_KEYS.every((k) => (a[k] ?? null) === (b[k] ?? null));
+}
+
+/**
+ * Makes the stored series equal `rows` while writing only what changed: new
+ * and modified days are upserted with `source`, days no longer present are
+ * deleted, and untouched history keeps its original per-row source. This is
+ * what a fetcher's "merge the refetched window into the stored series" step
+ * becomes.
+ */
+export async function replacePriceSeries(
+  assetId: string,
+  header: PriceHeader,
+  rows: PriceRow[],
+  source: string | ((row: PriceRow) => string),
+): Promise<UpsertResult & { removed: number }> {
+  const stored = await getPrices(assetId);
+  const byDate = new Map(stored.map((r) => [r.date, r]));
+  const keep = new Set(rows.map((r) => r.date));
+  const changed = rows.filter((r) => {
+    const s = byDate.get(r.date);
+    return !s || !sameRow(s, r);
+  });
+  const removed = stored.filter((r) => !keep.has(r.date)).map((r) => r.date);
+  return tx(async (c) => {
+    const exists = await c.all<{ n: number }>("SELECT count(*)::INTEGER AS n FROM datasets WHERE key = $1", [key(assetId)]);
+    if (!exists[0].n) {
+      await c.run(
+        `INSERT INTO datasets (key, kind, entity, meta, row_count, updated_at) VALUES ($1, 'prices', $2, $3, 0, current_timestamp)`,
+        [key(assetId), assetId, JSON.stringify(header)],
+      );
+      await c.run("INSERT INTO assets (asset_id, symbol, quote_ccy) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING", [
+        assetId,
+        header.asset,
+        header.quote,
+      ]);
+    }
+    for (let i = 0; i < removed.length; i += 500) {
+      const chunk = removed.slice(i, i + 500);
+      await c.run(
+        `DELETE FROM prices WHERE asset_id = $1 AND date IN (${chunk.map((_, j) => `$${j + 2}::DATE`).join(", ")})`,
+        [assetId, ...chunk],
+      );
+    }
+    if (changed.length) {
+      const srcOf = typeof source === "function" ? source : () => source;
+      await c.run("CREATE OR REPLACE TEMP TABLE _prices_in AS SELECT * FROM prices LIMIT 0");
+      await c.append("_prices_in", changed.map((r) => priceRow(assetId, r, srcOf(r))));
+      await c.run("INSERT OR REPLACE INTO prices SELECT * FROM _prices_in");
+      await c.run("DROP TABLE _prices_in");
+    }
+    // The header is replaced whole, as the file used to be.
+    await c.run("UPDATE datasets SET meta = $2 WHERE key = $1", [key(assetId), JSON.stringify(header)]);
+    await refreshDatasetStats(c, key(assetId));
+    const added = changed.filter((r) => !byDate.has(r.date)).length;
+    return { added, updated: changed.length - added, removed: removed.length, lastDate: rows.at(-1)?.date ?? null };
+  });
+}

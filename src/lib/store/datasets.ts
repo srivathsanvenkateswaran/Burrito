@@ -468,7 +468,10 @@ export interface SaveOptions {
   source?: PriceSource;
 }
 
-async function saveIn(c: Conn, key: string, value: unknown, opts: SaveOptions = {}): Promise<void> {
+async function saveIn(c: Conn, key: string, raw: unknown, opts: SaveOptions = {}): Promise<void> {
+  // Store exactly what the JSON file would have held: undefined fields drop
+  // out and non-finite numbers become null, as JSON.stringify did on write.
+  const value = JSON.parse(JSON.stringify(raw)) as unknown;
   const kind = kindForKey(key);
   switch (kind) {
     case "prices":

@@ -1,5 +1,5 @@
 /**
- * Total stablecoin market cap from DefiLlama → data/raw/stables/aggregate.json
+ * Total stablecoin market cap from DefiLlama → raw/stables/aggregate
  * ({updatedAt, rows: [{date, mcap}]}, one row per line). `mcap` is the sum of
  * `totalCirculatingUSD` across every peg type (USD, EUR, ...), i.e. every
  * stablecoin DefiLlama tracks, valued in dollars. Free, no key, daily since
@@ -12,12 +12,11 @@
  * daily workflow runs this step with continue-on-error.
  * Run: `npm run data:stables-total`.
  */
-import fs from "node:fs";
-import path from "node:path";
 import { lastClosedUtcDate, toUtcDate } from "./lib/marketData";
+import { saveDataset } from "./lib/io";
 
 const URL = "https://stablecoins.llama.fi/stablecoincharts/all";
-const OUT = path.join(process.cwd(), "data", "raw", "stables", "aggregate.json");
+const OUT = "raw/stables/aggregate";
 
 interface Point {
   date: string;
@@ -48,10 +47,8 @@ async function main() {
     .sort((a, b) => a.date.localeCompare(b.date));
   if (rows.length < 1000) throw new Error(`DefiLlama: only ${rows.length} rows parsed`);
 
-  fs.mkdirSync(path.dirname(OUT), { recursive: true });
-  const head = JSON.stringify({ updatedAt: new Date().toISOString() }, null, 2).slice(0, -2);
-  const lines = rows.map((r) => `    ${JSON.stringify(r)}`).join(",\n");
-  fs.writeFileSync(OUT, `${head},\n  "rows": [\n${lines}\n  ]\n}\n`);
+  // DefiLlama only serves the full history, so the series is replaced whole.
+  await saveDataset(OUT, { updatedAt: new Date().toISOString(), rows });
   const last = rows.at(-1)!;
   console.log(
     `stablecoin total: ${rows.length} rows (${rows[0].date} → ${last.date}, latest ${(last.mcap / 1e9).toFixed(2)}B)`,

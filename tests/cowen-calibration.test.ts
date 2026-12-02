@@ -10,12 +10,11 @@
  * late, to Coin Metrics' reference rate). Those checks are marked
  * "expected after the data fix" and skip themselves until the raw data shows
  * the fix (the 2013 top close sitting on 2013-12-04 rather than 12-05).
+ * Real data comes from the local database (tests/helpers/data.ts).
  */
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { recordCalibration } from "./helpers/calibration";
-import fs from "node:fs";
-import path from "node:path";
 import { mvrvZSeries } from "../scripts/lib/mvrvZ";
 import {
   daysSinceThreshold,
@@ -30,9 +29,17 @@ import { ASSETS } from "../scripts/lib/assets";
 import { cycleDrawdownStats } from "../src/lib/cycleStats";
 import { averagePaths } from "../src/lib/overlayStats";
 import { benchmarkRatio } from "../src/lib/returnSpecs";
+import { SKIP_NO_DB, json, loadRealData } from "./helpers/data";
 
-const ROOT = process.cwd();
-const json = (...p: string[]) => JSON.parse(fs.readFileSync(path.join(ROOT, "data", ...p), "utf8"));
+const ready = loadRealData([
+  "raw/",
+  "metrics/btc/",
+  "metrics/eth/",
+  "metrics/gold/",
+  "metrics/spx/",
+  "metrics/onchain-btc",
+  "metrics/mcap-aggregates",
+]);
 const near = (actual: number, expected: number, tol: number, what = "") =>
   recordCalibration(__filename, what, actual, expected) ??
   assert.ok(Math.abs(actual - expected) <= tol, `${what} ${actual} is not within ${tol} of ${expected}`);
@@ -51,13 +58,13 @@ function btcHistoryFixed(): boolean {
   const c = (d: string) => btc.find((r) => r.date === d)?.close ?? 0;
   return c("2013-12-04") > c("2013-12-05");
 }
-const AFTER_DATA_FIX = btcHistoryFixed()
-  ? false
-  : "expected after the data fix: pre-2017 BTC closes are still dated one day late";
+const afterDataFix = (): string | false =>
+  btcHistoryFixed() ? false : "expected after the data fix: pre-2017 BTC closes are still dated one day late";
 
 // ---------------------------------------------------------------------------
 
-describe("math batch: MVRV Z-score = (MC − RC) / σ(MC)", () => {
+describe("math batch: MVRV Z-score = (MC − RC) / σ(MC)", { skip: SKIP_NO_DB }, async () => {
+  await ready;
   test("fixture: σ is the expanding population σ of market cap, not of the gap", () => {
     // mcaps 10, 20, 30 → σ at row 3 = sqrt(200/3); gap 30 − 15 = 15
     const z = mvrvZSeries([
@@ -93,7 +100,8 @@ describe("math batch: MVRV Z-score = (MC − RC) / σ(MC)", () => {
 
 // ---------------------------------------------------------------------------
 
-describe("math batch: YTD base = last close on or before 1 January", () => {
+describe("math batch: YTD base = last close on or before 1 January", { skip: SKIP_NO_DB }, async () => {
+  await ready;
   test("fixture: an equity year is based on the prior year's last close, crypto on its 1 Jan close", () => {
     const equity = ytdPaths([
       { date: "2017-12-28", close: 90 },
@@ -167,7 +175,8 @@ describe("math batch: YTD base = last close on or before 1 January", () => {
 
 // ---------------------------------------------------------------------------
 
-describe("math batch: cycle peaks and troughs are the highest and lowest closes", () => {
+describe("math batch: cycle peaks and troughs are the highest and lowest closes", { skip: SKIP_NO_DB }, async () => {
+  await ready;
   test("BTC's canonical peaks are the top closes, not the intraday highs", () => {
     const btc = ASSETS.find((a) => a.id === "btc")!;
     assert.deepEqual(btc.cycles!.peaks, ["2011-06-08", "2013-12-04", "2017-12-17", "2021-11-08", "2025-10-06"]);
@@ -213,7 +222,7 @@ describe("math batch: cycle peaks and troughs are the highest and lowest closes"
     near(byYear("2013").weeksToTrough, 59, 1); // Ben: "about 59 weeks"
   });
 
-  test("BTC 2013 peak lands on 2013-12-04", { skip: AFTER_DATA_FIX }, () => {
+  test("BTC 2013 peak lands on 2013-12-04", { skip: afterDataFix() }, () => {
     const btc = json("metrics", "btc", "daily.json").rows as { date: string; close: number }[];
     const d = json("metrics", "btc", "distributions.json");
     const c = cycleDrawdownStats(btc, d.cyclePeaks, d.cycleBottoms).find((x) => x.peakDate.startsWith("2013"))!;
@@ -224,7 +233,8 @@ describe("math batch: cycle peaks and troughs are the highest and lowest closes"
 
 // ---------------------------------------------------------------------------
 
-describe("math batch: cycle-overlay averages are arithmetic with population σ", () => {
+describe("math batch: cycle-overlay averages are arithmetic with population σ", { skip: SKIP_NO_DB }, async () => {
+  await ready;
   test("fixture: mean and population σ of the multiples", () => {
     const avg = averagePaths(
       [
@@ -287,7 +297,8 @@ describe("math batch: cycle-overlay averages are arithmetic with population σ",
 
 // ---------------------------------------------------------------------------
 
-describe("math batch: weekly moving averages from weekly closes", () => {
+describe("math batch: weekly moving averages from weekly closes", { skip: SKIP_NO_DB }, async () => {
+  await ready;
   test("fixture: SMA and EMA on weekly closes, the open week using today's close", () => {
     // 2024-01-01 is a Monday; weeks close on Sundays 01-07, 01-14, 01-21
     const dates = Array.from({ length: 21 }, (_, i) => new Date(Date.UTC(2024, 0, 1 + i)).toISOString().slice(0, 10));
@@ -347,7 +358,8 @@ describe("math batch: weekly moving averages from weekly closes", () => {
 
 // ---------------------------------------------------------------------------
 
-describe("math batch: vs-benchmark carries the benchmark forward", () => {
+describe("math batch: vs-benchmark carries the benchmark forward", { skip: SKIP_NO_DB }, async () => {
+  await ready;
   test("fixture: weekend rows divide by Friday's benchmark close", () => {
     const r = benchmarkRatio(
       [
@@ -379,7 +391,8 @@ describe("math batch: vs-benchmark carries the benchmark forward", () => {
 
 // ---------------------------------------------------------------------------
 
-describe("math batch: days since an X% decline from a resetting peak", () => {
+describe("math batch: days since an X% decline from a resetting peak", { skip: SKIP_NO_DB }, async () => {
+  await ready;
   test("fixture: the peak resets to the close on each hit", () => {
     const dates = Array.from({ length: 7 }, (_, i) => new Date(Date.UTC(2024, 0, 1 + i)).toISOString().slice(0, 10));
     // 100 → 89 (−11%, hit; peak resets to 89) → 95 → 86 (−9.5% from 95, no hit) → 85 (−10.5%, hit)
@@ -406,7 +419,8 @@ describe("math batch: days since an X% decline from a resetting peak", () => {
 
 // ---------------------------------------------------------------------------
 
-describe("math batch: ROI bands 2× … 100×", () => {
+describe("math batch: ROI bands 2× … 100×", { skip: SKIP_NO_DB }, async () => {
+  await ready;
   test("roi-bands.json carries 2, 4, 6, 8, 10, 20, 50 and 100×", () => {
     const bands = json("metrics", "btc", "roi-bands.json") as { multiple: number }[];
     assert.deepEqual(bands.map((b) => b.multiple), [2, 4, 6, 8, 10, 20, 50, 100]);
@@ -427,7 +441,8 @@ describe("math batch: ROI bands 2× … 100×", () => {
 
 // ---------------------------------------------------------------------------
 
-describe("math batch: running ROI as a multiple over calendar windows", () => {
+describe("math batch: running ROI as a multiple over calendar windows", { skip: SKIP_NO_DB }, async () => {
+  await ready;
   test("fixture: the base is the last close on or before date − N days", () => {
     const dates = ["2024-01-01", "2024-01-03", "2024-01-08", "2024-01-10"];
     const r = runningRoi(dates, [10, 20, 30, 40], 7);
@@ -452,7 +467,8 @@ describe("math batch: running ROI as a multiple over calendar windows", () => {
 
 // ---------------------------------------------------------------------------
 
-describe("math batch: flippening index = ETH ÷ BTC market cap", () => {
+describe("math batch: flippening index = ETH ÷ BTC market cap", { skip: SKIP_NO_DB }, async () => {
+  await ready;
   test("matches ITC's 2017 and 2021 readings", () => {
     const rows = json("metrics", "mcap-aggregates.json").rows as { date: string; ethBtc: number | null }[];
     near(valueOn(rows, "2017-06-13").ethBtc!, 0.807, 0.015, "2017-06-13 (36B/44B ≈ 0.82)");
@@ -462,7 +478,8 @@ describe("math batch: flippening index = ETH ÷ BTC market cap", () => {
 
 // ---------------------------------------------------------------------------
 
-describe("math batch: intraday (high → low) drawdowns", () => {
+describe("math batch: intraday (high → low) drawdowns", { skip: SKIP_NO_DB }, async () => {
+  await ready;
   test("fixture: low against the highest high so far; close-only rows use the close", () => {
     const dd = intradayDrawdown([
       { close: 100, high: 110, low: 95 },

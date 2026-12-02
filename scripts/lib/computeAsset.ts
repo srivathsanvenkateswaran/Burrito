@@ -1,16 +1,13 @@
 /**
- * Derives the full per-asset metric suite from a raw daily series and writes
- * it to data/metrics/<id>/. Works for any asset class: lookback windows scale
+ * Derives the full per-asset metric suite from a raw daily series and returns
+ * it as datasets for metrics/<id>/… (the caller saves them; see compute.ts). Works for any asset class: lookback windows scale
  * with the series' rows-per-year, and every time axis that is not a date is
  * expressed in calendar days derived from the row dates.
  *
- * Output files (all one element per line, floats rounded to ≤ 6 significant
- * digits): daily.json, monthly-returns.json, ytd-roi.json, ta.json,
- * events.json, days-since.json, distributions.json, fan.json, event-roi.json,
- * roi-bands.json, plus fan-params.json (the cached quantile-fan fit).
+ * Outputs (floats rounded to ≤ 6 significant digits): daily, monthly-returns,
+ * ytd-roi, ta, events, days-since, distributions, fan, event-roi, roi-bands,
+ * plus fan-params (the cached quantile-fan fit, passed back in next run).
  */
-import fs from "node:fs";
-import path from "node:path";
 import type { AssetDef } from "./assets";
 import type { DailySeries } from "./marketData";
 import { CYCLE_THRESHOLDS, detectCycles, milestoneLevels } from "./cycles";
@@ -74,13 +71,16 @@ const ROI_CAP_DAYS: Record<string, number> = { crypto: 1460, stablecoin: 1460 };
 const ROI_CAP_DAYS_DEFAULT = 3650;
 
 export interface ComputeOptions {
-  /** Refit the quantile fan even if a fresh fan-params.json exists. */
+  /** Refit the quantile fan even if a fresh cached fit exists. */
   refit?: boolean;
   /** Print progress and a summary line. */
   log?: boolean;
-  /** Override the metrics root (default: <cwd>/data/metrics). */
-  outDir?: string;
+  /** The previous run's `fan-params` output (metrics/<id>/fan-params), reused while fresh. */
+  fanCache?: unknown;
 }
+
+/** Output name (the dataset key's last segment) → file-shaped value. */
+export type ComputeOutputs = Record<string, unknown>;
 
 export interface ComputeSummary {
   id: string;
@@ -96,7 +96,7 @@ export interface ComputeSummary {
   fanRefit: boolean;
 }
 
-interface FanCache extends FanParams {
+export interface FanCache extends FanParams {
   fittedThrough: string;
   /** Close on `fittedThrough` at fit time; a rewrite of the recent tail changes it. */
   fittedThroughClose: number;
@@ -147,50 +147,21 @@ function fix(v: number | null | undefined, decimals: number): number | null {
 /** Price-style rounding: 6 significant digits. */
 const px = (v: number | null | undefined): number | null => roundSig(v);
 
-/**
- * JSON with one element per line for arrays of objects/arrays and for long
- * primitive arrays, so daily regenerations diff as appended lines. Flat
- * objects stay on one line. No indentation (keeps large files small).
- */
-export function jsonLines(v: unknown): string {
-  const isPrimitive = (x: unknown) => x === null || typeof x !== "object";
-  const isFlat = (x: unknown): boolean => {
-    if (isPrimitive(x)) return true;
-    if (Array.isArray(x)) return x.length <= 32 && x.every(isPrimitive);
-    return Object.values(x as Record<string, unknown>).every(
-      (val) => isPrimitive(val) || (Array.isArray(val) && val.length <= 32 && val.every(isPrimitive)),
-    );
+function validFanCache(c: unknown): FanCache | null {
+  const f = c as FanCache | null | undefined;
+  if (!f || !Array.isArray(f.coeffs) || !f.norm || !Array.isArray(f.taus)) return null;
+  return f;
+}
+
+export function computeAsset(
+  def: AssetDef,
+  series: DailySeries,
+  opts: ComputeOptions = {},
+): ComputeSummary & { outputs: ComputeOutputs } {
+  const outputs: ComputeOutputs = {};
+  const writeJson = (name: string, v: unknown) => {
+    outputs[name.replace(/\.json$/, "")] = v;
   };
-  const ser = (x: unknown): string => {
-    if (isPrimitive(x)) return JSON.stringify(x);
-    if (Array.isArray(x)) {
-      if (x.length === 0) return "[]";
-      if (x.length <= 32 && x.every(isPrimitive)) return JSON.stringify(x);
-      return `[\n${x.map(ser).join(",\n")}\n]`;
-    }
-    if (isFlat(x)) return JSON.stringify(x);
-    const entries = Object.entries(x as Record<string, unknown>).filter(([, val]) => val !== undefined);
-    return `{\n${entries.map(([k, val]) => `${JSON.stringify(k)}: ${ser(val)}`).join(",\n")}\n}`;
-  };
-  return `${ser(v)}\n`;
-}
-
-function writeJson(dir: string, name: string, v: unknown): void {
-  fs.writeFileSync(path.join(dir, name), jsonLines(v));
-}
-
-function loadFanCache(file: string): FanCache | null {
-  if (!fs.existsSync(file)) return null;
-  try {
-    const c = JSON.parse(fs.readFileSync(file, "utf8")) as FanCache;
-    if (!c || !Array.isArray(c.coeffs) || !c.norm || !Array.isArray(c.taus)) return null;
-    return c;
-  } catch {
-    return null;
-  }
-}
-
-export function computeAsset(def: AssetDef, series: DailySeries, opts: ComputeOptions = {}): ComputeSummary {
   const log = (msg: string) => {
     if (opts.log) console.log(`[${def.id}] ${msg}`);
   };
@@ -218,10 +189,7 @@ export function computeAsset(def: AssetDef, series: DailySeries, opts: ComputeOp
   const reg = fitLogRegression(days, closes);
 
   // --- asymmetric quantile-regression fan (cached fit) -----------------------
-  const dir = path.join(opts.outDir ?? path.join(process.cwd(), "data", "metrics"), def.id);
-  fs.mkdirSync(dir, { recursive: true });
-  const cacheFile = path.join(dir, "fan-params.json");
-  const cached = opts.refit ? null : loadFanCache(cacheFile);
+  const cached = opts.refit ? null : validFanCache(opts.fanCache);
   // The fingerprint must cover anything that changes the fitted numbers, not
   // just the fit's age: a split rewrites every close in the file while leaving
   // firstDate, origin, taus and iters untouched, and reusing the pre-split fit
@@ -245,6 +213,7 @@ export function computeAsset(def: AssetDef, series: DailySeries, opts: ComputeOp
   let fanRefit = false;
   if (cacheFresh && cached) {
     params = cached;
+    writeJson("fan-params.json", cached);
     log(`fan: reusing fit through ${cached.fittedThrough}`);
   } else {
     log("fan: fitting quantile regression…");
@@ -262,7 +231,7 @@ export function computeAsset(def: AssetDef, series: DailySeries, opts: ComputeOp
       norm: params.norm,
       coeffs: params.coeffs,
     };
-    fs.writeFileSync(cacheFile, `${JSON.stringify(cache, null, 1)}\n`);
+    writeJson("fan-params.json", cache);
   }
   const predict = fanPredictor(params);
   const fanRows = days.map((t) => TAUS.map((_, k) => predict(t, k)));
@@ -311,14 +280,13 @@ export function computeAsset(def: AssetDef, series: DailySeries, opts: ComputeOp
     rsi14: fix(rsi14[i], 1),
     roi1y: fix(roi1y[i] === null ? null : (roi1y[i]! - 1) * 100, 1),
   }));
-  writeJson(dir, "daily.json", {
+  writeJson("daily.json", {
     updatedThrough: lastDate,
     regression: { slope: reg.slope, intercept: reg.intercept, sigma: reg.sigma },
     rows: daily,
   });
 
   writeJson(
-    dir,
     "monthly-returns.json",
     monthlyReturns(rows).map((m) => ({ ...m, pct: roundSig(m.pct)! })),
   );
@@ -326,7 +294,6 @@ export function computeAsset(def: AssetDef, series: DailySeries, opts: ComputeOp
   // --- YTD ROI: per-year % since the price at 1 January, keyed by MM-DD ----
   const byYear = ytdPaths(rows);
   writeJson(
-    dir,
     "ytd-roi.json",
     byYear.map(({ year, points }) => ({ year, points: points.map((p) => ({ md: p.md, pct: fix(p.pct, 1)! })) })),
   );
@@ -398,17 +365,17 @@ export function computeAsset(def: AssetDef, series: DailySeries, opts: ComputeOp
       stDown: s && !s.up ? px(s.value) : null,
     };
   });
-  writeJson(dir, "ta.json", { rows: ta });
+  writeJson("ta.json", { rows: ta });
 
   // --- events: MA crosses ----------------------------------------------------
-  writeJson(dir, "events.json", {
+  writeJson("events.json", {
     goldenDeath: crossDates(dates, sma50d, sma200d),
     piCycle: crossDates(dates, sma111d, sma350x2),
   });
 
   // --- calendar days since an X% decline from a resetting peak (or gain
   // from a resetting trough), on daily closes ------------------------------
-  writeJson(dir, "days-since.json", {
+  writeJson("days-since.json", {
     declines: DAYS_SINCE_THRESHOLDS.map((t) => ({
       threshold: t,
       days: daysSinceThreshold(dates, closes, t, "decline"),
@@ -427,7 +394,7 @@ export function computeAsset(def: AssetDef, series: DailySeries, opts: ComputeOp
   const bottomDates = [...cycles.bottoms].sort();
 
   // --- fan curves for the chart (thinned to every 3rd row) -------------------
-  writeJson(dir, "fan.json", {
+  writeJson("fan.json", {
     taus: TAUS,
     rows: rows
       .map((r, i) => ({ date: r.date, q: fanRows[i].map((v) => px(v)!) }))
@@ -469,11 +436,10 @@ export function computeAsset(def: AssetDef, series: DailySeries, opts: ComputeOp
     deviation: { day: number; pct: number }[];
   } = { bottoms, peaks, latestPeak, deviation };
   if (halvings) eventRoiOut.halvings = halvings;
-  writeJson(dir, "event-roi.json", halvings ? { halvings, ...eventRoiOut } : eventRoiOut);
+  writeJson("event-roi.json", halvings ? { halvings, ...eventRoiOut } : eventRoiOut);
 
   // --- ROI bands: calendar days until each buy N-times'd ---------------------
   writeJson(
-    dir,
     "roi-bands.json",
     ROI_BAND_MULTIPLES.map((m) => ({ multiple: m, days: daysToMultipleByDate(dates, closes, m) })),
   );
@@ -522,7 +488,7 @@ export function computeAsset(def: AssetDef, series: DailySeries, opts: ComputeOp
   }
 
   const milestones = milestoneLevels(closes);
-  writeJson(dir, "distributions.json", {
+  writeJson("distributions.json", {
     benford: benford(closes).map((b) => ({
       digit: b.digit,
       actual: roundSig(b.actual)!,
@@ -555,5 +521,6 @@ export function computeAsset(def: AssetDef, series: DailySeries, opts: ComputeOp
     peaks: peakDates,
     bottoms: bottomDates,
     fanRefit,
+    outputs,
   };
 }

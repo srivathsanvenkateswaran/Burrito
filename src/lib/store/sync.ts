@@ -15,7 +15,7 @@
  */
 import fs from "node:fs";
 import { dbPath } from "./config";
-import { exec, reopenStore } from "./db";
+import { exec, onWrite, reopenStore } from "./db";
 import { loadDatasetIn } from "./datasets";
 
 const CATALOG = "@catalog";
@@ -35,6 +35,12 @@ export function isDataPending(err: unknown): err is DataPending {
 const cache = new Map<string, unknown>();
 let catalog: Set<string> | null = null;
 let version: string | null = null;
+
+// A script that writes and then reads in one process must not see its old copies.
+onWrite(() => {
+  cache.clear();
+  catalog = null;
+});
 const listeners = new Set<(version: string) => void>();
 
 function fileVersion(): string {
@@ -69,7 +75,13 @@ export function onDataChange(fn: (version: string) => void): () => void {
 }
 
 /** The dataset's file-shaped object. Throws DataPending on a cache miss, and an error if it doesn't exist. */
+/** A key the loaded catalog doesn't list is known to be missing without a query. */
+function knownMissing(key: string): boolean {
+  return catalog !== null && !catalog.has(key);
+}
+
 export function readDataset<T>(key: string): T {
+  if (knownMissing(key)) throw new Error(`no dataset ${key} (run npm run data:refresh)`);
   if (!cache.has(key)) throw new DataPending([key]);
   const v = cache.get(key);
   if (v === MISSING) throw new Error(`no dataset ${key} (run npm run data:refresh)`);
@@ -78,6 +90,7 @@ export function readDataset<T>(key: string): T {
 
 /** Like readDataset, but null when the dataset doesn't exist. */
 export function readDatasetOrNull<T>(key: string): T | null {
+  if (knownMissing(key)) return null;
   if (!cache.has(key)) throw new DataPending([key]);
   const v = cache.get(key);
   return v === MISSING ? null : (v as T);
@@ -127,6 +140,12 @@ export async function withData<T>(fn: () => T | Promise<T>): Promise<T> {
     }
   }
   throw new Error("withData: too many dataset loads");
+}
+
+/** Loads the catalog plus every dataset whose key starts with one of `prefixes`. */
+export async function preloadPrefixes(prefixes: string[]): Promise<void> {
+  await preload([CATALOG]);
+  await preload([...catalog!].filter((k) => prefixes.some((p) => k.startsWith(p))));
 }
 
 /** Drops every cached dataset (tests, or after a write in the same process). */

@@ -7,14 +7,13 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { recordCalibration } from "./helpers/calibration";
-import fs from "node:fs";
-import path from "node:path";
 import { matchesFilter, summarizeStudy, valueAt, type EventWindow } from "../scripts/lib/eventStudy";
 import { rsi } from "../scripts/lib/metrics";
 import { ytdAverage, type MdPoint } from "../src/lib/overlayStats";
+import { SKIP_NO_DB, json, loadRealData } from "./helpers/data";
 
-const root = process.cwd();
-const readJson = (...p: string[]) => JSON.parse(fs.readFileSync(path.join(root, "data", ...p), "utf8"));
+const readJson = json;
+const ready = loadRealData(["raw/", "metrics/btc/", "metrics/eth/", "metrics/mcap-aggregates", "metrics/altseason", "metrics/breadth"]);
 type Row = { date: string; open: number; high: number; low: number; close: number };
 const raw = (id: string): Row[] => readJson("raw", id, "daily.json").rows;
 const near = (actual: number, expected: number, tol: number, what: string) =>
@@ -38,7 +37,8 @@ function study(asset: string, slug: string, normDay: number, filterId: string | 
 const avgAt = (sum: ReturnType<typeof study>, day: number) => sum.average.find((a) => a.day === day)!.mean;
 const pathOf = (sum: ReturnType<typeof study>, label: string) => sum.paths.find((p) => p.label.startsWith(label))!;
 
-describe("data batch: BTC closes are Coin Metrics' USD reference rate", () => {
+describe("data batch: BTC closes are Coin Metrics' USD reference rate", { skip: SKIP_NO_DB }, async () => {
+  await ready;
   const btc = raw("btc");
   const close = new Map(btc.map((r) => [r.date, r.close]));
 
@@ -156,7 +156,8 @@ describe("data batch: BTC closes are Coin Metrics' USD reference rate", () => {
   });
 });
 
-describe("data batch: Coin Metrics prices keep their decimals", () => {
+describe("data batch: Coin Metrics prices keep their decimals", { skip: SKIP_NO_DB }, async () => {
+  await ready;
   test("ETH's December 2015 first-hike path is not flattened by whole-dollar rounding", () => {
     const eth = readJson("raw", "onchain", "eth.json").rows as { date: string; PriceUSD: number | null }[];
     const p = new Map(eth.map((r) => [r.date, r.PriceUSD]));
@@ -174,7 +175,8 @@ describe("data batch: Coin Metrics prices keep their decimals", () => {
   });
 });
 
-describe("data batch: market caps use circulating supply", () => {
+describe("data batch: market caps use circulating supply", { skip: SKIP_NO_DB }, async () => {
+  await ready;
   const mcapOn = (id: string, d: string) =>
     (readJson("raw", "mcap", `${id}.json`).rows as { date: string; mcap: number }[]).find((r) => r.date === d)!.mcap;
 
@@ -184,7 +186,8 @@ describe("data batch: market caps use circulating supply", () => {
   });
 });
 
-describe("data batch: gold and silver are spot", () => {
+describe("data batch: gold and silver are spot", { skip: SKIP_NO_DB }, async () => {
+  await ready;
   const gold = raw("gold");
   const silver = raw("silver");
   const on = (rows: Row[], d: string) => rows.find((r) => r.date === d)!;
@@ -225,7 +228,8 @@ describe("data batch: gold and silver are spot", () => {
   });
 });
 
-describe("data batch: the coin universe is the top 150, not the registry's ~30", () => {
+describe("data batch: the coin universe is the top 150, not the registry's ~30", { skip: SKIP_NO_DB }, async () => {
+  await ready;
   const agg = readJson("metrics", "mcap-aggregates.json").rows as Record<string, number | string>[];
   const on = (d: string) => agg.find((r) => r.date === d)!;
 

@@ -32,8 +32,6 @@
  *    (no scaling); otherwise the script stops. The ratios are stored in the
  *    history file.
  */
-import fs from "node:fs";
-import path from "node:path";
 import {
   fetchWithUa,
   goldUsdPerOz,
@@ -43,6 +41,7 @@ import {
   prependHistory,
 } from "./lib/metalsHistory";
 import { readSeries, writeSeries } from "./lib/marketData";
+import { saveDataset } from "./lib/io";
 import type { MonthClose } from "./lib/metals";
 
 const PINK_SHEET_URL =
@@ -54,10 +53,8 @@ const BBK_USD = "D.USD.DEM.AA.AC.000";
 /** Max allowed distance of either daily source from the World Bank monthly average. */
 const SEAM_TOLERANCE = 0.01;
 
-function writeWithHead(file: string, head: Record<string, unknown>, rows: unknown[]): void {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const body = rows.map((r) => `    ${JSON.stringify(r)}`).join(",\n");
-  fs.writeFileSync(file, `${JSON.stringify(head, null, 2).slice(0, -2)},\n  "rows": [\n${body}\n  ]\n}\n`);
+async function writeWithHead(key: string, head: Record<string, unknown>, rows: unknown[]): Promise<void> {
+  await saveDataset(key, { ...head, rows });
 }
 
 async function bundesbank(key: string): Promise<string> {
@@ -76,8 +73,8 @@ async function main() {
     const rows = pinkSheetSeries(xlsx, column).filter((r) => r.month >= FIRST_MONTH);
     if (rows.length < 300) throw new Error(`${id}: only ${rows.length} monthly rows parsed`);
     monthly[id] = rows;
-    writeWithHead(
-      path.join(process.cwd(), "data", "raw", id, "monthly-history.json"),
+    await writeWithHead(
+      `raw/${id}/monthly-history`,
       {
         source: "World Bank Commodity Price Data (The Pink Sheet), Monthly Prices",
         url: PINK_SHEET_URL,
@@ -96,7 +93,7 @@ async function main() {
   const history = goldUsdPerOz(goldDem, demPerUsd);
   if (history.length < 7000) throw new Error(`gold history: only ${history.length} daily rows`);
 
-  const series = readSeries("gold");
+  const series = await readSeries("gold");
   if (!series) throw new Error("gold: run data:backfill-equities -- --only gold first");
   const futures = series.rows.filter((r) => r.date >= "2000-01-01" && r.adjClose !== undefined);
   const firstFutures = futures[0]?.date;
@@ -119,8 +116,8 @@ async function main() {
     }
   }
 
-  writeWithHead(
-    path.join(process.cwd(), "data", "raw", "gold", "history-daily.json"),
+  await writeWithHead(
+    "raw/gold/history-daily",
     {
       source:
         "Deutsche Bundesbank: BBEX3.D.XAU.DEM.EA.AC.C01 (Frankfurt Stock Exchange gold fixing, DEM per kg) ÷ BBEX3.D.USD.DEM.AA.AC.000 (Frankfurt USD fixing, DEM per USD) ÷ 32.1507466 oz/kg",
@@ -144,7 +141,11 @@ async function main() {
     history,
     series.rows.filter((r) => r.date >= firstFutures),
   );
-  writeSeries({ ...series, updatedAt: new Date().toISOString(), rows: spliced as typeof series.rows }, "gold");
+  await writeSeries(
+    { ...series, updatedAt: new Date().toISOString(), rows: spliced as typeof series.rows },
+    "gold",
+    (r) => (r.date < firstFutures ? "bundesbank" : "yahoo"),
+  );
   console.log(
     `gold: ${history.length} Frankfurt rows (${history[0].date} → ${history.at(-1)!.date}) + ${spliced.length - history.length} futures rows from ${firstFutures}`,
   );

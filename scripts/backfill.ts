@@ -45,13 +45,17 @@ async function main() {
   const rows = composeReferenceSeries(reference, mergeRows(early, binance), BTC_HISTORY_START).filter(
     (r) => r.date <= cutoff,
   );
-  writeSeries({
-    asset: "BTC",
-    quote: "USD",
-    updatedAt: new Date().toISOString(),
-    rows,
-  });
-  console.log(`Wrote ${rows.length} rows through ${rows.at(-1)!.date} to data/raw/btc/daily.json`);
+  await writeSeries(
+    {
+      asset: "BTC",
+      quote: "USD",
+      updatedAt: new Date().toISOString(),
+      rows,
+    },
+    "btc",
+    (r) => (r.date < BINANCE_BTC_LISTING ? "coinmetrics" : "coinmetrics+binance"),
+  );
+  console.log(`Wrote ${rows.length} rows through ${rows.at(-1)!.date} to raw/btc/daily`);
 }
 
 main().catch((err) => {

@@ -14,7 +14,7 @@ export {
   saveDatasets,
   type DatasetInfo,
 } from "./datasets";
-export { getPrices, getPriceSeries, lastPriceDate, upsertPrices, type PriceRow, type PriceHeader } from "./prices";
+export { getPrices, getPriceSeries, lastPriceDate, replacePriceSeries, upsertPrices, type PriceRow, type PriceHeader } from "./prices";
 export { getObservations, lastSeriesDate, upsertSeriesRows, type Observation } from "./observations";
 export { bumpDataVersion, getMeta, setMeta, syncAssets } from "./meta";
 export {

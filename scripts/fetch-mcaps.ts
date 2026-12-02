@@ -11,15 +11,15 @@
  * replaced); the first is backcast, the others only add their estimated
  * days, so a migration is not counted twice.
  *
- * Output: data/raw/mcap/<registry id>.json
+ * Output: raw/mcap/<registry id> (series coinmetrics:mcap:<id>). Full history
+ * each run: the circulating-supply backcast depends on the whole series.
  *   { updatedAt, rows: [{ date, mcap }] }  ascending, whole USD,
  *   excluding today's (UTC) still-forming value.
  */
-import fs from "node:fs";
-import path from "node:path";
 import { toUtcDate } from "./lib/marketData";
 import { ASSETS, coinMetricsIds } from "./lib/assets";
 import { circulatingMcap, sumByDate, type CmMcapRow } from "./lib/circulatingMcap";
+import { saveDataset } from "./lib/io";
 
 const API = "https://community-api.coinmetrics.io/v4/timeseries/asset-metrics";
 const BATCH_SIZE = 10;
@@ -44,10 +44,8 @@ async function getJson(url: string): Promise<any> {
   }
 }
 
-function write(id: string, rows: { date: string; mcap: number }[]) {
-  const file = path.join(process.cwd(), "data", "raw", "mcap", `${id}.json`);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify({ updatedAt: new Date().toISOString(), rows }));
+async function write(id: string, rows: { date: string; mcap: number }[]) {
+  await saveDataset(`raw/mcap/${id}`, { updatedAt: new Date().toISOString(), rows });
 }
 
 const num = (v: unknown): number | null => (v == null ? null : Number(v));
@@ -107,11 +105,11 @@ async function main() {
       console.warn(`${a.id}: no market caps derived; keeping the stored file`);
       continue;
     }
-    write(a.id, rows);
+    await write(a.id, rows);
     console.log(`${a.id}: ${rows.length} rows (${rows[0].date} → ${rows.at(-1)!.date}), latest $${(rows.at(-1)!.mcap / 1e9).toFixed(2)}B`);
   }
   console.log(`done: ${requestCount} requests`);
-  // partial failure is fine (stale files stay); total failure should fail the job
+  // partial failure is fine (stored series stay); total failure fails the step
   if (failures > 0 && failures === batches) process.exit(1);
 }
 

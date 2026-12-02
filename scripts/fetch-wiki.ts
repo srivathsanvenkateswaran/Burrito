@@ -2,9 +2,8 @@
  * Wikipedia daily pageviews per article via the Wikimedia REST API — refetched
  * in full since one call covers the whole range. Attention proxy for crypto.
  */
-import fs from "node:fs";
-import path from "node:path";
 import { toUtcDate } from "./lib/marketData";
+import { lastSeriesDate, saveDataset, upsertSeriesRows } from "./lib/io";
 
 const ARTICLES = ["Bitcoin", "Ethereum", "Cryptocurrency", "Blockchain"];
 
@@ -20,18 +19,18 @@ async function getJson(url: string): Promise<any> {
   return res.json();
 }
 
-function write(rel: string, data: unknown) {
-  const file = path.join(process.cwd(), "data", "raw", rel);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify(data));
-}
+/** Days refetched before the last stored date. */
+const OVERLAP_DAYS = 7;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function fetchArticle(article: string) {
+  const key = `raw/wiki/${article.toLowerCase()}`;
   const today = toUtcDate(Date.now()).replaceAll("-", "");
+  const last = await lastSeriesDate(key);
+  const start = last ? toUtcDate(Date.parse(`${last}T00:00:00Z`) - OVERLAP_DAYS * 86_400_000).replaceAll("-", "") : "20150701";
   const body = await getJson(
-    `https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/en.wikipedia/all-access/user/${encodeURIComponent(article)}/daily/20150701/${today}`,
+    `https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/en.wikipedia/all-access/user/${encodeURIComponent(article)}/daily/${start}/${today}`,
   );
   // timestamps are "YYYYMMDD00"; last ~2 days lag, so drop them
   const cutoff = toUtcDate(Date.now() - 2 * 86_400_000);
@@ -45,10 +44,8 @@ async function fetchArticle(article: string) {
     })
     .filter((r) => r.date <= cutoff)
     .sort((a, b) => a.date.localeCompare(b.date));
-  write(path.join("wiki", `${article.toLowerCase()}.json`), {
-    updatedAt: new Date().toISOString(),
-    rows,
-  });
+  if (last) await upsertSeriesRows(key, rows, { updatedAt: new Date().toISOString() });
+  else await saveDataset(key, { updatedAt: new Date().toISOString(), rows });
   console.log(`wiki/${article.toLowerCase()}: ${rows.length} rows (${rows[0].date} → ${rows.at(-1)!.date})`);
 }
 

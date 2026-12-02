@@ -31,7 +31,7 @@ function shiftDate(date: string, days: number): string {
 }
 
 async function main() {
-  const existing = readSeries("BTC");
+  const existing = await readSeries("btc");
   if (!existing) throw new Error("No stored series — run `npm run data:backfill` first.");
 
   const lastStored = existing.rows.at(-1)!.date;
@@ -63,15 +63,17 @@ async function main() {
   // raw Binance row gets rescaled once its reference close appears.
   const stored = existing.rows.filter((r) => r.date >= contextFrom);
   let fresh = composeReferenceSeries(reference, mergeRows(stored, candles), fetchFrom);
+  let source = reference.size > 0 ? "coinmetrics+binance" : "binance";
   if (candles.length === 0 && reference.size === 0) fresh = [];
   if (fresh.length === 0) {
+    source = "blockchain.info";
     console.warn("Binance and Coin Metrics both failed; using blockchain.info daily averages.");
     const all = await fetchBlockchainInfoDaily();
     fresh = all.filter((r) => r.date > lastStored);
   }
 
   const rows = mergeRows(existing.rows, fresh).filter((r) => r.date <= cutoff);
-  writeSeries({ ...existing, updatedAt: new Date().toISOString(), rows });
+  await writeSeries({ ...existing, updatedAt: new Date().toISOString(), rows }, "btc", source);
   const refLast = [...reference.keys()].sort().at(-1) ?? "none";
   console.log(
     `Appended ${rows.length - existing.rows.length} row(s); now through ${rows.at(-1)!.date} ` +

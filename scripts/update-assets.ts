@@ -26,7 +26,7 @@ async function main() {
   for (const asset of assets) {
     if (asset.price.kind !== "binance") continue;
     const pair = asset.price.symbol;
-    const existing = readSeries(asset.id);
+    const existing = await readSeries(asset.id);
     if (!existing) {
       console.warn(`${asset.id}: no stored series — run backfill-assets first; skipping.`);
       continue;
@@ -41,7 +41,7 @@ async function main() {
     try {
       const { rows: fresh, source } = await fetchCryptoDaily(asset.price, lastStored, cutoff);
       const rows = mergeRows(existing.rows, fresh).filter((r) => r.date <= cutoff);
-      writeSeries({ ...existing, updatedAt: new Date().toISOString(), rows });
+      await writeSeries({ ...existing, updatedAt: new Date().toISOString(), rows }, asset.id, source);
       console.log(
         `${asset.id}: appended ${rows.length - existing.rows.length} row(s) from ${source}; now through ${rows.at(-1)!.date}.`,
       );

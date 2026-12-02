@@ -5,11 +5,10 @@
  *
  * Server/build-only (reads data files), like chartSpec.ts.
  */
-import fs from "node:fs";
-import path from "node:path";
 import type { Block, ChartSpec } from "./chartSpec";
 import type { ChartMarker, SeriesDef } from "../components/MultiSeriesChart";
 import { loadAssetDaily, loadFedAssets, loadFred, loadMetrics, yoy } from "./data";
+import { hasDataset, readDataset } from "./store/sync";
 import {
   addDays,
   asOf,
@@ -40,16 +39,16 @@ const heading = (text: string): Block => ({ kind: "heading", props: { text } });
 const note = (text: string): Block => ({ kind: "note", props: { text } });
 
 function hasFred(id: string): boolean {
-  return fs.existsSync(path.join(process.cwd(), "data", "raw", "fred", `${id}.json`));
+  return hasDataset(`raw/fred/${id}`);
 }
 
 function hasCbta(id: string): boolean {
-  return fs.existsSync(path.join(process.cwd(), "data", "raw", "cbta", `${id}.json`));
+  return hasDataset(`raw/cbta/${id}`);
 }
 
-/** data/raw/cbta/<id>.json (scripts/fetch-cbta.ts): central-bank total assets, local-currency billions, dated month-end. */
+/** raw/cbta/<id> (scripts/fetch-cbta.ts): central-bank total assets, local-currency billions, dated month-end. */
 function loadCbta(id: string): { rows: Row[] } {
-  return JSON.parse(fs.readFileSync(path.join(process.cwd(), "data", "raw", "cbta", `${id}.json`), "utf8"));
+  return readDataset(`raw/cbta/${id}`);
 }
 
 function bands(from: string): Band[] {

@@ -1,7 +1,5 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
 import {
   bpLabel,
   decisionDate,
@@ -17,6 +15,7 @@ import {
   thanksgivings,
   type RateRow,
 } from "../scripts/lib/eventDates";
+import { SKIP_NO_DB, json, loadRealData } from "./helpers/data";
 
 describe("calendar dates", () => {
   test("Thanksgiving is the fourth Thursday of November", () => {
@@ -79,13 +78,13 @@ describe("Fed target changes (fixture)", () => {
   });
 });
 
-// The committed FRED files: the derived lists must match the hand-verified dates.
-const fred = (id: string) =>
-  JSON.parse(fs.readFileSync(path.join(process.cwd(), "data", "raw", "fred", `${id}.json`), "utf8")).rows as RateRow[];
-const haveFred = fs.existsSync(path.join(process.cwd(), "data", "raw", "fred", "fed-target-upper.json"));
+// The stored FRED series: the derived lists must match the hand-verified dates.
+const fred = (id: string) => json<{ rows: RateRow[] }>("raw", "fred", `${id}.json`).rows;
+const ready = loadRealData(["raw/fred/fed-target"]);
 
-describe("Fed target changes (DFEDTAR + DFEDTARU)", { skip: !haveFred }, () => {
-  const ch = haveFred ? fedTargetChanges(mergeFedTarget(fred("fed-target"), fred("fed-target-upper"))) : [];
+describe("Fed target changes (DFEDTAR + DFEDTARU)", { skip: SKIP_NO_DB }, async () => {
+  await ready;
+  const ch = fedTargetChanges(mergeFedTarget(fred("fed-target"), fred("fed-target-upper")));
   test("first hikes of each cycle since 1994", () => {
     assert.deepEqual(
       firstHikes(ch).map((c) => c.date),
