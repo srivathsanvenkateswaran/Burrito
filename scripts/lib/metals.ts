@@ -80,11 +80,36 @@ export function monthEndCloses(rows: Close[]): MonthClose[] {
   return out;
 }
 
-/** `history` for the months before `recent` starts, then `recent` itself. */
+/**
+ * `recent` plus every `history` month that `recent` lacks — before it starts,
+ * and inside any gap in it — in month order. Months after `recent` ends are
+ * not taken from history (the current month belongs to `recent`).
+ */
 export function spliceMonthly(history: MonthClose[], recent: MonthClose[]): MonthClose[] {
   if (recent.length === 0) return [...history];
-  const first = recent[0].month;
-  return [...history.filter((h) => h.month < first), ...recent];
+  const have = new Set(recent.map((r) => r.month));
+  const last = recent[recent.length - 1].month;
+  const fill = history.filter((h) => !have.has(h.month) && h.month < last);
+  return [...fill, ...recent].sort((a, b) => a.month.localeCompare(b.month));
+}
+
+/** Collapse sorted YYYY-MM months into "a → b" runs of consecutive months. */
+export function monthRuns(months: string[]): string[] {
+  const idx = (m: string) => Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7)) - 1;
+  const runs: string[] = [];
+  let start = "";
+  let prev = "";
+  for (const m of months) {
+    if (start && idx(m) === idx(prev) + 1) {
+      prev = m;
+      continue;
+    }
+    if (start) runs.push(start === prev ? start : `${start} → ${prev}`);
+    start = m;
+    prev = m;
+  }
+  if (start) runs.push(start === prev ? start : `${start} → ${prev}`);
+  return runs;
 }
 
 export interface MonthlyTrendRow {

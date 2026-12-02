@@ -15,6 +15,7 @@ import {
   median,
   monthEndCloses,
   monthlyTrend,
+  monthRuns,
   ratioSeries,
   spliceMonthly,
   ytdChange,
@@ -106,12 +107,16 @@ function monthlyTrendSpec(asset: ChartPageAsset): ChartSpec {
   if (last.rsi14 !== null) parts.push(`monthly RSI ${last.rsi14.toFixed(1)}`);
   blocks.push({ kind: "note", props: { text: `${parts.join(", ")}.` } });
   if (history && recent.length) {
-    blocks.push({
-      kind: "note",
-      props: {
-        text: `Before ${recent[0].month} the monthly values are World Bank Pink Sheet monthly average prices (from ${history[0].month}); from ${recent[0].month} they are month-end closes of the COMEX front-month future.`,
-      },
-    });
+    const have = new Set(recent.map((r) => r.month));
+    const filled = months.filter((m) => !have.has(m.month)).map((m) => m.month);
+    if (filled.length) {
+      blocks.push({
+        kind: "note",
+        props: {
+          text: `Months with no daily data (${monthRuns(filled).join(", ")}) are World Bank Pink Sheet monthly average prices; every other month is the month's last daily close.`,
+        },
+      });
+    }
   }
   return { blocks };
 }
