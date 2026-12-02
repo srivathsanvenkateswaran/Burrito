@@ -7,6 +7,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { crossDates, sma } from "./lib/metrics";
+import { computeOnchainRisk, ONCHAIN_RISK_INPUTS } from "./lib/onchainRisk";
 
 const rawDir = path.join(process.cwd(), "data", "raw");
 const outDir = path.join(process.cwd(), "data", "metrics");
@@ -17,6 +18,17 @@ function readJson(p: string): any {
 
 function round(v: number | null | undefined, digits = 2): number | null {
   return v === null || v === undefined || !isFinite(v) ? null : Number(v.toFixed(digits));
+}
+
+/**
+ * Price per coin as market cap ÷ supply. The raw fetch rounds PriceUSD to whole
+ * dollars, which zeroes sub-$1 prices (BTC before Feb 2011, ETH in 2015–16) and
+ * quantizes single-digit ones; CapMrktCurUSD is PriceUSD × SplyCur at full
+ * precision, so dividing it back out recovers the price.
+ */
+function cmPrice(r: { PriceUSD?: number | null; CapMrktCurUSD?: number | null; SplyCur?: number | null }): number | null {
+  if (r.CapMrktCurUSD && r.SplyCur && r.CapMrktCurUSD > 0 && r.SplyCur > 0) return r.CapMrktCurUSD / r.SplyCur;
+  return r.PriceUSD ?? null;
 }
 
 function main() {
@@ -59,7 +71,7 @@ function main() {
       const std = Math.sqrt(Math.max(sumDiffSq / nDiff - mean * mean, 0));
       mvrvZ = std > 0 ? diff / std : null;
     }
-    const price = r.PriceUSD as number | null;
+    const price = cmPrice(r);
     const feesUsd = r.FeeTotNtv !== null && price !== null ? r.FeeTotNtv * price : null;
     const annIss = r.IssTotNtv !== null ? r.IssTotNtv * 365 : null;
     return {
@@ -68,6 +80,7 @@ function main() {
       mvrvZ: round(mvrvZ, 3),
       nupl: mvrv !== null && mvrv > 0 ? round(1 - 1 / mvrv, 4) : null,
       rcap: round(rcap, 0),
+      realizedPrice: rcap !== null && r.SplyCur ? round(rcap / r.SplyCur, 4) : null,
       puell:
         issUsd[i] !== null && issMa365[i] !== null && issMa365[i]! > 0
           ? round(issUsd[i]! / issMa365[i]!, 3)
@@ -99,7 +112,7 @@ function main() {
           ? round(r.FlowInExUSD - r.FlowOutExUSD, 0)
           : null,
       splyCur: round(r.SplyCur, 0),
-      price: round(price, 2),
+      price: round(price, 4),
     };
   });
 
@@ -129,19 +142,46 @@ function main() {
 
   // eth-lite: the fields the ETH-flavored charts need
   const eth = readJson("onchain/eth.json").rows as any[];
-  const ethRows = eth.map((r) => ({
+  const ethRows = eth.map((r) => {
+    const price = cmPrice(r);
+    return {
     date: r.date as string,
     adrAct: r.AdrActCnt ?? null,
-    feesUsd: r.FeeTotNtv !== null && r.PriceUSD !== null ? round(r.FeeTotNtv * r.PriceUSD, 0) : null,
+    feesUsd: r.FeeTotNtv !== null && price !== null ? round(r.FeeTotNtv * price, 0) : null,
     splyCur: round(r.SplyCur, 0),
     issNtv: round(r.IssTotNtv, 2),
     mvrv: round(r.CapMVRVCur, 4),
     splyExNtv: round(r.SplyExNtv, 0),
     txCnt: r.TxCnt ?? null,
-  }));
+    price: round(price, 4),
+    // realized cap / supply = price / MVRV
+    realizedPrice:
+      price !== null && r.CapMVRVCur !== null && r.CapMVRVCur > 0 ? round(price / r.CapMVRVCur, 4) : null,
+    };
+  });
   fs.writeFileSync(
     path.join(outDir, "onchain-eth.json"),
     `{\n"updatedAt": ${JSON.stringify(new Date().toISOString())},\n"rows": [\n${ethRows.map((r) => JSON.stringify(r)).join(",\n")}\n]\n}\n`,
+  );
+
+  // on-chain risk composite: each input as an expanding percentile, averaged
+  const risk = computeOnchainRisk(rows);
+  const r4 = (v: number | null) => round(v, 4);
+  const riskRows = risk.dates.flatMap((date, i) => {
+    if (ONCHAIN_RISK_INPUTS.every((d) => risk.inputs[d.key][i] === null)) return [];
+    const row: Record<string, string | number | null> = { date, price: risk.price[i], risk: r4(risk.composite[i]) };
+    for (const d of ONCHAIN_RISK_INPUTS) row[d.key] = r4(risk.inputs[d.key][i]);
+    return [row];
+  });
+  const riskInputs = ONCHAIN_RISK_INPUTS.map(({ key, label, default: def, transform }) => ({
+    key,
+    label,
+    default: def,
+    transform,
+  }));
+  fs.writeFileSync(
+    path.join(outDir, "onchain-risk-btc.json"),
+    `{\n"updatedAt": ${JSON.stringify(new Date().toISOString())},\n"inputs": ${JSON.stringify(riskInputs)},\n"rows": [\n${riskRows.map((r) => JSON.stringify(r)).join(",\n")}\n]\n}\n`,
   );
 
   const last = rows.at(-1)!;
@@ -149,6 +189,10 @@ function main() {
     `btc onchain through ${last.date}: mvrv=${last.mvrv} mvrvZ=${last.mvrvZ} nupl=${last.nupl} puell=${last.puell} s2f=${last.s2f} mctc=${last.mctc}`,
   );
   console.log(`ribbon events: ${ribbonEvents.length} | eth rows: ${ethRows.length}`);
+  const lastRisk = riskRows.at(-1);
+  console.log(
+    `onchain risk: ${riskRows.length} rows from ${riskRows[0]?.date}; ${lastRisk?.date} composite=${lastRisk?.risk} realizedPrice=${last.realizedPrice}`,
+  );
 }
 
 main();
