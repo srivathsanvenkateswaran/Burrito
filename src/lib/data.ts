@@ -6,7 +6,12 @@ import type { YearSeries } from "@/components/YtdRoiChart";
 import type { EventStudiesFile } from "../../scripts/lib/eventStudy";
 
 export interface FullMetricRow extends MetricRow {
+  /** Price risk, 0-1 (scripts/lib/priceRisk.ts); null for the first 30 rows. */
   risk: number | null;
+  /** Where close sits inside the quantile fan, 0.01-0.99. Null for fx and the first year. */
+  fanPosition?: number | null;
+  /** BTC only: all-data log-regression fair value. */
+  fairLogReg?: number | null;
   mayer: number | null;
   rsi14: number | null;
   roi1y: number | null;

@@ -372,13 +372,13 @@ describe("class chart membership", () => {
     const volume = chartBySlug("volume")!;
     const monthly = chartBySlug("monthly-trend")!;
     assert.equal(chartAppliesTo(risk, "commodity"), true);
-    assert.equal(chartAppliesTo(risk, "fx"), false);
+    assert.equal(chartAppliesTo(risk, "fx"), true);
     assert.equal(chartAppliesTo(volume, "commodity"), false);
     assert.equal(chartAppliesTo(chartBySlug("benfords-law")!, "commodity"), false);
     assert.equal(chartAppliesTo(chartBySlug("benfords-law")!, "equity"), true);
     assert.equal(chartAppliesTo(monthly, "fx"), true);
     assert.equal(chartAppliesTo(monthly, "equity"), false);
-    assert.equal(chartsForAsset("fx").length, 18);
+    assert.equal(chartsForAsset("fx").length, 21);
     assert.equal(chartsForAsset("commodity").length, 26);
   });
   test("the opt-in list overrides a chart's own classes", () => {

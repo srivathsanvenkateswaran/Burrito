@@ -158,7 +158,8 @@ or an exchange rate.
   chart uses them only for months with no daily data (silver before August 2000, gold's
   1999–2000 gap).
 - **DXY** has no growth trend (about 120 in 1971, about 105 today), so no log-regression
-  fair value or risk is computed for it (`fair`, `bandLow`, `bandHigh` and `risk` are
-  null), and the risk, fan and cycle charts are not offered.
+  fair value is computed for it (`fair`, `bandLow`, `bandHigh` and `fanPosition` are null) and
+  the fan and cycle charts are not offered. Its risk is measured against a moving average,
+  needs no trend, and is published, with the risk, colour-coded risk and risk-levels charts.
 - The cross-asset charts `btc-gold-ratio`, `btc-silver-ratio`, `gold-silver-ratio`,
   `metals-lead-lag` and `silver-vs-btc` live under the Metals category.

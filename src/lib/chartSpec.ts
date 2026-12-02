@@ -782,6 +782,19 @@ export function chartSpec(slug: string, asset: ChartPageAsset): ChartSpec | null
               lineWidth: 1,
               points: fan.rows.map((r) => ({ date: r.date, value: r.q[k] })),
             })),
+            // BTC: ITC's "(Legacy) Fair Value Logarithmic Regression", a plain
+            // least-squares fit of ln P on ln(days since genesis) over every close.
+            ...(rows.some((r) => r.fairLogReg != null)
+              ? [
+                  {
+                    label: "log regression (all data)",
+                    color: "#8ba7c9",
+                    dashed: true,
+                    lineWidth: 1,
+                    points: metricPoints(rows, (r) => r.fairLogReg ?? null),
+                  },
+                ]
+              : []),
           ],
         },
       });
@@ -810,6 +823,7 @@ export function chartSpec(slug: string, asset: ChartPageAsset): ChartSpec | null
     case "risk-levels": {
       const { riskLevels } = loadDistributions(asset.id);
       const recent = rows.filter((r) => r.date >= "2024-01-01");
+      const now = rows[rows.length - 1];
       return one({
         kind: "multi-series",
         props: {
@@ -817,11 +831,16 @@ export function chartSpec(slug: string, asset: ChartPageAsset): ChartSpec | null
           series: [
             { label: "close", color: "#e6a144", points: recent.map((r) => ({ date: r.date, value: r.close })) },
           ],
-          thresholds: riskLevels.map((l) => ({
-            value: l.price,
-            color: riskColor(l.risk),
-            label: `risk ${l.risk.toFixed(1)}`,
-          })),
+          thresholds: [
+            ...riskLevels.map((l) => ({
+              value: l.price,
+              color: riskColor(l.risk),
+              label: `risk ${l.risk.toFixed(1)}`,
+            })),
+            ...(now.risk === null
+              ? []
+              : [{ value: now.close, color: "rgba(237,227,212,0.9)", label: `current ${now.risk.toFixed(3)}` }]),
+          ],
           showLegend: false,
         },
       });

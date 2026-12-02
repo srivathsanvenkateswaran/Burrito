@@ -237,7 +237,7 @@ function assetRows(assets: AssetSummary[]): string[] {
 export function marketOverview(summary: { updatedAt: string; assets: AssetSummary[] }): string {
   return [
     `MARKET OVERVIEW (data/metrics/assets-summary.json, updated ${summary.updatedAt.slice(0, 10)})`,
-    "risk is Burrito's 0-1 quantile-fan risk metric; suite=full assets have the whole chart suite.",
+    "risk is Burrito's 0-1 price-risk metric (distance of price above its 350-day average, scaled by its own historical extremes; not the quantile-fan position); suite=full assets have the whole chart suite.",
     ...assetRows(summary.assets),
   ].join("\n");
 }

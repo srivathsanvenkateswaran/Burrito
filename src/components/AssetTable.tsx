@@ -115,7 +115,7 @@ export default function AssetTable({
         </tbody>
       </table>
       <div className="border-t border-line/70 px-4 py-2 text-[11px] text-faint">
-        * short history — the risk fit has under two years of data · stale = Binance pair no
+        * short history — the risk extremes come from under two years of data · stale = Binance pair no
         longer trading
       </div>
     </div>

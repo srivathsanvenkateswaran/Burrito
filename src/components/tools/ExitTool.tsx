@@ -51,7 +51,7 @@ function LadderEditor({ ladder, onChange }: { ladder: LadderStep[]; onChange: (l
           <NumberInput value={each} onChange={setEach} min={0} max={100} step={1} className={cell} ariaLabel="Sell percent per level" />
         </Field>
       </div>
-      <SmallButton onClick={() => onChange(buildLadder(start, step, each, 0.95))}>generate ladder</SmallButton>
+      <SmallButton onClick={() => onChange(buildLadder(start, step, each, 1))}>generate ladder</SmallButton>
 
       <div>
         <div className="grid grid-cols-[1fr_1fr_1.25rem] gap-1.5 pb-1 font-mono text-[10px] uppercase tracking-[0.1em] text-faint">
@@ -103,7 +103,7 @@ export default function ExitTool({ assets }: { assets: ToolAsset[] }) {
   const [toSel, setTo] = useState<string | null>(null);
   const [holding, setHolding] = useState(1);
   const [costSel, setCost] = useState<number | null>(null);
-  const [ladder, setLadder] = useState<LadderStep[]>(() => buildLadder(0.6, 0.1, 10, 0.95));
+  const [ladder, setLadder] = useState<LadderStep[]>(() => buildLadder(0.6, 0.1, 10, 1));
   const [basis, setBasis] = useState<"initial" | "remaining">("initial");
   const [rearm, setRearm] = useState(false);
   const [rearmBelow, setRearmBelow] = useState(0.3);

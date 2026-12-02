@@ -33,7 +33,7 @@ export const TOOLS: ToolDef[] = [
       "Monthly buys land on the start date's day of the month, moved back to the month's last day when it is shorter.",
       "A date whose risk value is missing, or falls outside every band, buys the plain amount (×1).",
       "The fee input is a percentage taken from each purchase. No taxes, no slippage, and uninvested cash earns nothing.",
-      "The risk series is the same one the risk chart shows, as of today's model fit, so earlier values carry some hindsight.",
+      "The risk series is the same one the risk chart shows. Its low and high extremes come from the whole history, including days after each buy, so earlier values carry some hindsight.",
     ],
   },
   {
@@ -50,7 +50,7 @@ export const TOOLS: ToolDef[] = [
       "Sales fill at the close (UTC) of the first day risk is at or above a level, minus the fee.",
       "Several levels reached on the same day all sell that day, lowest level first.",
       "Cash from sales earns nothing and is not reinvested. No taxes.",
-      "The risk series is the current model's fit across history, so past values carry some hindsight.",
+      "The risk series is the same one the risk chart shows. Its low and high extremes come from the whole history, including days after each sale, so past values carry some hindsight.",
     ],
   },
   {
