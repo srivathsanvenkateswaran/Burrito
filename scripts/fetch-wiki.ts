@@ -3,7 +3,7 @@
  * in full since one call covers the whole range. Attention proxy for crypto.
  */
 import { toUtcDate } from "./lib/marketData";
-import { lastSeriesDate, saveDataset, upsertSeriesRows } from "./lib/io";
+import { fetchStart, lastSeriesDate, saveDataset, upsertSeriesRows } from "./lib/io";
 
 const ARTICLES = ["Bitcoin", "Ethereum", "Cryptocurrency", "Blockchain"];
 
@@ -28,7 +28,7 @@ async function fetchArticle(article: string) {
   const key = `raw/wiki/${article.toLowerCase()}`;
   const today = toUtcDate(Date.now()).replaceAll("-", "");
   const last = await lastSeriesDate(key);
-  const start = last ? toUtcDate(Date.parse(`${last}T00:00:00Z`) - OVERLAP_DAYS * 86_400_000).replaceAll("-", "") : "20150701";
+  const start = (fetchStart(last, OVERLAP_DAYS) ?? "2015-07-01").replaceAll("-", "");
   const body = await getJson(
     `https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/en.wikipedia/all-access/user/${encodeURIComponent(article)}/daily/${start}/${today}`,
   );

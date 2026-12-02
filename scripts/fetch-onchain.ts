@@ -21,7 +21,7 @@
  *   flattened every sub-$10 day (ETH read $1 through December 2015).
  */
 import { toUtcDate } from "./lib/marketData";
-import { lastSeriesDate, saveDataset, upsertSeriesRows } from "./lib/io";
+import { fetchStart, lastSeriesDate, saveDataset, upsertSeriesRows } from "./lib/io";
 
 const API = "https://community-api.coinmetrics.io/v4/timeseries/asset-metrics";
 const DELAY_MS = 700; // ~8.5 req / 6 s, under the ~10 req / 6 s community limit
@@ -140,7 +140,7 @@ async function main() {
   for (const [i, asset] of ASSETS.entries()) {
     try {
       const last = await lastSeriesDate(`raw/onchain/${asset}`);
-      const since = last ? toUtcDate(Date.parse(`${last}T00:00:00Z`) - OVERLAP_DAYS * 86_400_000) : null;
+      const since = fetchStart(last, OVERLAP_DAYS);
       const rows = await fetchAsset(asset, since);
       if (rows.length === 0) {
         console.warn(`${asset}: no rows returned`);

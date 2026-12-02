@@ -163,18 +163,28 @@ export function yahooBarDate(t: number, gmtoffset: number): string {
  * is still open (meta.regularMarketTime inside currentTradingPeriod.regular)
  * the bar for that date is intraday and is dropped too.
  */
+/** Set once the browser UA has drawn a 429 in this run: later symbols go straight to the plain UA. */
+let yahooPlainFirst = false;
+
 export async function fetchYahooDaily(symbol: string, range: YahooRange = "max"): Promise<DailyRow[]> {
   const url = `https://query2.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&${yahooWindowParam(range)}`;
   let json: YahooChart;
-  try {
-    json = await fetchJson<YahooChart>(url);
-  } catch (err) {
-    // Yahoo throttles the spoofed-browser UA per IP well before it throttles a
-    // plain client string (seen 2026-12-02: Chrome UA 429 on both query hosts
-    // while "Mozilla/5.0 (burrito)", which fetch-external has always used,
-    // got 200 for the same URL). One retry with the plain UA.
-    if (!(err instanceof HttpError) || err.status !== 429) throw err;
+  if (yahooPlainFirst) {
     json = await fetchJson<YahooChart>(url, { "User-Agent": PLAIN_UA });
+  } else {
+    try {
+      json = await fetchJson<YahooChart>(url);
+    } catch (err) {
+      // Yahoo throttles the spoofed-browser UA per IP well before it throttles a
+      // plain client string (seen 2026-12-02: Chrome UA 429 on both query hosts
+      // while "Mozilla/5.0 (burrito)", which fetch-external has always used,
+      // got 200 for the same URL). Retry with the plain UA, and keep using it
+      // for the rest of the run: each 429 costs ~4 s of backoff, which was
+      // most of a 35-symbol update.
+      if (!(err instanceof HttpError) || err.status !== 429) throw err;
+      json = await fetchJson<YahooChart>(url, { "User-Agent": PLAIN_UA });
+      yahooPlainFirst = true;
+    }
   }
   const chart = json?.chart;
   if (!chart) throw new Error(`yahoo ${symbol}: unexpected payload`);

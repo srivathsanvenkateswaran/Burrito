@@ -14,7 +14,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { DuckDBInstance, type DuckDBConnection, type DuckDBListType, type DuckDBValue } from "@duckdb/node-api";
-import { dbPath, migrationsDir } from "./config";
+import { dbPath, liveDbPath, migrationsDir } from "./config";
 
 export interface StoreOptions {
   readOnly: boolean;
@@ -150,9 +150,16 @@ async function openHandle(): Promise<Handle> {
   if (readOnly && !fs.existsSync(file)) {
     throw new Error(`No database at ${file}. Run \`npm run db:import\` (from the old JSON) or \`npm run data:refresh\`.`);
   }
+  if (!readOnly && process.env.NODE_TEST_CONTEXT && file === liveDbPath()) {
+    // A test that forgot (or lost, after an un-awaited write) its BURRITO_DB
+    // must never write the real database.
+    throw new Error("tests may only write a throwaway database: set BURRITO_DB to a temp file");
+  }
   if (!readOnly) fs.mkdirSync(path.dirname(file), { recursive: true });
   const instance = await createInstance(file, readOnly);
   const conn = await instance.connect();
+  // Timestamps (datasets.updated_at, update_runs) are stored in UTC.
+  await conn.run("SET TimeZone = 'UTC'");
   const h: Handle = { path: file, readOnly, instance, conn };
   if (!readOnly) {
     await migrate(makeConn(conn));
