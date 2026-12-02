@@ -56,7 +56,12 @@ async function main() {
     try {
       const { rows: fetched, source } = await fetchAssetDaily(asset, { mode: "backfill" });
       const existing = readSeries(asset.id);
-      const rows = cleanRows(mergeSeam(asset.id, existing?.rows ?? [], fetched, source), asset);
+      // A metal's ETF-derived spot series replaces the stored rows from its
+      // first day on (older futures rows on days the ETF didn't trade would
+      // otherwise survive the merge); earlier history is kept.
+      const perOunce = asset.price.kind === "yahoo" && asset.price.perOunce && source === "yahoo";
+      const kept = (existing?.rows ?? []).filter((r) => !perOunce || r.date < fetched[0].date);
+      const rows = cleanRows(mergeSeam(asset.id, kept, fetched, source), asset);
       if (existing && sameRows(existing.rows, rows)) {
         console.log(`${asset.id}: unchanged (${rows.length} rows via ${source}).`);
       } else {

@@ -39,6 +39,22 @@ function derivsWarnings(reference: string): string[] {
   return out;
 }
 
+/**
+ * The coin-universe snapshots (data/raw/universe/top.json) are optional for
+ * the aggregates (forward-filled two weeks, then the registry coins stand
+ * in), so a lag is a warning, not a failure.
+ */
+function universeWarnings(reference: string): string[] {
+  const file = path.join(process.cwd(), "data", "raw", "universe", "top.json");
+  if (!fs.existsSync(file)) return ["universe/top.json: missing (run npm run data:universe)"];
+  const rows = JSON.parse(fs.readFileSync(file, "utf8")).rows as [string, unknown][];
+  const last = rows.at(-1)?.[0] ?? null;
+  const lag = last ? daysBetween(last, reference) : null;
+  return lag === null || lag > MAX_LAG_DAYS.crypto
+    ? [`universe/top.json: last ${last ?? "missing"} (${lag ?? "-"}d behind ${reference})`]
+    : [];
+}
+
 function main() {
   const btcLast = lastDateOf("btc");
   const closed = lastClosedUtcDate();
@@ -54,12 +70,12 @@ function main() {
   console.log(`Freshness check: ${rows.length} series, reference ${reference} (newest BTC), last closed UTC day ${closed}\n`);
   console.log(formatFreshnessTable(rows));
 
-  const warnings = derivsWarnings(reference);
+  const warnings = [...derivsWarnings(reference), ...universeWarnings(reference)];
   if (warnings.length > 0) {
     console.log("\nWarnings (not failing the run):");
     for (const w of warnings) {
       console.log(`  ${w}`);
-      if (process.env.GITHUB_ACTIONS) console.log(`::warning title=stale derivatives::${w}`);
+      if (process.env.GITHUB_ACTIONS) console.log(`::warning title=stale optional data::${w}`);
     }
   }
 

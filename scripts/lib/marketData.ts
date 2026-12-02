@@ -39,7 +39,11 @@ async function getJson(url: string): Promise<any> {
 /**
  * blockchain.info market-price — free, no key, daily average BTC price back
  * to 2010. Close-only (OHLC collapsed to the daily price, volume unknown);
- * used for pre-Binance history and as an update fallback. BTC only.
+ * the last-resort update fallback when both Binance and Coin Metrics fail.
+ * BTC only. Each point is stamped at the midnight that ends the day it
+ * averages: the value at timestamp D equals Coin Metrics' and Binance's
+ * close for D − 1 (median error 0.25% that way, 1.4% unshifted), so it is
+ * labelled one day earlier.
  */
 export async function fetchBlockchainInfoDaily(): Promise<DailyRow[]> {
   const url =
@@ -49,13 +53,44 @@ export async function fetchBlockchainInfoDaily(): Promise<DailyRow[]> {
   return (body.values as { x: number; y: number }[])
     .filter((v) => v.y > 0)
     .map((v) => ({
-      date: toUtcDate(v.x * 1000),
+      date: toUtcDate(v.x * 1000 - DAY_MS),
       open: v.y,
       high: v.y,
       low: v.y,
       close: v.y,
       volumeUsd: 0,
     }));
+}
+
+/** First day of the stored BTC series (Coin Metrics prices start 2010-07-18 on a handful of trades). */
+export const BTC_HISTORY_START = "2010-08-18";
+
+const COINMETRICS_API = "https://community-api.coinmetrics.io/v4/timeseries/asset-metrics";
+
+/**
+ * Coin Metrics community API, `PriceUSD` (the daily 00:00 UTC fixing of its
+ * USD reference rate, labelled with the day it closes) from `startDate`,
+ * full precision, excluding today's still-forming value. Free, no key,
+ * ~10 requests / 6 s per IP; one asset's whole history fits in one page.
+ */
+export async function fetchCoinMetricsPrice(asset: string, startDate: string): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  const today = toUtcDate(Date.now());
+  let url: string | undefined =
+    `${COINMETRICS_API}?assets=${asset}&metrics=PriceUSD&frequency=1d&start_time=${startDate}` +
+    `&page_size=10000&paging_from=start`;
+  while (url) {
+    const res = await fetch(url, { headers: { accept: "application/json", "user-agent": "Mozilla/5.0 (burrito)" } });
+    if (!res.ok) throw new Error(`${res.status} ${res.statusText} for ${url}`);
+    const body = (await res.json()) as { data: { time: string; PriceUSD?: string | null }[]; next_page_url?: string };
+    for (const r of body.data) {
+      const date = r.time.slice(0, 10);
+      const v = r.PriceUSD == null ? NaN : Number(r.PriceUSD);
+      if (date < today && Number.isFinite(v) && v > 0) out.set(date, v);
+    }
+    url = body.next_page_url;
+  }
+  return out;
 }
 
 /**
@@ -202,7 +237,7 @@ export async function fetchCryptoDaily(
 
 /**
  * First row on/after `since` that came from a close-only fallback
- * (blockchain.info: open = high = low = close, zero volume). Binance candles
+ * (open = high = low = close, zero volume). Binance candles
  * always carry volume, so these mark days worth refetching once Binance is
  * reachable again.
  */

@@ -1,6 +1,6 @@
 /**
  * Market caps for tradeable assets the Coin Metrics community API doesn't
- * cover: take today's real market cap from CoinGecko (one keyless call),
+ * cover (none at the moment: every tracked coin has CapMrktEstUSD): take today's real market cap from CoinGecko (one keyless call),
  * derive implied supply = mcap / today's price, and estimate history as
  * supply × our stored daily closes. Ignores historical supply inflation —
  * fine for dominance/aggregate math, flagged in chart explanations.
@@ -32,6 +32,10 @@ async function main() {
   const targets = ASSETS.filter(
     (a) => a.price.kind === "binance" && a.coinmetrics === null && COINGECKO_IDS[a.id],
   );
+  if (targets.length === 0) {
+    console.log("fetch-mcaps-estimate: every tradeable coin has Coin Metrics market caps; nothing to estimate.");
+    return;
+  }
   const ids = targets.map((a) => COINGECKO_IDS[a.id]).join(",");
   const res = await fetch(
     `https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd&include_market_cap=true`,

@@ -14,8 +14,10 @@
  * Output: data/raw/onchain/<asset>.json
  *   { updatedAt, metrics, rows: [{ date, <MetricName>: number|null, ... }] }
  *   ascending, excluding today's (UTC) still-forming values.
- *   Rounding: USD & counts to whole numbers, supply to whole units,
- *   ratios/native-unit values to 6 significant digits.
+ *   Rounding: USD totals & counts to whole numbers, supply to whole units,
+ *   the per-coin price (PriceUSD) and ratios/native-unit values to 6
+ *   significant digits. PriceUSD used to be rounded to whole dollars, which
+ *   flattened every sub-$10 day (ETH read $1 through December 2015).
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -52,7 +54,8 @@ const METRICS = [
 
 type MetricName = (typeof METRICS)[number];
 
-// Whole numbers: USD values and counts.
+// Whole numbers: USD totals and counts. Not PriceUSD: a per-coin price needs
+// significant digits, not dollars.
 const WHOLE_USD_OR_COUNT = new Set<MetricName>([
   "AdrActCnt",
   "AdrBalCnt",
@@ -61,7 +64,6 @@ const WHOLE_USD_OR_COUNT = new Set<MetricName>([
   "FlowInExUSD",
   "FlowOutExUSD",
   "IssTotUSD",
-  "PriceUSD",
   "SplyExUSD",
   "TxCnt",
   "TxTfrCnt",

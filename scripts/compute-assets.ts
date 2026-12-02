@@ -3,7 +3,10 @@
  *  - assets-summary.json  (current stats per asset, for the risk dashboard)
  *  - mcap-aggregates.json (total/alt/stablecoin mcap, dominance variants, SSR,
  *    mcap ratios, total-mcap fair value; see lib/mcapAggregates.ts)
- *  - altseason.json       (% of alts outperforming BTC over trailing 90d)
+ *  - altseason.json       (% of the top-50 coins outperforming BTC over 90d)
+ *  - breadth.json         (advance/decline and % above the 20W SMA, top 100)
+ * The aggregates, altseason and breadth run on the wide coin universe
+ * (data/raw/universe/top.json, lib/universe.ts), not just the registry.
  * BTC's own deep metrics stay in compute.ts; this file only adds the
  * cross-asset layer.
  */
@@ -19,6 +22,7 @@ import { fitLogLogTrend, trendAt, trendRisk } from "./lib/totalTrend";
 
 /** First day of Bitcoin market cap used as the pre-2014 stand-in for the total-mcap trendline fit. */
 const TREND_FIT_FROM = "2011-01-01";
+import { altseasonIndex, breadthIndex, parseUniverse, universeTotals, type Snapshot } from "./lib/universe";
 
 const dir = path.join(process.cwd(), "data", "metrics");
 
@@ -26,6 +30,16 @@ function readMcap(id: string): { date: string; mcap: number }[] | null {
   const f = path.join(process.cwd(), "data", "raw", "mcap", `${id}.json`);
   if (!fs.existsSync(f)) return null;
   return JSON.parse(fs.readFileSync(f, "utf8")).rows;
+}
+
+/** Daily top-150 snapshots (npm run data:universe), or null if not fetched. */
+function readUniverse(): Snapshot[] | null {
+  const f = path.join(process.cwd(), "data", "raw", "universe", "top.json");
+  if (!fs.existsSync(f)) {
+    console.warn("no data/raw/universe/top.json; aggregates use registry coins only, altseason/breadth kept as they are");
+    return null;
+  }
+  return parseUniverse(JSON.parse(fs.readFileSync(f, "utf8")));
 }
 
 /** DefiLlama total stablecoin cap (data/raw/stables/aggregate.json), or null if not fetched. */
@@ -301,12 +315,14 @@ function main() {
   }
   const btcM = mcapsById.get("btc")!;
   const dates = [...btcM.keys()].filter((d) => d >= "2014-01-01").sort();
+  const universe = readUniverse();
   const agg = aggregateMcaps({
     dates,
     mcapsById,
     stableIds: new Set(STABLES.map((s) => s.id)),
     stableTotal: readStableTotal() ?? undefined,
     btcClose: priceByAsset.get("btc"),
+    universeNonStable: universe ? universeTotals(universe) : undefined,
   });
   const lastAgg = agg[agg.length - 1];
   console.log(
@@ -363,36 +379,13 @@ function main() {
     `{\n"updatedAt": ${JSON.stringify(new Date().toISOString())},\n"trend": ${JSON.stringify(trend)},\n"rows": [\n${rows.map((r) => JSON.stringify(r)).join(",\n")}\n]\n}\n`,
   );
 
-  // ---------- altcoin season index ----------
+  // ---------- altcoin season index (top 50 of the wide universe) ----------
   const btcPrices = priceByAsset.get("btc")!;
   const btcDates = [...btcPrices.keys()].sort();
-  const altIds = CRYPTO_TRADEABLE.filter((a) => a.id !== "btc").map((a) => a.id);
-  const season: { date: string; value: number; count: number }[] = [];
-  for (const date of btcDates.filter((d) => d >= "2019-01-01")) {
-    const past = new Date(Date.parse(`${date}T00:00:00Z`) - 90 * 86_400_000)
-      .toISOString()
-      .slice(0, 10);
-    const btcNow = btcPrices.get(date);
-    const btcPast = btcPrices.get(past);
-    if (!btcNow || !btcPast) continue;
-    const btcRet = btcNow / btcPast;
-    let beat = 0;
-    let count = 0;
-    for (const id of altIds) {
-      const p = priceByAsset.get(id);
-      const now = p?.get(date);
-      const then = p?.get(past);
-      if (!now || !then) continue;
-      count++;
-      if (now / then > btcRet) beat++;
-    }
-    if (count >= 10) {
-      season.push({ date, value: Number(((beat / count) * 100).toFixed(1)), count });
-    }
-  }
-  fs.writeFileSync(path.join(dir, "altseason.json"), JSON.stringify({ rows: season }));
+  const season = universe ? altseasonIndex(universe) : null;
+  if (season) fs.writeFileSync(path.join(dir, "altseason.json"), JSON.stringify({ rows: season }));
 
-  // ---------- breadth: advances/declines + % above 20W SMA ----------
+  // ---------- breadth (top 100 of the wide universe); perAsset feeds the portfolios ----------
   const perAsset = new Map<
     string,
     { byDate: Map<string, { close: number; prev: number | null; sma20w: number | null }> }
@@ -410,36 +403,8 @@ function main() {
     );
     perAsset.set(asset.id, { byDate });
   }
-  let adi = 0;
-  const breadth = btcDates
-    .filter((d) => d >= "2019-01-01")
-    .map((date) => {
-      let adv = 0;
-      let dec = 0;
-      let above = 0;
-      let withMa = 0;
-      for (const { byDate } of perAsset.values()) {
-        const r = byDate.get(date);
-        if (!r || r.prev === null) continue;
-        if (r.close > r.prev) adv++;
-        else if (r.close < r.prev) dec++;
-        if (r.sma20w !== null) {
-          withMa++;
-          if (r.close > r.sma20w) above++;
-        }
-      }
-      adi += adv - dec;
-      return {
-        date,
-        adv,
-        dec,
-        advPct: adv + dec > 0 ? Number(((adv / (adv + dec)) * 100).toFixed(1)) : null,
-        adi,
-        abi: Math.abs(adv - dec),
-        above20wPct: withMa >= 10 ? Number(((above / withMa) * 100).toFixed(1)) : null,
-      };
-    });
-  fs.writeFileSync(path.join(dir, "breadth.json"), JSON.stringify({ rows: breadth }));
+  const breadth = universe ? breadthIndex(universe) : null;
+  if (breadth) fs.writeFileSync(path.join(dir, "breadth.json"), JSON.stringify({ rows: breadth }));
 
   // ---------- market-cap-weighted portfolios (monthly rebalance, indexed 100) ----------
   const pfDates = btcDates.filter((d) => d >= "2019-01-01");
@@ -618,11 +583,11 @@ function main() {
   );
 
   console.log(
-    `summary: ${fullSummary.length} assets (${summary.length} crypto + ${equitySummary.length} equity/index) | aggregates: ${rows.length} rows | altseason: ${season.length} rows | breadth: ${breadth.length} | portfolios: ${portfolios.length} | corr: ${corrIds.length}x${corrIds.length}`,
+    `summary: ${fullSummary.length} assets (${summary.length} crypto + ${equitySummary.length} equity/index) | aggregates: ${rows.length} rows | altseason: ${season?.length ?? "kept"} rows | breadth: ${breadth?.length ?? "kept"} | portfolios: ${portfolios.length} | corr: ${corrIds.length}x${corrIds.length}`,
   );
   const latest = rows.at(-1)!;
   console.log(
-    `today: total=$${latest.total}B btcDom=${latest.btcDom}% ssr=${latest.ssr} altseason=${season.at(-1)?.value}`,
+    `today: total=$${latest.total}B btcDom=${latest.btcDom}% ssr=${latest.ssr} altseason=${season?.at(-1)?.value}`,
   );
 }
 

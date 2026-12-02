@@ -890,9 +890,9 @@ export const CHARTS: ChartDef[] = [
     title: "Advance Decline Ratios",
     category: "Breadth",
     scope: "global",
-    description: "The daily share of tracked assets closing up.",
+    description: "The daily share of the 100 largest coins closing up.",
     explanation: [
-      "Each day, what fraction of tracked assets closed higher? Smoothed over time this is the market's participation rate — rallies where 80% of assets advance are broad and healthy; rallies where 40% advance are narrow, carried by a few names.",
+      "Each day, what fraction of the 100 largest coins closed higher than the day before? The universe is re-ranked daily by circulating market cap and leaves out stablecoins, wrapped or staked copies of other coins (WBTC, stETH) and gold tokens; for a market that trades around the clock, closing above yesterday's close is the same as closing above the day's open. Smoothed over time this is the market's participation rate — rallies where 80% of coins advance are broad and healthy; rallies where 40% advance are narrow, carried by a few names.",
       "Breadth divergences lead price: market highs made on deteriorating advance ratios (fewer and fewer assets participating) have historically preceded corrections — the crypto version of a classic equity-market signal.",
     ],
   },
@@ -903,7 +903,7 @@ export const CHARTS: ChartDef[] = [
     scope: "global",
     description: "The running sum of daily advances minus declines.",
     explanation: [
-      "ADI accumulates each day's (advances − declines) into a single line — the market's cumulative participation. Rising ADI means most assets are winning most days, regardless of what the total market cap says.",
+      "ADI accumulates each day's (advances − declines) among the 100 largest coins into a single line, starting from zero on 1 January 2019 — the market's cumulative participation. Rising ADI means most coins are winning most days, regardless of what the total market cap says.",
       "Watch for divergence against price: total market cap making new highs while ADI trends down means the average coin is already in decline — distribution hiding behind a strong index. Convergent new highs in both are the confirmation signal.",
     ],
   },
@@ -923,9 +923,9 @@ export const CHARTS: ChartDef[] = [
     title: "Coins Above/Below Moving Average",
     category: "Breadth",
     scope: "global",
-    description: "The percentage of tracked assets trading above their 20-week SMA.",
+    description: "The percentage of the 100 largest coins trading above their 20-week SMA.",
     explanation: [
-      "The bull-market participation gauge: what share of assets sit above their own 20-week average — the same line the Bull Market Support Band is built on. Above ~80%: broad bull. Below ~20%: broad bear, and historically the washout zone where bottoms form.",
+      "The bull-market participation gauge: what share of the 100 largest coins sit above their own 20-week (140-day) average — the same line the Bull Market Support Band is built on. A coin needs 140 consecutive days of prices to count, so very new listings are left out until they have them. Above ~80%: broad bull. Below ~20%: broad bear, and historically the washout zone where bottoms form.",
       "This series turns before price at both extremes: bottoms show breadth improving while price still falls (fewer new lows), and tops show breadth decaying while price grinds higher on narrowing leadership.",
     ],
   },
@@ -1379,7 +1379,7 @@ export const CHARTS: ChartDef[] = [
     explanation: [
       "Dominance is an asset's market cap divided by the whole market's. BTC dominance is the market's risk dial: money rotates from BTC into alts as cycles heat up (dominance falls) and flees back to BTC, or out of crypto entirely, in fear (dominance rises). The classic pattern is dominance peaking near bear-market bottoms and troughing in alt-season manias.",
       "Stablecoins complicate the reading. When holders sell coins for dollars without leaving crypto, the stablecoin share of the market grows and every other dominance falls, including Bitcoin's, even though nobody rotated into alts. BTC dominance ex-stablecoins removes them from the denominator and asks only how Bitcoin is doing against other volatile assets; it is the cleaner rotation gauge. USDT dominance and total stablecoin dominance show the other side of the same trade: they rise when the market de-risks into dollars and fall when those dollars are put back to work, which makes them move inversely to crypto prices.",
-      "Our denominator is the ~30 tracked coins plus the whole stablecoin market (DefiLlama's aggregate, not only the tracked USDT, USDC and DAI), so the long tail of small coins is missing and BTC dominance reads a few points higher than CoinMarketCap's. The shape and turning points, which are what dominance is for, match. A coin whose data stops for a few days is carried at its last market cap for up to two weeks, so a feed outage doesn't step the series.",
+      "The denominator is the 150 largest coins by circulating market cap (Coin Metrics' free-float estimates, re-ranked daily, with stablecoins and wrapped or staked copies such as WBTC and stETH left out so nothing is counted twice) plus the whole stablecoin market (DefiLlama's aggregate). That lands within a few tenths of a point of whole-market data sets today; coins below the top 150 add well under 1% of the total. Circulating estimates start in mid-2019, so the 2018–19 values are backcast from each coin's price and its first estimated supply, and the years before August 2018 use the registry coins scaled up to the wider universe. A coin whose data stops for a few days is carried at its last market cap for up to two weeks, so a feed outage doesn't step the series.",
     ],
   },
   {
@@ -1391,7 +1391,7 @@ export const CHARTS: ChartDef[] = [
     explanation: [
       "The line is Bitcoin's dollar price divided by USDT dominance (Tether's market cap as a percentage of the total crypto market cap), on a log scale, with USDT dominance itself on the left axis. The two inputs usually move in opposite directions. In a sell-off BTC falls while holders park the proceeds in Tether, so USDT dominance rises, and the ratio falls faster than price alone. In a recovery both effects reverse. The ratio is therefore a sharper picture of risk-on versus risk-off than either input.",
       "The useful reads are levels and structure: whether the ratio holds the area of its prior lows or breaks below it, and how today's level compares with the same point in earlier bear markets. Because both inputs feed it, a break can come from price falling or from Tether's share rising while price is flat, so check which one did the work before drawing conclusions.",
-      "Tether's supply has grown structurally for a decade, which pushes USDT dominance up over time and drags the ratio down. That makes comparisons across cycles approximate: a level that marked a low in 2018 does not have to mark one now. The series starts in 2015, once USDT's share is large enough for the ratio to mean something; it uses our tracked total market cap as the denominator.",
+      "Tether's supply has grown structurally for a decade, which pushes USDT dominance up over time and drags the ratio down. That makes comparisons across cycles approximate: a level that marked a low in 2018 does not have to mark one now. The series starts in 2015, once USDT's share is large enough for the ratio to mean something; it uses the same total market cap as the dominance chart (top 150 coins plus all stablecoins) as the denominator.",
     ],
   },
   {
@@ -1437,8 +1437,8 @@ export const CHARTS: ChartDef[] = [
       "What the market is worth once Bitcoin is removed (and then Ethereum and stablecoins too), plus altcoin and ETH market cap as ratios to BTC.",
     explanation: [
       "Two views of the market without its anchor: total minus BTC (everything that isn't Bitcoin), and total minus BTC, ETH, and stablecoins (the speculative long tail). Log scale. The second line is the purest alt-season gauge: stablecoins don't speculate and ETH half-behaves like a major, so what's left is the risk appetite frontier. Its cycles are more violent than BTC's in both directions — the same chart shape, amplified.",
-      "The lower panel divides by Bitcoin's market cap instead. Altcoins ÷ BTC is the combined market cap of every tracked non-stablecoin altcoin, ETH included, per dollar of Bitcoin: it falls through Bitcoin-led phases and turns up when capital rotates down the risk curve, so past alt seasons started near the low end of its range rather than the middle. The USDC toggle adds USDC to the altcoin side, as altcoin indices that keep some stablecoins in their total do; the gap between the two lines is how much of the level depends on that choice. ETH ÷ BTC market cap is the two majors' relative size. It has moved between recurring range highs and lows for most of its history, and long stays near the lows (2019, 2025) came while Bitcoin led the market.",
-      "Levels depend on the universe. Ours is the ~30 tracked coins, so the altcoin side misses the long tail and reads lower than an index built from hundreds of coins would; compare today's ratio with its own history, not with thresholds quoted for other data sets.",
+      "The lower panel divides by Bitcoin's market cap instead. Altcoins ÷ BTC is the combined market cap of every non-stablecoin altcoin in the top 150, ETH included, per dollar of Bitcoin: it falls through Bitcoin-led phases and turns up when capital rotates down the risk curve, so past alt seasons started near the low end of its range rather than the middle. The USDC toggle adds USDC to the altcoin side, as altcoin indices that keep some stablecoins in their total do; the gap between the two lines is how much of the level depends on that choice. ETH ÷ BTC market cap is the two majors' relative size. It has moved between recurring range highs and lows for most of its history, and long stays near the lows (2019, 2025) came while Bitcoin led the market.",
+      "Levels depend on the universe. Ours is the 150 largest coins by circulating market cap, with stablecoins and wrapped or staked copies of other coins left out, so the altcoin side misses only the smallest tail; the ratio still differs from indices that treat stablecoins differently (TOTAL2 or TOTAL3 minus USDT, for example), so compare today's value with its own history before borrowing thresholds quoted for other data sets.",
     ],
   },
   {
@@ -1469,10 +1469,10 @@ export const CHARTS: ChartDef[] = [
     title: "Altcoin Season Index",
     category: "Returns",
     scope: "global",
-    description: "The share of tracked altcoins outperforming Bitcoin over the trailing 90 days.",
+    description: "The share of the top 50 coins outperforming Bitcoin over the trailing 90 days.",
     explanation: [
-      "For each day, the index asks: what fraction of tracked altcoins beat Bitcoin's return over the previous 90 days? Above 75 is conventionally \"altcoin season\"; below 25 is \"Bitcoin season.\"",
-      "Alt seasons are the euphoric late phase of bull markets — capital rotating down the risk curve — and they historically cluster just before cycle tops, which makes this as much a warning gauge as a celebration. Our universe is the ~27 tracked alts rather than the top-50 ITC uses, so exact values differ slightly; the regime signal is the same.",
+      "For each day, the index asks: of the 50 largest coins by circulating market cap that day, what fraction beat Bitcoin's return over the previous 90 days? Bitcoin counts toward the 50 but is not compared with itself; stablecoins, wrapped or staked copies of other coins and gold tokens are left out before ranking, and a coin with no price 90 days earlier sits the day out, so the denominator is usually 46–49. Above 75 is conventionally \"altcoin season\"; below 25 is \"Bitcoin season.\"",
+      "Alt seasons are the euphoric late phase of bull markets — capital rotating down the risk curve — and they historically cluster just before cycle tops, which makes this as much a warning gauge as a celebration. Membership is decided on each day, so a coin that pumped its way into the top 50 is counted while it is there; a list fixed at today's top 50 would bias the history toward coins that survived.",
     ],
   },
   {

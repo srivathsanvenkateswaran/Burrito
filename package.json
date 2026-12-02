@@ -21,6 +21,7 @@
     "data:stables-total": "tsx scripts/fetch-stablecoin-total.ts",
     "data:sec": "tsx scripts/fetch-sec.ts",
     "data:mcaps": "tsx scripts/fetch-mcaps.ts && tsx scripts/fetch-mcaps-estimate.ts",
+    "data:universe": "tsx scripts/fetch-universe.ts",
     "data:compute-assets": "tsx scripts/compute-assets.ts",
     "data:compute-cross": "tsx scripts/compute-cross.ts",
     "data:onchain": "tsx scripts/fetch-onchain.ts && tsx scripts/fetch-onchain-bc.ts && tsx scripts/fetch-wiki.ts",

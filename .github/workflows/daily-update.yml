@@ -48,6 +48,12 @@ jobs:
 
       - run: npm run data:mcaps
 
+      # Top-150 coin snapshots (Coin Metrics) for total market cap, dominance,
+      # altseason and breadth. ~10 requests. Optional: compute-assets forward-
+      # fills the universe for two weeks, then falls back to the registry coins.
+      - run: npm run data:universe
+        continue-on-error: true
+
       - run: npm run data:onchain
 
       - run: npm run data:equities

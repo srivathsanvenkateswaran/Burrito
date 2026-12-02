@@ -13,6 +13,7 @@
  * 429/5xx/network errors twice with backoff. A failure is thrown to the
  * caller, which must treat it per symbol (warn and keep the stale file).
  */
+import { etfToSpot } from "./etfSpot";
 import type { AssetDef, CryptoFallbackSource, FallbackSource, PriceSource } from "./assets";
 import { lastClosedUtcDate, type DailyRow } from "./marketData";
 
@@ -381,8 +382,10 @@ async function fetchFromSource(src: Source, def: AssetDef, opts: FetchOptions): 
   const to = todayUtc();
   const since = opts.since ?? daysAgo(10);
   switch (src.kind) {
-    case "yahoo":
-      return fetchYahooDaily(src.symbol, opts.mode === "backfill" ? "max" : yahooRangeFor(since, to));
+    case "yahoo": {
+      const rows = await fetchYahooDaily(src.symbol, opts.mode === "backfill" ? "max" : yahooRangeFor(since, to));
+      return "perOunce" in src && src.perOunce ? etfToSpot(rows, src.perOunce) : rows;
+    }
     case "nasdaq": {
       if (opts.mode === "update") return fetchNasdaqDaily(src.symbol, src.assetclass, since, to);
       // Backfill: ask from 1970 (the API silently caps at 10 years). If that

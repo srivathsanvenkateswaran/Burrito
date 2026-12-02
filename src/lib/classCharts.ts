@@ -1,6 +1,6 @@
 /**
  * Chart membership and chart prose for the two classes added after the
- * original three: `commodity` (gold and silver futures) and `fx` (the US
+ * original three: `commodity` (gold and silver spot) and `fx` (the US
  * Dollar Index). Kept out of `charts.ts` so the registry entries stay as
  * they were and a new chart doesn't have to list every class.
  *
@@ -8,7 +8,7 @@
  * the list overrides a chart's own `classes` (see `chartAppliesTo`).
  * Charts built on share counts, crypto cycles or a stock's listing date
  * (volume, halvings, Benford, milestones, DCA weekday, ...) say nothing
- * useful about a futures contract or an exchange rate, and the export is
+ * useful about a metal or an exchange rate, and the export is
  * close to Cloudflare's file limit, so each extra route has to earn its
  * place. A currency index has no growth trend at all, so DXY skips the
  * quantile fan and the cycle charts; its risk needs no trend (it is measured
@@ -86,7 +86,7 @@ export function optInCharts(cls: AssetClass): ReadonlySet<string> | null {
 export const ASSET_EXPLANATIONS: Record<string, Record<string, string[]>> = {
   price: {
     gold: [
-      "Gold's daily series runs from June 1968. Until the end of 1998 it is the Frankfurt Stock Exchange gold fixing, published in Deutsche Marks per kilogram by the Bundesbank and converted here to dollars per troy ounce at that day's Frankfurt dollar rate. No free daily gold price covers January 1999 to August 2000, so the line jumps across that gap. From 30 August 2000 it is the COMEX front-month future, which steps by the roll spread (usually a fraction of a percent) each time the contract changes. Both sources sit within 0.3% of the World Bank's monthly average price, so they are joined without scaling.",
+      "Gold's daily series runs from June 1968. Until the end of 1998 it is the Frankfurt Stock Exchange gold fixing, published in Deutsche Marks per kilogram by the Bundesbank and converted here to dollars per troy ounce at that day's Frankfurt dollar rate. No free daily gold price covers January 1999 to August 2000, so the line jumps across that gap. From 30 August 2000 to 17 November 2004 it is the COMEX front-month future, and from 18 November 2004 spot gold derived from the SPDR Gold Trust (GLD): the share price divided by the gold each share holds, which shrinks at exactly the trust's 0.40% annual fee. The futures and the Frankfurt fixing both sit within 0.3% of the World Bank's monthly average price, and the futures within about 0.1% of the trust at the 2004 seam, so the pieces are joined without scaling.",
       "The log regression line is a best-fit curve of log price against log time since mid-1968, with a one-standard-deviation band around it. Half a century of gold is two secular bull markets (1968–1980 and 2001–2011, with the run that followed) separated by a twenty-year bear, so the fit bends: it describes the average pace of that history rather than a law gold has to follow.",
       "The Bull Market Support Band (20-week SMA, 21-week EMA) and the 50W and 200W SMAs are computed from weekly closes (each week's last trading day), not from a count of sessions. Gold's bull markets have tended to hold the band on pullbacks and its bear markets to be capped by it; a weekly close back above a rising band is the first sign a correction is over. The monthly trend chart shows the same idea on monthly candles.",
     ],
@@ -145,7 +145,7 @@ export const ASSET_EXPLANATIONS: Record<string, Record<string, string[]>> = {
 export const CLASS_EXPLANATIONS: Record<string, Partial<Record<AssetClass, string[]>>> = {
   price: {
     commodity: [
-      "{name} is charted from COMEX futures: the continuous front-month contract, in US dollars per troy ounce, daily since August 2000 (no free daily silver price reaches further back). Futures track the spot price closely but not exactly — the series steps by the contango or backwardation between contracts each time the front month rolls, usually a fraction of a percent — so treat single-day moves around roll dates with some suspicion. A logarithmic scale is the right default: a move from $300 to $600 is the same doubling as $2,000 to $4,000.",
+      "{name} is charted at its spot price in US dollars per troy ounce. No free daily spot feed exists, so it is derived from the physically backed trust that holds the metal (SPDR Gold Trust for gold from November 2004, iShares Silver Trust for silver from April 2006): the share price divided by the metal each share holds, which shrinks at exactly the trust's fixed annual fee. That tracks the spot quotes on trading terminals to within about 0.2%; the daily high and low are the trust's US-session range, so a wick printed overnight in Asia can be missing. Before the trust launched the series is the COMEX front-month future (daily from August 2000). Futures are not used after that: in contango they sit a fraction of a percent above spot, enough to move a cycle low by weeks when two lows are close (gold's 2022 low is late September on spot, November on futures), and the continuous silver contract often rolls into one that barely trades. A logarithmic scale is the right default: a move from $300 to $600 is the same doubling as $2,000 to $4,000.",
       "The log regression line is a best-fit curve of log price against log time since the series starts, with a one-standard-deviation band around it. Metals don't compound the way an equity index does: they track the purchasing power of the dollar plus long swings in real interest rates and investor fear, so the fit describes this quarter-century rather than a law. The 2001–2011 bull, the 2011–2015 bear and the move that followed all sit around it.",
       "The Bull Market Support Band (20-week SMA, 21-week EMA) and the 50W and 200W SMAs are computed from weekly closes (each week's last trading day), not from a count of sessions. Metals bull markets have tended to hold the band on pullbacks and bear markets to be capped by it; a weekly close back above a rising band is the first sign a correction is over. For the multi-decade picture, including the 1970s, use the monthly trend chart instead.",
     ],
@@ -283,14 +283,14 @@ export const CLASS_EXPLANATIONS: Record<string, Partial<Record<AssetClass, strin
   },
   "cycle-drawdown-stats": {
     commodity: [
-      "Each row is one cycle, from an all-time-high close that preceded a drawdown of at least 35% to the lowest close before price got back above it, measured on daily futures closes since 2000. The peaks and bottoms are the ones detected mechanically for the ROI After Cycle Bottom chart, so the dates can differ by a day or two from wick-based counts. The toggle above the table re-measures the same cycles from the highest daily high to the lowest daily low, and the bar chart shows both.",
+      "Each row is one cycle, from an all-time-high close that preceded a drawdown of at least 35% to the lowest close before price got back above it, measured on daily closes since 2000 (futures until the trust's launch, spot after). The peaks and bottoms are the ones detected mechanically for the ROI After Cycle Bottom chart, so the dates can differ by a day or two from wick-based counts.",
       "Metals cycles are few and long. Gold has one completed cycle in this history: from its August 2011 close of about $1,889 it fell 44% to December 2015, 225 weeks later, and did not close above the old high again until July 2020. Silver has more because it swings harder: a 35% shakeout in 2006, a 58% fall in 2008, and the 2011–2020 bear, which took nearly nine years and 76% off the April 2011 close. Against roughly a year for a crypto bear market, the weeks column carries as much information as the depth.",
       "The cycle in progress, if there is one, is summarised above the table: days since its peak, the drawdown at the latest close and the deepest close so far. With one or a handful of completed cycles there is no average to lean on, so read the running cycle against each precedent on its own.",
     ],
   },
   "roi-after-first-rate-hike": {
     commodity: [
-      "Each line is {name}'s return measured from the close on the day the Federal Reserve announced the first rate increase of a hiking cycle, on an axis of calendar days from that announcement. A first hike is a target increase whose previous change was a cut. The futures history here starts in 2000, so the earlier cycles are June 2004, December 2015 and March 2022, with September 2026 in progress.",
+      "Each line is {name}'s return measured from the close on the day the Federal Reserve announced the first rate increase of a hiking cycle, on an axis of calendar days from that announcement. A first hike is a target increase whose previous change was a cut. The daily history here starts in 2000, so the earlier cycles are June 2004, December 2015 and March 2022, with September 2026 in progress.",
       "Higher rates raise the cost of holding a metal that pays no income, so the expectation is weakness after a first hike. Two of the three earlier cases went the other way: gold was up about 13% six months after the June 2004 hike and 19% after December 2015, which came a day before gold's bear-market low. Only 2022 fits the textbook, with gold down about 15% at its low 232 days in, as the dollar rose and real yields climbed. Silver followed the same three paths with larger swings, down 29% at its 2022 low.",
       "With three precedents the average is a thin sample, and a first hike is usually priced well before the statement. The useful read is which precedent the current cycle is tracking; switching the normalisation to day −30 includes the month of positioning before the announcement.",
     ],
@@ -314,7 +314,7 @@ export const CLASS_EXPLANATIONS: Record<string, Partial<Record<AssetClass, strin
   },
   "roi-after-first-rate-cut": {
     commodity: [
-      "The mirror image of the first-hike study: each line is {name}'s return from the close on the day the Fed announced the first cut of an easing cycle, a decrease in the target whose previous change was an increase. The futures history covers four: January 2001, September 2007, July 2019 and September 2024.",
+      "The mirror image of the first-hike study: each line is {name}'s return from the close on the day the Fed announced the first cut of an easing cycle, a decrease in the target whose previous change was an increase. The daily history covers four: January 2001, September 2007, July 2019 and September 2024.",
       "Cuts lower the cost of holding a metal and tend to weaken the dollar, and gold was higher a year after all four: by about 4% after 2001 and by 18%, 36% and 42% after the 2007, 2019 and 2024 cuts. The 2007 path is the one to study: gold was up 40% six months in, then gave much of it back in the 2008 deleveraging. Silver's paths are more extreme in both directions, up 61% six months after the 2007 cut and down 9% a year after it.",
       "Four events are not a distribution. The spread is the useful read: easing that came because a recession was arriving (2001, 2007) produced weaker or more volatile paths than easing that fine-tuned a growing economy (2019, 2024).",
     ],

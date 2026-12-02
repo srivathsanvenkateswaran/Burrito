@@ -9,15 +9,20 @@
  *   suite "supply"  → circulating-supply series only (stablecoins)
  *
  * price: where daily candles come from (kind "none" = mcap/supply-only asset).
- * coinmetrics: Coin Metrics community-API id for market caps (null = not covered).
+ * coinmetrics: Coin Metrics community-API id(s) for circulating market caps
+ *   (null = not covered). Several ids are summed: the first is backcast before
+ *   its estimates start, the rest only add their own estimated days (a token
+ *   migration such as MATIC → POL).
  * sec: SEC CIK for filers whose shares outstanding feed the equity market cap.
  */
 /**
- * commodity = exchange-traded futures (gold, silver: Yahoo's continuous
- * front-month contract). fx = a currency index (DXY). Both trade about 252
+ * commodity = a metal's spot price (gold, silver: derived from the GLD / SLV
+ * trusts, see lib/etfSpot.ts). fx = a currency index (DXY). Both trade about 252
  * days a year like equities, but have no shares, no earnings and no volume
  * worth charting, so they get their own classes and their own chart prose.
  */
+import type { EtfOunces } from "./etfSpot";
+
 export type AssetClass = "crypto" | "stablecoin" | "equity" | "index" | "commodity" | "fx";
 export type Suite = "full" | "summary" | "supply";
 
@@ -31,7 +36,8 @@ export type CryptoFallbackSource = { kind: "kraken"; pair: string };
 
 export type PriceSource =
   | { kind: "binance"; symbol: string; fallback?: CryptoFallbackSource } // e.g. "SOLUSDT"
-  | { kind: "yahoo"; symbol: string; fallback?: FallbackSource } // "AAPL", "^GSPC", "005930.KS"
+  // "AAPL", "^GSPC", "005930.KS"; `perOunce` converts a metal ETF's share price to USD per troy ounce
+  | { kind: "yahoo"; symbol: string; perOunce?: EtfOunces; fallback?: FallbackSource }
   | { kind: "naver"; symbol: string; fallback?: FallbackSource } // "005930"
   | { kind: "none" }; // mcap/supply-only assets
 
@@ -51,7 +57,7 @@ export interface AssetDef {
   benchmark?: string; // id of the asset used for relative-strength charts
   cycles?: { bottoms: string[]; peaks: string[] }; // canonical overrides; otherwise auto-detected
   halvings?: string[]; // btc only
-  coinmetrics?: string | null;
+  coinmetrics?: string | string[] | null;
   stable?: boolean;
   sec?: { cik: number }; // equities filing with the SEC (shares outstanding → mcap)
 }
@@ -127,7 +133,7 @@ export const ASSETS: AssetDef[] = [
     sector: "Layer 1",
     about: "Native token of the BNB Chain and Binance's exchange ecosystem.",
     price: binance("BNBUSDT"),
-    coinmetrics: null,
+    coinmetrics: "bnb",
   },
   {
     id: "sol",
@@ -139,7 +145,7 @@ export const ASSETS: AssetDef[] = [
     about:
       "High-throughput single-shard smart-contract chain; the main venue for on-chain trading, memecoins and consumer apps outside Ethereum.",
     price: binance("SOLUSDT"),
-    coinmetrics: null,
+    coinmetrics: "sol",
   },
   {
     id: "xrp",
@@ -179,7 +185,7 @@ export const ASSETS: AssetDef[] = [
     sector: "Layer 1",
     about: "Smart-contract chain that carries the largest share of USDT transfers by count.",
     price: binance("TRXUSDT"),
-    coinmetrics: null,
+    coinmetrics: "trx",
   },
   {
     id: "ton",
@@ -191,7 +197,7 @@ export const ASSETS: AssetDef[] = [
     // Binance halted TONUSDT on 2026-06-30 (exchangeInfo status "BREAK"); the
     // series continues from Kraken's TON/USD book after that date.
     price: { kind: "binance", symbol: "TONUSDT", fallback: { kind: "kraken", pair: "TONUSD" } },
-    coinmetrics: null,
+    coinmetrics: "gram",
   },
   {
     id: "avax",
@@ -201,7 +207,7 @@ export const ASSETS: AssetDef[] = [
     sector: "Layer 1",
     about: "Subnet-based smart-contract platform aimed at institutional and gaming chains.",
     price: binance("AVAXUSDT"),
-    coinmetrics: null,
+    coinmetrics: "avax",
   },
   {
     id: "link",
@@ -221,7 +227,7 @@ export const ASSETS: AssetDef[] = [
     sector: "Layer 1",
     about: "Shared-security relay chain that hosts application-specific parachains.",
     price: binance("DOTUSDT"),
-    coinmetrics: null,
+    coinmetrics: "dot",
   },
   {
     id: "pol",
@@ -231,7 +237,9 @@ export const ASSETS: AssetDef[] = [
     sector: "Infrastructure",
     about: "Ethereum scaling network (PoS sidechain and zk rollups); POL replaced MATIC in 2024.",
     price: binance("POLUSDT"),
-    coinmetrics: "pol_eth",
+    // MATIC until the 2024 migration, POL after; Coin Metrics splits the supply
+    // between the two ids, so their circulating caps add up.
+    coinmetrics: ["pol", "matic"],
   },
   {
     id: "ltc",
@@ -261,7 +269,7 @@ export const ASSETS: AssetDef[] = [
     sector: "Layer 1",
     about: "Hub of the Cosmos ecosystem of IBC-connected app chains.",
     price: binance("ATOMUSDT"),
-    coinmetrics: null,
+    coinmetrics: "atom",
   },
   {
     id: "algo",
@@ -281,7 +289,7 @@ export const ASSETS: AssetDef[] = [
     sector: "Infrastructure",
     about: "Enterprise supply-chain tracking chain.",
     price: binance("VETUSDT"),
-    coinmetrics: null,
+    coinmetrics: "vet",
   },
   {
     id: "hbar",
@@ -291,7 +299,7 @@ export const ASSETS: AssetDef[] = [
     sector: "Layer 1",
     about: "Hashgraph-based public ledger governed by a council of large corporations.",
     price: binance("HBARUSDT"),
-    coinmetrics: null,
+    coinmetrics: "hbar",
   },
   {
     id: "aave",
@@ -321,7 +329,7 @@ export const ASSETS: AssetDef[] = [
     sector: "Layer 1",
     about: "Self-amending proof-of-stake chain with on-chain governance.",
     price: binance("XTZUSDT"),
-    coinmetrics: null,
+    coinmetrics: "xtz",
   },
   {
     id: "sui",
@@ -331,7 +339,7 @@ export const ASSETS: AssetDef[] = [
     sector: "Layer 1",
     about: "Move-language Layer 1 from ex-Meta Diem engineers, built for parallel execution.",
     price: binance("SUIUSDT"),
-    coinmetrics: null,
+    coinmetrics: "sui",
   },
   {
     id: "render",
@@ -341,7 +349,7 @@ export const ASSETS: AssetDef[] = [
     sector: "Infrastructure",
     about: "Decentralised GPU rendering and compute marketplace; the main crypto proxy for AI-compute demand.",
     price: binance("RENDERUSDT"),
-    coinmetrics: null,
+    coinmetrics: "render",
   },
   {
     id: "shib",
@@ -351,7 +359,7 @@ export const ASSETS: AssetDef[] = [
     sector: "Memecoins",
     about: "Ethereum-based memecoin with its own L2 (Shibarium); a retail-sentiment gauge.",
     price: binance("SHIBUSDT"),
-    coinmetrics: "shib_eth",
+    coinmetrics: "shib",
   },
   {
     id: "near",
@@ -361,7 +369,7 @@ export const ASSETS: AssetDef[] = [
     sector: "Layer 1",
     about: "Sharded proof-of-stake chain pitched at AI agents and chain abstraction.",
     price: binance("NEARUSDT"),
-    coinmetrics: null,
+    coinmetrics: "near",
   },
   {
     id: "uni",
@@ -381,7 +389,7 @@ export const ASSETS: AssetDef[] = [
     sector: "Infrastructure",
     about: "Decentralised storage network paying providers for verifiable capacity.",
     price: binance("FILUSDT"),
-    coinmetrics: null,
+    coinmetrics: "fil",
   },
   {
     id: "xmr",
@@ -847,11 +855,14 @@ export const ASSETS: AssetDef[] = [
   },
 
   // ---------------------------------------------------------------- metals
-  // Yahoo's continuous front-month COMEX futures, daily from 2000-08-30. The
-  // backfill must ask for an explicit period (fetchYahooDaily does): range=max
-  // returns monthly bars for these symbols. Futures prices carry a small roll
-  // gap each time the front month changes; there is no free long daily spot
-  // series (FRED dropped its LBMA fixes in 2022), so the futures series it is.
+  // Spot price per troy ounce from the GLD (2004-11-18 →) and SLV
+  // (2006-04-28 →) trusts: share price ÷ metal per share (lib/etfSpot.ts).
+  // Yahoo's continuous front-month futures (GC=F, SI=F) sit ~0.3–1% off spot
+  // and SI=F follows thinly traded expiring contracts; there is no free daily
+  // spot feed. Before each trust launched the stored series is the COMEX
+  // front month from 2000-08-30 (gold: plus the Frankfurt fixing back to
+  // 1968), within ~0.2% of spot at the seam, joined unscaled. GC=F / SI=F
+  // stay as the update fallback.
   {
     id: "gold",
     symbol: "XAU",
@@ -859,8 +870,13 @@ export const ASSETS: AssetDef[] = [
     ...COMMODITY,
     sector: "Metals",
     about:
-      "COMEX gold futures (continuous front month, USD per troy ounce). The oldest monetary hedge, tracked here because it has tended to bottom before Bitcoin and equities in tightening cycles, and as the yardstick for BTC priced in ounces.",
-    price: { kind: "yahoo", symbol: "GC=F" },
+      "Spot gold in US dollars per troy ounce. The oldest monetary hedge, tracked here because it has tended to bottom before Bitcoin and equities in tightening cycles, and as the yardstick for BTC priced in ounces.",
+    price: {
+      kind: "yahoo",
+      symbol: "GLD",
+      perOunce: { ozPerShare: 0.1, inception: "2004-11-18", feePerYear: 0.004 },
+      fallback: { kind: "yahoo", symbol: "GC=F" },
+    },
     // Measured against the S&P 500: whether the hedge is beating plain equity exposure.
     benchmark: "spx",
   },
@@ -871,8 +887,14 @@ export const ASSETS: AssetDef[] = [
     ...COMMODITY,
     sector: "Metals",
     about:
-      "COMEX silver futures (continuous front month, USD per troy ounce). Half monetary metal, half industrial input, so it swings harder than gold in both directions. Its 2011 blow-off and its latest bull run are the analogues most often laid over Bitcoin.",
-    price: { kind: "yahoo", symbol: "SI=F" },
+      "Spot silver in US dollars per troy ounce. Half monetary metal, half industrial input, so it swings harder than gold in both directions. Its 2011 blow-off and its latest bull run are the analogues most often laid over Bitcoin.",
+    price: {
+      kind: "yahoo",
+      symbol: "SLV",
+      // 10 oz a share at launch; Yahoo's prices are adjusted for the 2008 10:1 split.
+      perOunce: { ozPerShare: 1, inception: "2006-04-28", feePerYear: 0.005 },
+      fallback: { kind: "yahoo", symbol: "SI=F" },
+    },
     // Measured against gold, so the vs-benchmark ratio is the silver/gold ratio.
     benchmark: "gold",
   },
@@ -894,6 +916,12 @@ export const ASSETS: AssetDef[] = [
     // No benchmark: an exchange rate divided by a stock index is not a meaningful ratio.
   },
 ];
+
+/** The asset's Coin Metrics ids, primary first ([] when not covered). */
+export function coinMetricsIds(a: AssetDef): string[] {
+  if (!a.coinmetrics) return [];
+  return Array.isArray(a.coinmetrics) ? a.coinmetrics : [a.coinmetrics];
+}
 
 export function byId(id: string): AssetDef | undefined {
   return ASSETS.find((a) => a.id === id);

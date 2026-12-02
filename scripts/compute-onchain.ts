@@ -21,17 +21,6 @@ function round(v: number | null | undefined, digits = 2): number | null {
   return v === null || v === undefined || !isFinite(v) ? null : Number(v.toFixed(digits));
 }
 
-/**
- * Price per coin as market cap ÷ supply. The raw fetch rounds PriceUSD to whole
- * dollars, which zeroes sub-$1 prices (BTC before Feb 2011, ETH in 2015–16) and
- * quantizes single-digit ones; CapMrktCurUSD is PriceUSD × SplyCur at full
- * precision, so dividing it back out recovers the price.
- */
-function cmPrice(r: { PriceUSD?: number | null; CapMrktCurUSD?: number | null; SplyCur?: number | null }): number | null {
-  if (r.CapMrktCurUSD && r.SplyCur && r.CapMrktCurUSD > 0 && r.SplyCur > 0) return r.CapMrktCurUSD / r.SplyCur;
-  return r.PriceUSD ?? null;
-}
-
 function main() {
   const cm = readJson("onchain/btc.json").rows as any[];
   const bcRev = new Map<string, number>(
@@ -61,7 +50,7 @@ function main() {
     const rev = bcRev.get(r.date) ?? (r.IssTotUSD ?? 0) + (r.FeeTotNtv ?? 0) * (r.PriceUSD ?? 0);
     thermo += rev;
     const mvrvZ = mcap !== null && rcap !== null ? mvrvZStep(zAcc, mcap, rcap) : null;
-    const price = cmPrice(r);
+    const price = (r.PriceUSD as number | null) ?? null;
     const feesUsd = r.FeeTotNtv !== null && price !== null ? r.FeeTotNtv * price : null;
     const annIss = r.IssTotNtv !== null ? r.IssTotNtv * 365 : null;
     return {
@@ -133,7 +122,7 @@ function main() {
   // eth-lite: the fields the ETH-flavored charts need
   const eth = readJson("onchain/eth.json").rows as any[];
   const ethRows = eth.map((r) => {
-    const price = cmPrice(r);
+    const price = (r.PriceUSD as number | null) ?? null;
     return {
     date: r.date as string,
     adrAct: r.AdrActCnt ?? null,

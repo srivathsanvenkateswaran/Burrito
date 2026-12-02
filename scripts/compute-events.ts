@@ -52,7 +52,8 @@ const ASSET_IDS = FULL_SUITE.filter((a) => STUDY_CLASSES.has(a.class)).map((a) =
 /**
  * Events before this date are left out for the asset. BTC's 2010 closes are
  * a handful of trades a day on the first exchanges, not a market; including
- * November 2010 drags the midterm-Thanksgiving average low from day 49 to day 22.
+ * November 2010 drags the midterm-Thanksgiving average low from day 48
+ * (−17.3%, 2014/2018/2022) to day 22 (−13.2%).
  */
 const MIN_EVENT_DATE: Record<string, string> = { btc: "2011-01-01" };
 
@@ -68,7 +69,8 @@ function readFred(id: string): RateRow[] | null {
 /**
  * Daily closes. ETH's exchange history starts 2017-08-17, so earlier days
  * come from Coin Metrics' reference rate (data/raw/onchain/eth.json
- * PriceUSD, 2015-08-08 →) — enough to cover the December 2015 hike.
+ * PriceUSD, 2015-08-08 →, stored to 6 significant digits) — enough to cover
+ * the December 2015 hike.
  */
 function closes(id: string): CloseRow[] {
   const series = readSeries(id);

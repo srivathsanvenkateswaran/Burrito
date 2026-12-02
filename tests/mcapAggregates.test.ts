@@ -149,6 +149,34 @@ describe("aggregateMcaps", () => {
     assert.equal(rows[30].stablesChg90d, null);
   });
 
+  test("the wide universe replaces the registry's non-stablecoin sum", () => {
+    // registry non-stable 900B; universe top-150 sum 1,000B (BTC 600 + 400 alts)
+    const [r] = aggregateMcaps({
+      dates: ["2024-01-01"],
+      mcapsById: universe(),
+      stableIds: STABLE_IDS,
+      universeNonStable: constant(1000 * G),
+    });
+    assert.equal(r.total, 1100); // 1,000 + 100 stables
+    assert.equal(r.btcDomExStables, 60);
+    assert.equal(r.btcDom, 54.55);
+    assert.equal(r.altExEthStables, 200); // 1,000 − 600 − 200
+  });
+
+  test("registry-only days before the universe are scaled by the alt ratio at the seam", () => {
+    // seam on 01-03: registry alts 300B, universe alts 450B → ×1.5 on earlier days
+    const rows = aggregateMcaps({
+      dates: DATES,
+      mcapsById: universe(),
+      stableIds: STABLE_IDS,
+      universeNonStable: constant(1050 * G, DATES.slice(2)),
+    });
+    assert.deepEqual(
+      rows.map((r) => r.btcDomExStables),
+      [57.14, 57.14, 57.14, 57.14, 57.14], // 600 / (600 + 300 × 1.5) = 600 / 1,050
+    );
+  });
+
   test("throws when BTC has no market cap on an output date", () => {
     assert.throws(() =>
       aggregateMcaps({ dates: ["2023-12-01"], mcapsById: universe(), stableIds: STABLE_IDS, ffillDays: 0 }),
