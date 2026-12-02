@@ -14,6 +14,7 @@ import CompositeRiskChart from "@/components/CompositeRiskChart";
 import CorrelationMatrix from "@/components/CorrelationMatrix";
 import CryptoHeatmap from "@/components/CryptoHeatmap";
 import DaysAxisChart from "@/components/DaysAxisChart";
+import EventStudyChart from "@/components/EventStudyChart";
 import HypotheticalsTable from "@/components/HypotheticalsTable";
 import MaStrengthTable from "@/components/MaStrengthTable";
 import MetricChart from "@/components/MetricChart";
@@ -40,6 +41,8 @@ function renderBlock(block: Block) {
       return <CompositeRiskChart {...block.props} />;
     case "days-axis":
       return <DaysAxisChart {...block.props} />;
+    case "event-study":
+      return <EventStudyChart {...block.props} />;
     case "milestone":
       return <MilestoneChart {...block.props} />;
     case "ytd-roi":

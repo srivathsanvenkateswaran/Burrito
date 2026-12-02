@@ -28,6 +28,7 @@ import {
   loadDistributions,
   loadDxy,
   loadEventRoi,
+  loadEventStudies,
   loadEvents,
   loadFan,
   loadFearGreed,
@@ -52,9 +53,11 @@ import {
 } from "./data";
 import type { ChartMarker, SeriesDef } from "../components/MultiSeriesChart";
 import type { MetricPoint } from "../components/MetricChart";
-import type { MetricRow } from "../components/PriceChart";
+import type { MetricRow, PriceEvent } from "../components/PriceChart";
+import { priceEventMarkers } from "./eventMarkers";
 import type { RiskPricePoint } from "../components/RiskColoredPrice";
 import type { DaySeries } from "../components/DaysAxisChart";
+import type { EventStudyProps } from "../components/EventStudyChart";
 import type { MilestoneEvent } from "../components/MilestoneChart";
 import type { YearSeries } from "../components/YtdRoiChart";
 import type { PeriodReturn } from "../components/PeriodHeatmap";
@@ -96,6 +99,8 @@ export interface PriceProps {
   rows: MetricRow[];
   /** localStorage key (asset/slug) for user-drawn horizontal levels; absent disables them. */
   levelsKey?: string;
+  /** Optional FOMC / election / shutdown markers, off until toggled on. */
+  events?: PriceEvent[];
 }
 
 export interface StatTilesProps {
@@ -179,6 +184,7 @@ export type Block =
   | { kind: "risk-colored"; props: RiskColoredProps }
   | { kind: "composite-risk"; props: CompositeRiskProps }
   | { kind: "days-axis"; props: DaysAxisProps }
+  | { kind: "event-study"; props: EventStudyProps }
   | { kind: "milestone"; props: MilestoneProps }
   | { kind: "ytd-roi"; props: YtdRoiProps }
   | { kind: "period-heatmap"; props: PeriodHeatmapProps }
@@ -328,7 +334,7 @@ export function chartSpec(slug: string, asset: ChartPageAsset): ChartSpec | null
   const { rows } = hasMetrics(asset.id) ? loadMetrics(asset.id) : { rows: [] };
   switch (slug) {
     case "price":
-      return one({ kind: "price", props: { rows: withRealizedPrice(asset.id, priceRows(asset, rows)), levelsKey: `${asset.id}/price` } });
+      return one({ kind: "price", props: { rows: withRealizedPrice(asset.id, priceRows(asset, rows)), levelsKey: `${asset.id}/price`, events: priceEventMarkers(rows.map((r) => r.date)) } });
     case "weekly-streaks":
       return weeklyStreaksSpec(asset);
     case "sma-distance":
@@ -773,6 +779,21 @@ export function chartSpec(slug: string, asset: ChartPageAsset): ChartSpec | null
           thresholds: [{ value: 0, color: "rgba(162,147,130,0.5)", label: "break even" }],
         },
       });
+    case "roi-after-first-rate-hike":
+    case "roi-after-september-midterm-hike":
+    case "roi-after-first-rate-cut":
+    case "roi-around-ipo":
+    case "roi-around-government-shutdown":
+    case "roi-around-thanksgiving":
+    case "presidential-term-roi": {
+      const file = loadEventStudies(asset.id);
+      const study = file?.studies[slug];
+      if (!file || !study) return note(`No event study for ${asset.symbol} yet.`);
+      return one({
+        kind: "event-study",
+        props: { ...study, lastDate: file.updatedThrough, symbol: asset.symbol },
+      });
+    }
     case "cycles-deviation":
       return one({
         kind: "days-axis",

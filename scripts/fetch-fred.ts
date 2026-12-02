@@ -1,6 +1,11 @@
 /**
  * FRED macro series → data/raw/fred/<id>.json. Full refetch daily (files are
- * small); skips gracefully without a key, like fetch-external's fed-assets.
+ * small). Uses the keyed JSON API when FRED_API_KEY is set; without a key (or
+ * when the API call fails) it falls back to FRED's keyless CSV download
+ * (fredgraph.csv), which serves the same observations.
+ *
+ *   tsx scripts/fetch-fred.ts                       every series
+ *   tsx scripts/fetch-fred.ts fed-target-upper ...  only the named registry ids
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -31,7 +36,46 @@ const SERIES: Record<string, string> = {
   "business-loans": "BUSLOANS",
   "real-estate-loans": "REALLN",
   nfci: "NFCI",
+  // Daily target rate, for exact hike/cut dates (FEDFUNDS above is a monthly
+  // average). DFEDTAR is the single target, 1982-09-27 → 2008-12-15; after
+  // that the FOMC sets a range and DFEDTARU is its upper limit (2008-12-16 →).
+  // Read together by scripts/lib/eventDates.ts (fedTargetChanges).
+  "fed-target": "DFEDTAR",
+  "fed-target-upper": "DFEDTARU",
 };
+
+type Row = { date: string; value: number };
+
+async function fetchApi(fredId: string, key: string): Promise<Row[]> {
+  const res = await fetch(
+    `https://api.stlouisfed.org/fred/series/observations?series_id=${fredId}&api_key=${key}&file_type=json`,
+  );
+  if (!res.ok) throw new Error(`${res.status}`);
+  const body = (await res.json()) as { observations: { date: string; value: string }[] };
+  return body.observations
+    .filter((o) => o.value !== ".")
+    .map((o) => ({ date: o.date, value: Number(o.value) }));
+}
+
+/** Keyless fallback: `observation_date,<ID>` CSV; blank or "." marks a missing value. */
+export function parseFredCsv(csv: string): Row[] {
+  const rows: Row[] = [];
+  for (const line of csv.trim().split(/\r?\n/).slice(1)) {
+    const [date, raw] = line.split(",");
+    if (!date || raw === undefined || raw === "" || raw === ".") continue;
+    const value = Number(raw);
+    if (Number.isFinite(value)) rows.push({ date, value });
+  }
+  return rows;
+}
+
+async function fetchCsv(fredId: string): Promise<Row[]> {
+  const res = await fetch(`https://fred.stlouisfed.org/graph/fredgraph.csv?id=${fredId}`);
+  if (!res.ok) throw new Error(`csv ${res.status}`);
+  const rows = parseFredCsv(await res.text());
+  if (rows.length === 0) throw new Error("csv: no rows");
+  return rows;
+}
 
 function getKey(): string | null {
   if (process.env.FRED_API_KEY) return process.env.FRED_API_KEY;
@@ -45,23 +89,22 @@ function getKey(): string | null {
 
 async function main() {
   const key = getKey();
-  if (!key) {
-    console.warn("fred: FRED_API_KEY not set — skipping");
-    return;
-  }
+  if (!key) console.warn("fred: FRED_API_KEY not set — using the keyless CSV download");
+  const only = process.argv.slice(2);
+  const entries = Object.entries(SERIES).filter(([id]) => only.length === 0 || only.includes(id));
   const dir = path.join(process.cwd(), "data", "raw", "fred");
   fs.mkdirSync(dir, { recursive: true });
   let ok = 0;
-  for (const [id, fredId] of Object.entries(SERIES)) {
+  for (const [id, fredId] of entries) {
     try {
-      const res = await fetch(
-        `https://api.stlouisfed.org/fred/series/observations?series_id=${fredId}&api_key=${key}&file_type=json`,
-      );
-      if (!res.ok) throw new Error(`${res.status}`);
-      const body = (await res.json()) as { observations: { date: string; value: string }[] };
-      const rows = body.observations
-        .filter((o) => o.value !== ".")
-        .map((o) => ({ date: o.date, value: Number(o.value) }));
+      let rows: Row[];
+      try {
+        if (!key) throw new Error("no key");
+        rows = await fetchApi(fredId, key);
+      } catch (err) {
+        if (key) console.warn(`${id} (${fredId}): API failed (${err}); trying CSV`);
+        rows = await fetchCsv(fredId);
+      }
       fs.writeFileSync(
         path.join(dir, `${id}.json`),
         JSON.stringify({ updatedAt: new Date().toISOString(), fredId, rows }),
@@ -76,4 +119,4 @@ async function main() {
   if (ok === 0) process.exit(1);
 }
 
-main();
+if (process.argv[1]?.endsWith("fetch-fred.ts")) main();

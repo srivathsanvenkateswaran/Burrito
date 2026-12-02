@@ -9,6 +9,8 @@ import {
   CandlestickSeries,
   ColorType,
   createChart,
+  createSeriesMarkers,
+  type ISeriesMarkersPluginApi,
   type IChartApi,
   type IPriceLine,
   type ISeriesApi,
@@ -39,6 +41,22 @@ export interface MetricRow {
 }
 
 type OverlayKey = "regression" | "bmsb" | "sma50w" | "sma200w" | "sma100d" | "sma200d" | "realized";
+
+/** A dated marker on the price series; `date` is already one of the rows' dates. */
+export interface PriceEvent {
+  date: string;
+  kind: "fomc" | "election" | "shutdown";
+  text: string;
+  color: string;
+}
+
+const EVENT_KINDS: { key: PriceEvent["kind"]; label: string; color: string }[] = [
+  { key: "fomc", label: "FOMC", color: "#de6b5a" },
+  { key: "election", label: "elections", color: "#8ba7c9" },
+  { key: "shutdown", label: "shutdowns", color: "#b391bf" },
+];
+
+const NO_EVENTS: PriceEvent[] = [];
 
 const RANGES = ["1Y", "2Y", "4Y", "8Y", "ALL"] as const;
 type Range = (typeof RANGES)[number];
@@ -107,13 +125,23 @@ function applyRange(chart: IChartApi, range: Range, lastDate: string | undefined
   chart.timeScale().setVisibleRange({ from, to });
 }
 
-export default function PriceChart({ rows, levelsKey }: { rows: MetricRow[]; levelsKey?: string }) {
+export default function PriceChart({
+  rows,
+  levelsKey,
+  events = NO_EVENTS,
+}: {
+  rows: MetricRow[];
+  levelsKey?: string;
+  events?: PriceEvent[];
+}) {
   const containerRef = useRef<HTMLDivElement>(null);
   const cc = useChartColors();
   const chartRef = useRef<IChartApi | null>(null);
   const mainRef = useRef<ISeriesApi<"Area" | "Candlestick"> | null>(null);
   const seriesRef = useRef<Partial<Record<OverlayKey, ISeriesApi<"Line">[]>>>({});
   const levelLinesRef = useRef<IPriceLine[]>([]);
+  const markersRef = useRef<ISeriesMarkersPluginApi<Time> | null>(null);
+  const [shownEvents, setShownEvents] = useState<PriceEvent["kind"][]>([]);
 
   const hasOhlc = useMemo(() => rows.some((r) => r.o !== undefined), [rows]);
   const [scale, setScale] = useState<"log" | "linear">("log");
@@ -209,6 +237,7 @@ export default function PriceChart({ rows, levelsKey }: { rows: MetricRow[]; lev
       main.setData(candles.map((c) => ({ time: ts(c.date), value: c.close })));
     }
     mainRef.current = main;
+    markersRef.current = createSeriesMarkers(main, []);
 
     const addLine = (
       key: OverlayKey,
@@ -269,8 +298,40 @@ export default function PriceChart({ rows, levelsKey }: { rows: MetricRow[]; lev
       chartRef.current = null;
       mainRef.current = null;
       levelLinesRef.current = [];
+      markersRef.current = null;
     };
   }, [rows, data, cc, effectiveStyle, hasRealized]);
+
+  useEffect(() => {
+    // Snap each event onto the bar that contains it, so markers land on weekly/monthly candles too.
+    const { candles } = data;
+    const barFor = (date: string): string | null => {
+      let lo = 0;
+      let hi = candles.length - 1;
+      if (hi < 0 || date > candles[hi].end) return null;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (candles[mid].end < date) lo = mid + 1;
+        else hi = mid;
+      }
+      return candles[lo].date;
+    };
+    markersRef.current?.setMarkers(
+      events
+        .filter((e) => shownEvents.includes(e.kind))
+        .map((e) => ({ e, bar: barFor(e.date) }))
+        .filter((x): x is { e: PriceEvent; bar: string } => x.bar !== null)
+        .sort((a, b) => (a.bar < b.bar ? -1 : a.bar > b.bar ? 1 : 0))
+        .map(({ e, bar }) => ({
+          time: ts(bar),
+          position: e.kind === "fomc" ? ("aboveBar" as const) : ("belowBar" as const),
+          color: e.color,
+          shape: e.kind === "fomc" ? ("circle" as const) : e.kind === "election" ? ("arrowUp" as const) : ("square" as const),
+          text: e.text,
+        })),
+    );
+    // re-run after a theme change recreates the chart
+  }, [events, shownEvents, data, cc, effectiveStyle]);
 
   useEffect(() => {
     chartRef.current?.priceScale("right").applyOptions({
@@ -407,6 +468,28 @@ export default function PriceChart({ rows, levelsKey }: { rows: MetricRow[]; lev
                 clear {levels.length}
               </button>
             )}
+          </div>
+        )}
+        {events.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {EVENT_KINDS.filter(({ key }) => events.some((e) => e.kind === key)).map(({ key, label, color }) => {
+              const on = shownEvents.includes(key);
+              return (
+                <button
+                  key={key}
+                  onClick={() => setShownEvents((s) => (on ? s.filter((k) => k !== key) : [...s, key]))}
+                  className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors ${
+                    on ? "border-faint/60 text-fg" : "border-line text-faint hover:border-faint/60"
+                  }`}
+                >
+                  <span
+                    className="inline-block h-2 w-2 rotate-45"
+                    style={{ backgroundColor: color, opacity: on ? 1 : 0.35 }}
+                  />
+                  {label}
+                </button>
+              );
+            })}
           </div>
         )}
         <div className="ml-auto flex flex-wrap items-center gap-2">
