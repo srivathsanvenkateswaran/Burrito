@@ -49,7 +49,7 @@ function chartReference() {
           "",
           ...text.explanation.map((p) => p + "\n"),
           ...(avail ? [avail, ""] : []),
-          `[View live chart →](https://burrito-finance.srivathsanvenkateswaran.workers.dev/charts/${c.slug})`,
+          `[Open in the local app →](http://localhost:3000/charts/${c.slug})`,
           "",
         ].join("\n");
       })

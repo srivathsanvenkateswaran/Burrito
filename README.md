@@ -122,8 +122,9 @@ the chart digest go to the free model's provider. Details: [docs/ask-ai.md](docs
 ## Hosting
 
 Burrito is a local app; it is not deployed anywhere. The GitHub Actions workflows from the
-hosted days (`daily-update.yml`, `deploy.yml`) are still in the repo but no longer match
-how the app works: data is not committed any more and there is no static export to deploy.
+hosted days (daily data commit, Cloudflare deploy, equity backfill) and the Wrangler config
+were removed: data is not committed any more and there is no static export to deploy.
+Refresh from the app's Update button or `npm run data:refresh`.
 
 ## Data sources & credits
 

@@ -33,8 +33,6 @@
     "data:check": "tsx scripts/check-freshness.ts",
     "docs:generate": "tsx scripts/generate-docs.ts",
     "test": "tsx --test tests/**/*.test.ts",
-    "preview:cf": "wrangler dev",
-    "deploy:cf": "wrangler deploy",
     "db:import": "tsx scripts/db-import.ts",
     "data:refresh": "tsx scripts/pipeline.ts",
     "sql": "node scripts/sql.mts --readonly",
@@ -59,7 +57,6 @@
     "eslint-config-next": "16.2.10",
     "tailwindcss": "^4",
     "tsx": "^4.22.4",
-    "typescript": "^5",
-    "wrangler": "^4.133.0"
+    "typescript": "^5"
   }
 }
