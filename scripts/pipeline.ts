@@ -26,14 +26,14 @@ import { DuckDBInstance } from "@duckdb/node-api";
 import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
-import { backupsDir, liveDbPath } from "../src/lib/store/config";
+import { liveDbPath } from "../src/lib/store/config";
+import { backupDatabase } from "../src/lib/store/backup";
 import { closeStore, exec, tx } from "../src/lib/store/db";
 import { listDatasets, type DatasetInfo } from "../src/lib/store/datasets";
 import { bumpDataVersion } from "../src/lib/store/meta";
 import { acquireLock, refreshPaths, releaseLock } from "../src/lib/store/refreshLock";
 import { describeChanges, type DatasetSnap } from "./lib/refreshSummary";
 
-const KEEP_BACKUPS = 5;
 /** SEC share counts change quarterly; refetch when the stored ones are older than this. */
 const SEC_MAX_AGE_DAYS = 7;
 
@@ -273,23 +273,6 @@ async function compact(src: string, dst: string): Promise<void> {
   }
 }
 
-async function backup(db: string, stamp: string): Promise<string> {
-  const dir = path.join(backupsDir(), stamp);
-  fs.mkdirSync(backupsDir(), { recursive: true });
-  process.env.BURRITO_DB = db;
-  await exec((c) => c.run(`EXPORT DATABASE '${dir.replace(/'/g, "''")}' (FORMAT parquet, COMPRESSION zstd)`));
-  await closeStore();
-  const all = fs
-    .readdirSync(backupsDir(), { withFileTypes: true })
-    .filter((e) => e.isDirectory())
-    .map((e) => e.name)
-    .sort();
-  for (const old of all.slice(0, Math.max(0, all.length - KEEP_BACKUPS))) {
-    fs.rmSync(path.join(backupsDir(), old), { recursive: true, force: true });
-  }
-  return dir;
-}
-
 // ------------------------------------------------------------------ main
 
 async function main() {
@@ -328,7 +311,7 @@ async function main() {
     const tail = results.map((r) => `${r.id}: ${r.status}${r.summary ? ` — ${r.summary}` : ""}`).join("\n");
     const through = await record(paths.work, runId, startedAt, status, results, tail);
     await compact(paths.work, paths.compact);
-    const backupDir = noBackup ? null : await backup(paths.compact, runId);
+    const backupDir = noBackup ? null : await backupDatabase(paths.compact, runId);
     fs.renameSync(paths.compact, live);
     for (const f of [`${live}.wal`, paths.work, `${paths.work}.wal`]) fs.rmSync(f, { force: true });
     const size = fs.statSync(live).size;

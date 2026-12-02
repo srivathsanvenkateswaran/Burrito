@@ -37,7 +37,10 @@
     "deploy:cf": "wrangler deploy",
     "db:import": "tsx scripts/db-import.ts",
     "data:refresh": "tsx scripts/pipeline.ts",
-    "sql": "node scripts/sql.mts --readonly"
+    "sql": "node scripts/sql.mts --readonly",
+    "db:backup": "tsx scripts/db-backup.ts backup",
+    "db:restore": "tsx scripts/db-backup.ts restore",
+    "db:migrate": "tsx scripts/db-migrate.ts"
   },
   "dependencies": {
     "@duckdb/node-api": "2.0.1-r.1",
