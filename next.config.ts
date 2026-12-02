@@ -15,6 +15,12 @@ const nextConfig: NextConfig = {
   // wrangler.jsonc) serves exactly those files at their extensionless paths,
   // so this must stay false to avoid a mismatch that would redirect-loop.
   trailingSlash: false,
+
+  // Inline each page's segment prefetches into one file. Without this Next 16
+  // writes ~10 files per page (8 `__next.*` segment payloads), which put the
+  // export at ~17k files against the 20k-file cap on Workers static assets;
+  // with it a page is ~5 files. Client navigation still soft-navigates.
+  experimental: { prefetchInlining: true },
 };
 
 export default nextConfig;
