@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { CATEGORIES, CHARTS, chartBySlug } from "@/lib/charts";
 import { chartText } from "@/lib/chartText";
 import { assetChartSlugs, getAsset, PAGE_ASSETS, toChartAsset } from "@/lib/assets";
+import { TOOLS } from "@/lib/tools/registry";
 
 function NavLink({
   href,
@@ -67,6 +68,21 @@ export default function Sidebar({
         <NavLink href="/assets" active={pathname === "/assets"}>
           Assets
         </NavLink>
+        <NavLink href="/tools" active={pathname === "/tools"}>
+          Tools
+        </NavLink>
+        {pathname.startsWith("/tools") &&
+          TOOLS.map((t) => (
+            <Link
+              key={t.slug}
+              href={`/tools/${t.slug}`}
+              className={`ml-3 block rounded-md border-l border-line px-3 py-1 text-xs transition-colors ${
+                pathname === `/tools/${t.slug}` ? "text-fg" : "text-muted hover:text-fg"
+              }`}
+            >
+              {t.title}
+            </Link>
+          ))}
         <NavLink href="/docs" active={pathname.startsWith("/docs")}>
           Docs
         </NavLink>

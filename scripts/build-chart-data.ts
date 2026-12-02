@@ -4,6 +4,7 @@
  *
  *   public/chart-data/<assetId>/<slug>.json   one chart page's blocks
  *   public/chart-data/<assetId>/_price.json   the PriceChart on /dashboard and /assets/<id>
+ *   public/chart-data/<assetId>/_tools.json   compact date/close/risk series for /tools/*
  *
  * The route set mirrors the app's `generateStaticParams` exactly: every CHART
  * that /charts/<slug> renders for BTC, every /assets/<id>/<slug> of the full
@@ -14,9 +15,10 @@ import path from "node:path";
 import { ASSETS, FULL_SUITE, type AssetDef } from "./lib/assets";
 import { CHARTS } from "../src/lib/charts";
 import { chartAppliesTo, chartsForAsset } from "../src/lib/chartText";
-import { hasMetrics } from "../src/lib/data";
+import { hasMetrics, loadMetrics } from "../src/lib/data";
 import { chartSpec, priceSpec, type ChartSpec } from "../src/lib/chartSpec";
 import type { ChartPageAsset } from "../src/components/chart-page/types";
+import { encodeToolSeries, type ToolSeriesFile } from "../src/lib/tools/series";
 
 const outRoot = path.join(process.cwd(), "public", "chart-data");
 
@@ -48,7 +50,7 @@ let files = 0;
 let bytes = 0;
 let largest = { file: "", bytes: 0 };
 
-function write(assetId: string, name: string, spec: ChartSpec): void {
+function write(assetId: string, name: string, spec: ChartSpec | ToolSeriesFile): void {
   const dir = path.join(outRoot, assetId);
   fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, `${name}.json`);
@@ -102,6 +104,13 @@ if (usdt) emit(toChartAsset(usdt), "stablecoin-supply");
 // --- the price chart on /dashboard and /assets/<id> ---------------------
 for (const a of FULL_SUITE) {
   write(a.id, "_price", priceSpec(a.id, a.symbol));
+}
+
+// --- the interactive tools' series (/tools/*: DCA, exits, forward returns, portfolio)
+for (const a of FULL_SUITE) {
+  if (!hasMetrics(a.id)) continue;
+  const meta = { id: a.id, symbol: a.symbol, name: a.name, quote: a.quote, ppy: a.periodsPerYear };
+  write(a.id, "_tools", encodeToolSeries(meta, loadMetrics(a.id).rows));
 }
 
 const mb = (n: number) => `${(n / 1024 / 1024).toFixed(1)} MB`;

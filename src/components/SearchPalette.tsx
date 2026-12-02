@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { CHARTS, chartBySlug } from "@/lib/charts";
 import { chartText } from "@/lib/chartText";
 import { assetChartSlugs, PAGE_ASSETS, toChartAsset } from "@/lib/assets";
+import { TOOLS } from "@/lib/tools/registry";
 
 interface Entry {
   href: string;
@@ -20,6 +21,8 @@ const PAGE_ENTRIES: Entry[] = [
   { href: "/dashboard", title: "Dashboard", category: "Pages", description: "Stats, hero chart, and the full chart index." },
   { href: "/", title: "Home", category: "Pages", description: "Landing page with today's read." },
   { href: "/assets", title: "Assets", category: "Pages", description: "Every tracked asset, grouped by sector." },
+  { href: "/tools", title: "Tools", category: "Tools", description: "DCA simulator, exit ladder, forward returns, portfolio optimizer." },
+  ...TOOLS.map((t) => ({ href: `/tools/${t.slug}`, title: t.title, category: "Tools", description: t.description })),
   { href: "/docs", title: "Documentation", category: "Docs", description: "Methodology, data pipeline, chart reference, FAQ, Obsidian vault." },
   { href: "/docs/risk-metric", title: "Risk Metric Methodology", category: "Docs", description: "How the 0–1 risk score and quantile regression fan work." },
   { href: "/docs/data-pipeline", title: "Data Sources & Pipeline", category: "Docs", description: "Where every number comes from; the self-updating loop." },
