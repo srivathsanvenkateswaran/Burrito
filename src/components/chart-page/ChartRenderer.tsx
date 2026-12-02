@@ -22,6 +22,7 @@ import MultiSeriesChart from "@/components/MultiSeriesChart";
 import PeriodHeatmap from "@/components/PeriodHeatmap";
 import PriceChart from "@/components/PriceChart";
 import RiskColoredPrice from "@/components/RiskColoredPrice";
+import StatTable, { StatTiles } from "@/components/StatTable";
 import AssetTable from "@/components/AssetTable";
 import YtdRoiChart from "@/components/YtdRoiChart";
 
@@ -61,6 +62,10 @@ function renderBlock(block: Block) {
       return <MaStrengthTable {...block.props} />;
     case "hypotheticals":
       return <HypotheticalsTable {...block.props} />;
+    case "stat-tiles":
+      return <StatTiles {...block.props} />;
+    case "stat-table":
+      return <StatTable {...block.props} />;
     case "note":
       return <p className="text-sm text-muted">{block.props.text}</p>;
     case "heading":

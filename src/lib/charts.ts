@@ -32,16 +32,18 @@ export const CHARTS: ChartDef[] = [
     category: "Price",
     scope: "asset",
     description:
-      "{symbol} with toggleable overlays: log regression bands, Bull Market Support Band (20W SMA / 21W EMA), 50W and 200W SMAs.",
+      "{symbol} as a line or candles on daily, weekly or monthly bars, with toggleable overlays: log regression bands, Bull Market Support Band (20W SMA / 21W EMA), 50W and 200W SMAs, 100D and 200D SMAs, and your own horizontal levels.",
     explanation: [
       "{name}'s long-term history only makes sense on a logarithmic scale: each gridline step is a multiplication (10×), not an addition. On a linear scale the early years flatten into a line at zero; on a log scale a move from $1 to $100 is given the same visual weight as $1,000 to $100,000, which is how returns actually compound.",
       "The log regression line is a best-fit curve through the entire price history in log-log space (log of price against log of time since Bitcoin's genesis block, or since a coin's first day of price history). It is a slow-moving estimate of fair value; the shaded band around it is one standard deviation of how far price has historically strayed. Price spends years above and below this line — the point is not that price follows it, but that price has always eventually reverted toward it.",
       "The Bull Market Support Band (20-week SMA and 21-week EMA) is the zone that has repeatedly acted as support during bull markets and resistance during bear markets. Weekly closes above a rising band have historically indicated bull conditions. The 50W and 200W SMAs are the longer-term regime lines: the 200W SMA in particular has marked every major cycle bottom to date.",
+      "The D/W/M switch redraws the chart as daily, weekly or monthly bars. Weeks run Monday to Sunday UTC, so a weekly candle closes at the Sunday close, and every overlay is sampled at each bar's close. Candles show the period's open, high, low and close; where the history is close-only (Bitcoin before August 2017), a candle's body runs from the previous close and it has no wicks. The 100D and 200D SMAs are the shorter trend lines traders watch for a first test after a sell-off. The level tool pins horizontal lines at prices you pick; they are saved in this browser only.",
     ],
     explanationByClass: forEquities([
       "{name}'s long-term history only makes sense on a logarithmic scale: each gridline step is a multiplication (10×), not an addition. On a linear scale the early decades flatten into a line near zero; on a log scale a move from $1 to $10 is given the same visual weight as $100 to $1,000, which is how returns actually compound. Prices are split-adjusted, so the early history is in today's share terms.",
       "The log regression line is a best-fit curve through the entire price history in log-log space (log of price against log of time since {name}'s listing). It is a slow-moving estimate of fair value; the shaded band around it is one standard deviation of how far price has historically strayed. The fit is least stable in the first few years after a listing, when the time axis is short, and most informative on names with decades of history.",
       "The Bull Market Support Band (20-week SMA and 21-week EMA) is the zone that has tended to act as support in uptrends and resistance in downtrends. Because {symbol} trades about 252 days a year, the weekly windows are computed in trading days: 100 for the 20-week SMA, 105 for the 21-week EMA, 250 for the 50W and 1,000 for the 200W SMA. The 200W line is roughly a four-year average; stocks and indices have spent long stretches below it only in severe bear markets, which is what makes it a regime line rather than a trading level.",
+      "The D/W/M switch redraws the chart as daily, weekly or monthly bars; a weekly bar closes on the week's last trading day, normally Friday, and every overlay is sampled at each bar's close. The 100D and 200D SMAs are computed over trading days, the convention charting platforms use. The level tool pins horizontal lines at prices you pick; they are saved in this browser only.",
     ]),
   },
   {
@@ -86,6 +88,27 @@ export const CHARTS: ChartDef[] = [
         "The ratio line is {symbol} divided by its benchmark index, rebased so the start of the series reads 1.0. It only moves when the two diverge: a flat ratio through a crash means {symbol} fell exactly as much as its benchmark; a rising ratio means it is winning, whichever way the market is going.",
         "The Nasdaq-100 and Nasdaq Composite are measured against the S&P 500, and the S&P 500 against the Nasdaq-100, so the ratio always reads as large-cap technology against the broad market. The 90-period relative-strength line is the ratio's change over the trailing 90 trading days (about four months), in percent.",
         "The ratio is a cleaner growth-versus-everything-else gauge than either index alone. It rose through the late 1990s, collapsed from 2000 to 2002, and has climbed almost without interruption since 2009 as the largest technology companies became the largest companies; the 2022 reversal, when rates rose and long-duration growth stocks were hit hardest, is the exception that shows what a regime change looks like on this line.",
+      ],
+    },
+  },
+  {
+    slug: "weekly-streaks",
+    title: "Weekly Candle Streaks",
+    category: "Price",
+    scope: "asset",
+    classes: ["crypto", "index"],
+    description:
+      "Consecutive red and green weekly candles for {symbol}, the longest streaks on record, and the size of 1-week and 2-week moves.",
+    explanation: [
+      "Each bar counts how many weekly candles in a row have closed the same colour: green bars climb while weeks keep closing above their open, red bars fall below zero while they keep closing below it, and a flat week resets the count. Weeks run Monday to Sunday UTC, the same boundaries most crypto charting platforms use, so a week is only counted once its Sunday close is in. The current, unfinished week is shown separately in the tiles above and is not counted in the streak tables.",
+      "Long red streaks are rare in bull markets. For Bitcoin, runs of six or more red weeks have come almost only in bear markets (2011, 2014–15, 2022, 2026), with mid-2016's six-week pullback the exception, so a streak that long has usually meant the trend itself had turned. The reverse holds for green streaks: eight or more consecutive green weeks show up in the steepest phases of a bull market and rarely anywhere else.",
+      "The lower panels measure how large single weeks get. The bars are close-to-close weekly changes, the line is the two-week change, and the arrows mark the deepest weekly wicks: capitulation candles, where the week's low sat 30–50% under its open before buyers absorbed the selling. The table lists them with the week's close, because the gap between the wick and the close is what separates a flush that was bought from a breakdown that kept going.",
+    ],
+    explanationByClass: {
+      index: [
+        "Each bar counts how many weekly candles in a row have closed the same colour: green bars climb while weeks keep closing above their open, red bars fall below zero while they keep closing below it, and a flat week resets the count. Index weeks close on the last trading day of the week, normally Friday. The current, unfinished week is shown separately in the tiles above and is not counted in the streak tables.",
+        "Long red streaks are rare for a broad index: a run of six or more red weeks has mostly come in recessions and rate shocks (1980, 1990, 2000–2002, 2008, 2022). The longest green streaks tend to follow a correction, as the nine-week run out of the October 2023 low did, when short covering and reallocation keep buying steady for months. Because an index spreads its risk across hundreds of names, a streak here says more about the macro backdrop than any single stock's streak would.",
+        "The lower panels measure how large single weeks get. The bars are close-to-close weekly changes, the line is the two-week change, and the arrows mark the deepest weekly wicks. For the S&P 500 a 10% week is crisis-sized (October 1987, October 2008 and March 2020 are the reference points), so an index's distribution is much narrower than a cryptocurrency's and its tails are where the regime changes sit.",
       ],
     },
   },
@@ -470,19 +493,22 @@ export const CHARTS: ChartDef[] = [
     title: "Price Drawdown From ATH",
     category: "Returns",
     scope: "asset",
-    description: "How far price sits below the highest close ever reached.",
+    description: "How far price sits below the highest close ever reached, and below its 52-week high.",
     explanation: [
       "The line shows how far price sits below the highest close ever reached up to that point. Zero means a new all-time high; the deep troughs are the bear-market capitulations (for Bitcoin, −93% in 2011, −84% in 2015, −83% in 2018, −77% in 2022).",
       "Two uses: gauging where the current decline ranks against history, and internalizing {name}'s true risk profile — every cycle so far has spent years more than 50% below its high. Note the progressively shallower cycle lows, consistent with a maturing (lower-volatility) asset.",
+      "The orange line measures the same drop from the highest close of the trailing 52 weeks instead, so it resets after every cycle and shows the corrections inside one: Bitcoin fell 63% from its June 2019 high into the March 2020 crash while the all-time-high line still read from 2017. The dashed −10% and −20% lines are the conventional thresholds for a correction and a bear market.",
     ],
     explanationByClass: {
       equity: [
         "The line shows how far price sits below the highest close ever reached up to that point. Zero means a new all-time high; the troughs are the bear markets. Single stocks fall further than indices — drawdowns of 80–90% are common in the histories of companies that later became the largest in the world — which is why the log price chart alone understates what holding {symbol} has required.",
         "Two uses: gauging where the current decline ranks against {symbol}'s own history, and internalizing the time spent underwater, which matters as much as the depth: a stock that needs a decade to reclaim a high has cost its top-buyers a decade of compounding, whatever the eventual recovery.",
+        "The orange line measures the same drop from the highest close of the trailing 52 weeks instead, which shows each correction on its own terms even while the stock is still under an older peak. The dashed −10% and −20% lines are the conventional thresholds for a correction and a bear market.",
       ],
       index: [
         "The line shows how far the index sits below the highest close ever reached up to that point. Zero means a new all-time high; the deep troughs are the bear markets — for the S&P 500, roughly −49% in 2000–2002, −57% in 2007–2009, −34% in early 2020 and −25% in 2022.",
         "Two uses: gauging where the current decline ranks against {symbol}'s own history, and internalizing the time spent underwater, which matters as much as the depth: the Nasdaq Composite needed fifteen years to reclaim its March 2000 high. An index recovers by construction — losers are replaced — which is one reason its drawdowns are shallower and shorter than most of its constituents'.",
+        "The orange line measures the same drop from the highest close of the trailing 52 weeks instead, which shows each correction on its own terms; for the S&P 500 it reached −34% in March 2020 and −25% in October 2022. The dashed −10% and −20% lines are the conventional thresholds for a correction and a bear market.",
       ],
     },
   },
@@ -512,15 +538,36 @@ export const CHARTS: ChartDef[] = [
     title: "Golden/Death Crosses",
     category: "Momentum",
     scope: "asset",
-    description: "Golden crosses (50d SMA over 200d) and death crosses (under) marked on price.",
+    description: "Golden crosses (50d SMA over 200d) and death crosses (under) marked on price, with the 100d SMA between them.",
     explanation: [
-      "A golden cross is the 50-day SMA crossing above the 200-day SMA; a death cross is the reverse. Markers show each event on the price history with both averages plotted.",
+      "A golden cross is the 50-day SMA crossing above the 200-day SMA; a death cross is the reverse. Markers show each event on the price history with both averages plotted. The 100-day SMA sits between them: after a sell-off it is usually the first of the three that price gets back to, and whether it holds there is an early read on the recovery.",
       "The classical reading — golden bullish, death bearish — is right about half the time in crypto, because the signal lags: crosses confirm a trend that is already months old, and choppy markets produce whipsaws (a cross followed quickly by its opposite). The interesting historical pattern is that death crosses have often landed near local bottoms rather than before further decline.",
     ],
     explanationByClass: forEquities([
-      "A golden cross is the 50-day SMA crossing above the 200-day SMA (50 and 200 trading days for {symbol}); a death cross is the reverse. Markers show each event on the price history with both averages plotted.",
+      "A golden cross is the 50-day SMA crossing above the 200-day SMA (50 and 200 trading days for {symbol}); a death cross is the reverse. Markers show each event on the price history with both averages plotted. The 100-day SMA sits between them: after a sell-off it is usually the first of the three that price gets back to, and whether it holds there is an early read on the recovery.",
       "The classical reading — golden bullish, death bearish — has a better record on indices than on individual stocks, but the same lag applies: crosses confirm a trend that is already months old, and sideways markets produce whipsaws (a cross followed quickly by its opposite). Death crosses on {symbol} have often landed near the end of a decline rather than the start of one, which is why some traders read them as contrarian rather than as a sell signal.",
     ]),
+  },
+  {
+    slug: "sma-distance",
+    title: "Distance From 50W / 200W SMA",
+    category: "Momentum",
+    scope: "asset",
+    classes: ["crypto", "index"],
+    description:
+      "How far {symbol}'s weekly close sits above or below its 50-week and 200-week SMAs, with historical extremes and the follow-through after each 50W reclaim.",
+    explanation: [
+      "The lines show the weekly close divided by two long averages of weekly closes: the 50-week SMA, roughly the last year of prices, and the 200-week SMA, roughly the last four. 1.0 means price is sitting on the average, 0.7 is 30% below it and 2.0 is 100% above; the scale is logarithmic so a −30% low and a +400% top are both readable, and the tables and markers give the same distances in percent. The dashed line is the week's low against the 200W, because bear-market lows are usually wicks that close back near the average rather than closes far beneath it.",
+      "For Bitcoin, the 200W SMA has been the cycle floor. Weekly closes have rarely spent long below it, but the final flush of a bear market has twice taken the weekly low 30–36% under it (March 2020 and November 2022), and the 2015 and 2018 lows wicked into it without closing far below. Tops run the other way: in the early cycles price closed several hundred percent above the 50W, while the recent highs have stretched it by far less, a reminder that each cycle's extension has been smaller than the last. The markers and tables list each extreme.",
+      "The last table looks at reclaims: the first weekly close back above the 50W after at least eight weeks under it, how far price then ran above the average, and how long it held before the first close back below. Durable reclaims, like those in 2019 and 2023, stretched well clear of the line within a couple of months. Reclaims that stalled a few percent above it and were lost within weeks have marked bear-market rallies rather than new trends.",
+    ],
+    explanationByClass: {
+      index: [
+        "The lines show the weekly close divided by two long averages of weekly closes: the 50-week SMA, roughly the last year of prices, and the 200-week SMA, roughly the last four. 1.0 means price is sitting on the average and 0.7 is 30% below it, on a logarithmic scale; the tables and markers give the same distances in percent. The dashed line is the week's low against the 200W, because the worst weeks of a sell-off usually close back above their lows.",
+        "For a broad index the 200W SMA has been a line that only severe bear markets break: the S&P 500 closed more than 30% under it in 2002 and 2009, and only a few percent under it, briefly, in March 2020. On the S&P 500, weekly closes 15–25% above the 50W have marked the strongest phases of bull markets (1983, 1987, 1997, 2009); the Nasdaq indices stretch further, past 50% in 1999–2000. The tables list each extreme.",
+        "The last table looks at reclaims: the first weekly close back above the 50W after at least eight weeks under it, how far price then ran above the average, and how long it held before the first close back below. Reclaims that held have usually led to new highs within a year. Reclaims lost within weeks have been bear-market rallies.",
+      ],
+    },
   },
   {
     slug: "moving-average-convergence-divergence",

@@ -62,6 +62,9 @@ import type { BarSeries } from "../components/CategoryBars";
 import type { ChartPageAsset } from "../components/chart-page/types";
 import type { CompositeRiskInput } from "../components/CompositeRiskChart";
 import { onchainRiskSpec, realizedPriceSpec, withRealizedPrice } from "./onchainSpec";
+import type { StatTableColumn, StatTableRow, StatTileDef } from "../components/StatTable";
+import { priceRows, smaDistanceSpec, weeklyStreaksSpec } from "./weeklySpecs";
+import { drawdownFromRollingHigh } from "./weeklyStats";
 
 export interface Threshold {
   value: number;
@@ -91,6 +94,18 @@ export interface MetricProps {
 
 export interface PriceProps {
   rows: MetricRow[];
+  /** localStorage key (asset/slug) for user-drawn horizontal levels; absent disables them. */
+  levelsKey?: string;
+}
+
+export interface StatTilesProps {
+  tiles: StatTileDef[];
+}
+
+export interface StatTableProps {
+  columns: StatTableColumn[];
+  rows: StatTableRow[];
+  caption?: string;
 }
 
 export interface RiskColoredProps {
@@ -173,6 +188,8 @@ export type Block =
   | { kind: "correlation-matrix"; props: CorrelationMatrixProps }
   | { kind: "ma-strength"; props: AssetListProps }
   | { kind: "hypotheticals"; props: AssetListProps }
+  | { kind: "stat-tiles"; props: StatTilesProps }
+  | { kind: "stat-table"; props: StatTableProps }
   | { kind: "note"; props: TextProps }
   | { kind: "heading"; props: TextProps };
 
@@ -311,7 +328,11 @@ export function chartSpec(slug: string, asset: ChartPageAsset): ChartSpec | null
   const { rows } = hasMetrics(asset.id) ? loadMetrics(asset.id) : { rows: [] };
   switch (slug) {
     case "price":
-      return one({ kind: "price", props: { rows: withRealizedPrice(asset.id, rows) } });
+      return one({ kind: "price", props: { rows: withRealizedPrice(asset.id, priceRows(asset, rows)), levelsKey: `${asset.id}/price` } });
+    case "weekly-streaks":
+      return weeklyStreaksSpec(asset);
+    case "sma-distance":
+      return smaDistanceSpec(asset);
     case "volume": {
       const daily = loadAssetDaily(asset.id).rows;
       const vol = daily.map((r) => ({ date: r.date, value: r.volumeUsd ?? r.volume ?? null }));
@@ -497,8 +518,17 @@ export function chartSpec(slug: string, asset: ChartPageAsset): ChartSpec | null
               type: "area",
               points: taPoints(ta, (r) => r.drawdown),
             },
+            {
+              label: "drawdown from 52-week high",
+              color: "#e6a144",
+              lineWidth: 1,
+              points: drawdownFromRollingHigh(ta, 365),
+            },
           ],
-          showLegend: false,
+          thresholds: [
+            { value: -10, color: "rgba(162,147,130,0.45)", label: "−10%" },
+            { value: -20, color: "rgba(222,107,90,0.5)", label: "−20%" },
+          ],
         },
       });
     }
@@ -559,6 +589,12 @@ export function chartSpec(slug: string, asset: ChartPageAsset): ChartSpec | null
           series: [
             { label: "close", color: "rgba(230,161,68,0.85)", points: taPoints(ta, (r) => r.close) },
             { label: "50d SMA", color: "#82b57a", lineWidth: 1, points: taPoints(ta, (r) => r.sma50d) },
+            {
+              label: "100d SMA",
+              color: "#8ba7c9",
+              lineWidth: 1,
+              points: sma(ta.map((r) => ({ date: r.date, value: r.close })), 100).filter((p) => p.value !== null),
+            },
             { label: "200d SMA", color: "#de6b5a", lineWidth: 1, points: taPoints(ta, (r) => r.sma200d) },
           ],
           markers: events.map((e) => ({
