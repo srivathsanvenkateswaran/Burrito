@@ -6,6 +6,7 @@
  */
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
+import { recordCalibration } from "./helpers/calibration";
 import fs from "node:fs";
 import path from "node:path";
 import { matchesFilter, summarizeStudy, valueAt, type EventWindow } from "../scripts/lib/eventStudy";
@@ -17,8 +18,10 @@ const readJson = (...p: string[]) => JSON.parse(fs.readFileSync(path.join(root, 
 type Row = { date: string; open: number; high: number; low: number; close: number };
 const raw = (id: string): Row[] => readJson("raw", id, "daily.json").rows;
 const near = (actual: number, expected: number, tol: number, what: string) =>
+  recordCalibration(__filename, what, actual, expected) ??
   assert.ok(Math.abs(actual - expected) <= tol, `${what}: ${actual} vs ${expected} (±${tol})`);
 const nearPct = (actual: number, expected: number, pct: number, what: string) =>
+  recordCalibration(__filename, `${what} (pct)`, actual, expected) ??
   assert.ok(Math.abs(actual / expected - 1) <= pct / 100, `${what}: ${actual} vs ${expected} (±${pct}%)`);
 
 function study(asset: string, slug: string, normDay: number, filterId: string | null) {

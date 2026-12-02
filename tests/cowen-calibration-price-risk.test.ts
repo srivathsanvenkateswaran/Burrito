@@ -7,6 +7,7 @@
  */
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
+import { recordCalibration } from "./helpers/calibration";
 import fs from "node:fs";
 import path from "node:path";
 import {
@@ -60,6 +61,7 @@ function riskAtQuote(id: string, cls: RiskAssetClass, date: string, price: numbe
 }
 
 function near(actual: number, expected: number, tol: number, what: string): void {
+  recordCalibration(__filename, what, actual, expected);
   assert.ok(Math.abs(actual - expected) <= tol, `${what}: got ${actual.toFixed(3)}, ITC ${expected}, tolerance ±${tol}`);
 }
 

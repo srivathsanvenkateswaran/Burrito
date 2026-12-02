@@ -13,6 +13,7 @@
  */
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
+import { recordCalibration } from "./helpers/calibration";
 import fs from "node:fs";
 import path from "node:path";
 import { mvrvZSeries } from "../scripts/lib/mvrvZ";
@@ -33,6 +34,7 @@ import { benchmarkRatio } from "../src/lib/returnSpecs";
 const ROOT = process.cwd();
 const json = (...p: string[]) => JSON.parse(fs.readFileSync(path.join(ROOT, "data", ...p), "utf8"));
 const near = (actual: number, expected: number, tol: number, what = "") =>
+  recordCalibration(__filename, what, actual, expected) ??
   assert.ok(Math.abs(actual - expected) <= tol, `${what} ${actual} is not within ${tol} of ${expected}`);
 
 type Bar = { date: string; open: number; high: number; low: number; close: number };

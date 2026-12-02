@@ -7,11 +7,13 @@
  */
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
+import { recordCalibration } from "./helpers/calibration";
 import { loadMcapAggregates, loadMetrics, loadOnchainBtc, loadOnchainRisk } from "../src/lib/data";
 import { macroSpec, loadLiquidityRisk, loadRecessionRisk } from "../src/lib/macroSpec";
 import { groupScores, type GroupInput } from "../src/lib/riskGroups";
 
 const near = (actual: number | null | undefined, expected: number, tol: number, what: string) => {
+  recordCalibration(__filename, what, actual, expected);
   assert.ok(typeof actual === "number", `${what}: no value`);
   assert.ok(Math.abs(actual - expected) <= tol, `${what}: ${actual} vs ${expected} (±${tol})`);
 };
