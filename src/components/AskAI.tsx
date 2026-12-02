@@ -132,7 +132,7 @@ export function AskAIChartButton(props: AskAIContext) {
     <button
       onClick={() => openAskAI(props)}
       aria-label={`Ask AI about ${props.label}`}
-      className="flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-line px-2.5 text-xs text-muted transition-colors hover:border-accent/60 hover:text-fg"
+      className="flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-line px-2.5 text-xs text-muted transition-colors hover:border-accent/60 hover:text-fg"
     >
       <span className="text-accent">
         <SparkIcon />
@@ -304,7 +304,7 @@ export default function AskAI() {
               Ask AI
             </h2>
             <p className="mt-0.5 truncate font-mono text-[10px] uppercase tracking-[0.15em] text-faint">
-              {context ? context.label : "General · no chart"}
+              {context ? context.label : "General"}
             </p>
           </div>
           {health.state === "ok" && health.models.length > 0 && (
@@ -317,7 +317,7 @@ export default function AskAI() {
                   saveModel(e.target.value);
                 }}
                 disabled={busy}
-                className="h-8 max-w-[10.5rem] rounded-md border border-line bg-ink px-1.5 font-mono text-[11px] text-muted outline-none focus:border-accent/60"
+                className="h-8 max-w-[8.5rem] rounded-md sm:max-w-[11rem] border border-line bg-ink px-1.5 font-mono text-[11px] text-muted outline-none focus:border-accent/60"
               >
                 {health.models.map((m) => (
                   <option key={m} value={m}>
@@ -447,7 +447,7 @@ export default function AskAI() {
       <button
         onClick={() => show(null)}
         aria-label="Ask AI"
-        className="flex h-8 items-center gap-1.5 rounded-md border border-line px-2.5 text-muted transition-colors hover:border-accent/60 hover:text-fg"
+        className="flex h-8 w-8 items-center justify-center gap-1.5 rounded-md border border-line text-muted transition-colors hover:border-accent/60 hover:text-fg sm:w-auto sm:px-2.5"
       >
         <span className="text-accent">
           <SparkIcon />
