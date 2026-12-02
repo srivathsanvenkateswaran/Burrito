@@ -9,10 +9,14 @@
  *
  *   npm run db:import                    # data/{raw,metrics} → data/burrito.duckdb
  *   npm run db:import -- --from <dir>    # another data dir (e.g. a git checkout's data/)
+ *   npm run db:import -- --from-git      # the JSON as last committed to git (fresh clone)
+ *   npm run db:import -- --from-git <rev>
  *   npm run db:import -- --check-only    # skip the import, only diff
  *   npm run db:import -- --report <file> # also write the report as JSON
  */
+import { execFileSync, execSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { ASSETS, byId } from "./lib/assets";
@@ -30,7 +34,28 @@ const opt = (name: string) => {
   return i >= 0 ? args[i + 1] : undefined;
 };
 
-const fromDir = path.resolve(opt("--from") ?? path.join(process.cwd(), "data"));
+/**
+ * The data stopped being committed in the "stop tracking data" commit; its
+ * parent holds the last committed JSON. Extracts data/raw and data/metrics
+ * from that commit (or `rev`) into a temp dir.
+ */
+function extractFromGit(rev: string | undefined): string {
+  const commit =
+    rev ??
+    `${execFileSync("git", ["rev-list", "-1", "HEAD", "--", "data/raw/btc/daily.json"], { encoding: "utf8" }).trim()}^`;
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "burrito-import-"));
+  console.log(`extracting data/raw and data/metrics from git ${commit} → ${tmp}`);
+  execSync(`git archive ${JSON.stringify(commit)} data/raw data/metrics | tar -x -C ${JSON.stringify(tmp)}`, {
+    stdio: ["ignore", "inherit", "inherit"],
+  });
+  return path.join(tmp, "data");
+}
+
+const fromGit = flag("--from-git");
+const gitRev = fromGit ? opt("--from-git") : undefined;
+const fromDir = fromGit
+  ? extractFromGit(gitRev && !gitRev.startsWith("--") ? gitRev : undefined)
+  : path.resolve(opt("--from") ?? path.join(process.cwd(), "data"));
 const reportFile = opt("--report");
 
 type Obj = Record<string, unknown>;
@@ -196,6 +221,7 @@ async function main() {
   await closeStore();
   const size = fs.statSync(target).size;
   console.log(`database: ${(size / 1024 / 1024).toFixed(1)} MB; total ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+  if (fromGit) fs.rmSync(path.dirname(fromDir), { recursive: true, force: true });
   if (bad.length) process.exit(1);
 }
 
