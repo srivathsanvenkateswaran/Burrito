@@ -254,9 +254,9 @@ export default function DataStatus({ date }: { date: string }) {
     );
   } else if (behind > 0) {
     pill = (
-      <span className="flex items-center gap-2 rounded-full border border-accent/60 bg-accent/10 px-3 py-1 text-xs text-fg">
-        <span className="hidden sm:inline">Data through {shortDate(through)}</span>
-        <span className="text-accent">
+      <span className="flex items-center gap-2 whitespace-nowrap rounded-full border border-transparent py-1 text-xs text-fg @[520px]:border-accent/60 @[520px]:bg-accent/10 @[520px]:px-3">
+        <span className="hidden @[900px]:inline">Data through {shortDate(through)}</span>
+        <span className="hidden text-accent @[520px]:inline">
           {behind} {behind === 1 ? "day" : "days"} behind
         </span>
         <span className="rounded-full bg-fg px-2 py-0.5 text-[11px] font-medium text-ink">Update</span>
@@ -264,7 +264,7 @@ export default function DataStatus({ date }: { date: string }) {
     );
   } else {
     pill = (
-      <span className="hidden font-mono text-[10px] uppercase tracking-[0.15em] text-faint md:inline">
+      <span className="hidden whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.15em] text-faint @[900px]:inline">
         {through}
         {status?.lastRun?.finishedAt && <span className="normal-case tracking-normal"> · updated {ago(status.lastRun.finishedAt)}</span>}
       </span>

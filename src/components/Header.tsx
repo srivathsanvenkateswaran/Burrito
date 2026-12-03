@@ -120,12 +120,12 @@ export default function Header({ assets, date }: Props) {
   if (!active) {
     // no asset list resolved (shouldn't happen) — render the chrome without a switcher
     return (
-      <header className="app-chrome sticky top-0 z-10 flex h-12 items-center gap-2 border-b border-line bg-ink/85 px-4 backdrop-blur sm:gap-4 sm:px-6">
+      <header className="app-chrome @container sticky top-0 z-10 flex h-12 items-center gap-2 border-b border-line bg-ink/85 px-3 backdrop-blur min-[420px]:px-4 sm:gap-4 sm:px-6">
         <MobileSidebar suiteIds={suiteIds} />
         <DataStatus date={date} />
         <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
           <SearchPalette suiteIds={suiteIds} />
-          <AskAI />
+          <AskAI dataDate={date} />
           <ThemeToggle />
         </div>
       </header>
@@ -133,7 +133,7 @@ export default function Header({ assets, date }: Props) {
   }
 
   return (
-    <header className="app-chrome sticky top-0 z-10 flex h-12 items-center gap-2 border-b border-line bg-ink/85 px-4 backdrop-blur sm:gap-4 sm:px-6">
+    <header className="app-chrome @container sticky top-0 z-10 flex h-12 items-center gap-2 border-b border-line bg-ink/85 px-3 backdrop-blur min-[420px]:px-4 sm:gap-4 sm:px-6">
       <MobileSidebar suiteIds={suiteIds} />
 
       <div ref={rootRef} className="relative">
@@ -146,19 +146,19 @@ export default function Header({ assets, date }: Props) {
           aria-expanded={open}
           className="flex items-center gap-2 rounded-md px-1.5 py-1 transition-colors hover:bg-raise"
         >
-          <span className="hidden font-mono text-[10px] uppercase tracking-[0.15em] text-faint sm:inline">
+          <span className="hidden whitespace-nowrap font-mono text-[10px] uppercase tracking-[0.15em] text-faint @[640px]:inline">
             {active.symbol} / {active.quote}
           </span>
           <span className="font-mono text-sm text-fg">
             {active.close === null ? "—" : fmtPrice(active.close, active.quote)}
           </span>
           {active.chg24h !== null && (
-            <span className={`font-mono text-xs ${active.chg24h >= 0 ? "text-gain" : "text-loss"}`}>
+            <span className={`hidden font-mono text-xs @[440px]:inline ${active.chg24h >= 0 ? "text-gain" : "text-loss"}`}>
               {fmtPct(active.chg24h)}
             </span>
           )}
           {active.risk !== null && (
-            <span className="hidden items-center gap-1.5 font-mono text-xs text-muted sm:flex">
+            <span className="hidden items-center gap-1.5 whitespace-nowrap font-mono text-xs text-muted @[800px]:flex">
               <span className="text-faint">·</span>
               <span style={{ color: riskColor(active.risk) }}>risk {active.risk.toFixed(2)}</span>
             </span>
@@ -245,18 +245,18 @@ export default function Header({ assets, date }: Props) {
       </div>
 
       <DataStatus date={date} />
-      <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+      <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
         <SearchPalette suiteIds={suiteIds} />
-        <AskAI />
+        <AskAI dataDate={date} />
         <Link
           href="/tools"
-          className="hidden rounded-md border border-line px-2.5 py-1.5 text-xs text-muted transition-colors hover:border-faint/60 hover:text-fg sm:inline"
+          className="hidden rounded-md border border-line px-2.5 py-1.5 text-xs text-muted transition-colors hover:border-faint/60 hover:text-fg @[1100px]:inline"
         >
           Tools
         </Link>
         <Link
           href="/"
-          className="hidden rounded-md border border-line px-2.5 py-1.5 text-xs text-muted transition-colors hover:border-faint/60 hover:text-fg sm:inline"
+          className="hidden rounded-md border border-line px-2.5 py-1.5 text-xs text-muted transition-colors hover:border-faint/60 hover:text-fg @[1100px]:inline"
         >
           Home
         </Link>

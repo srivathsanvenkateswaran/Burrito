@@ -33,12 +33,7 @@ export default async function ChartPage({ def, asset }: { def: ChartDef; asset: 
           <p className="mt-1.5 max-w-2xl text-sm text-muted">{text.description}</p>
         </div>
         <div className="mt-4">
-          <AskAIChartButton
-            asset={asset.id}
-            slug={def.slug}
-            label={`${asset.symbol} · ${text.title}`}
-            assetClass={asset.class}
-          />
+          <AskAIChartButton label={`${asset.symbol} · ${text.title}`} />
         </div>
       </header>
       <ChartBody slug={def.slug} asset={asset} />

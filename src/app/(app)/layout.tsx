@@ -36,6 +36,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <Header assets={assets} date={date} />
           {children}
         </div>
+        {/* Ask AI docks here on wide screens, as a column beside the page (src/components/AskAI.tsx). */}
+        <div id="askai-dock" className="contents" />
       </div>
     </DataVersionProvider>
   );

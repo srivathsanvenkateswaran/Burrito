@@ -151,8 +151,8 @@ export default function SearchPalette({ suiteIds }: { suiteIds: string[] }) {
           <circle cx="11" cy="11" r="7" />
           <path d="m21 21-4.3-4.3" />
         </svg>
-        <span className="hidden text-xs sm:inline">Search</span>
-        <kbd className="hidden rounded border border-line px-1 font-mono text-[10px] text-faint sm:inline">
+        <span className="hidden text-xs @[640px]:inline">Search</span>
+        <kbd className="hidden rounded border border-line px-1 font-mono text-[10px] text-faint @[960px]:inline">
           ⌘K
         </kbd>
       </button>
