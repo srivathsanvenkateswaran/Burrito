@@ -12,7 +12,7 @@ import {
   marketOverview,
   valueDaysAgo,
 } from "../scripts/lib/chart-digest";
-import { OpencodeStream, describeTool, freeModels, parseOpencodeLine } from "../scripts/lib/opencode-events";
+import { OpencodeStream, describeSql, describeStep, freeModels, parseOpencodeLine } from "../scripts/lib/opencode-events";
 
 /** Daily points from `start` for `n` days, valued by `f(i)`. */
 function daily(start: string, n: number, f: (i: number) => number | null) {
@@ -471,34 +471,116 @@ describe("opencode event parser", () => {
     assert.deepEqual(out.events, [{ type: "text", text: "Risk is **0.01**." }]);
   });
 
-  test("turns tool calls into status lines with repo-relative paths", () => {
+  test("turns a finished SQL call into a step with the query, row count and time", () => {
     const out = parseOpencodeLine(
       line({
         type: "tool_use",
         sessionID: "ses_abc123",
-        part: { tool: "read", state: { status: "completed", input: { filePath: "/repo/data/metrics/btc/daily.json" } } },
+        part: {
+          tool: "burrito_sql",
+          state: {
+            status: "completed",
+            input: { query: "SELECT date, close FROM asset_metrics WHERE asset_id = 'btc' AND date = '2022-06-18'" },
+            output: "date | close\n-----|------\n2022-06-18 | 19013.87\n(1 row)",
+            time: { start: 1000, end: 1042 },
+          },
+        },
       }),
       root,
     );
-    assert.deepEqual(out.events, [{ type: "status", text: "Reading data/metrics/btc/daily.json…" }]);
-    assert.equal(describeTool("grep", { pattern: '"date":"2022-06-18"', path: "data/metrics/eth/daily.json" }), 'Searching data/metrics/eth/daily.json for "date":"2022-06-18"…');
-    assert.equal(describeTool("glob", { pattern: "docs/**/*.md" }), "Looking for docs/**/*.md…");
-    assert.equal(describeTool("mystery", {}), "Using mystery…");
+    assert.deepEqual(out.events, [
+      {
+        type: "step",
+        kind: "sql",
+        title: "Queried risk and valuation metrics for BTC",
+        detail: "SELECT date, close FROM asset_metrics WHERE asset_id = 'btc' AND date = '2022-06-18'",
+        result: "1 row",
+        ms: 42,
+      },
+    ]);
+  });
+
+  test("describes SQL by the tables and assets it touches", () => {
+    assert.equal(describeSql("SHOW TABLES"), "Listed the database tables");
+    assert.equal(describeSql("describe prices"), "Checked the columns of daily prices");
+    assert.equal(describeSql("SELECT 1 + 1"), "Ran a calculation");
+    assert.equal(
+      describeSql("SELECT p.date FROM prices p JOIN asset_metrics m USING (asset_id, date) WHERE asset_id IN ('btc', 'eth')"),
+      "Queried daily prices and risk and valuation metrics for BTC and ETH",
+    );
+    assert.equal(
+      describeSql("WITH lows AS (SELECT * FROM onchain_btc), x AS (SELECT * FROM lows) SELECT * FROM x JOIN events ON true"),
+      "Queried Bitcoin on-chain data and event dates",
+    );
+    assert.equal(describeSql("SELECT * FROM mystery_table -- from prices\nLIMIT 1"), "Queried mystery_table");
+    assert.equal(describeSql("SELECT * FROM observations WHERE series_id = 'fred:DGS10'"), "Queried macro and on-chain series");
+  });
+
+  test("reports truncated and failed SQL", () => {
+    const more = describeStep("burrito_sql", { status: "completed", input: { query: "SELECT * FROM prices" }, output: "…\n(200 rows, more not shown; add LIMIT/WHERE or --max-rows)" });
+    assert.equal(more.result, "first 200 rows");
+    const bad = describeStep("burrito_sql", { status: "completed", input: { query: "SELECT nope FROM prices" }, output: 'SQL error: Binder Error: column "nope" not found\nLINE 1' });
+    assert.equal(bad.failed, true);
+    assert.equal(bad.result, 'Binder Error: column "nope" not found');
+  });
+
+  test("names files by what they are", () => {
+    const opts = { root, chartTitle: (slug: string) => (slug === "mvrv" ? "MVRV" : undefined) };
+    assert.deepEqual(describeStep("read", { input: { filePath: "/repo/.ai-cache/charts/mvrv.md" } }, opts), {
+      type: "step",
+      kind: "read",
+      title: "Read the MVRV chart's data",
+      detail: ".ai-cache/charts/mvrv.md",
+    });
+    assert.equal(describeStep("read", { input: { path: ".ai-cache/charts/pi-cycle.md" } }, opts).title, "Read the pi-cycle chart's data");
+    assert.equal(describeStep("read", { input: { path: "docs/risk-metric.md" } }).title, "Read the risk metric docs");
+    assert.equal(describeStep("read", { input: { path: "docs/snapshot.md" } }).title, "Read today's market snapshot");
+    assert.equal(describeStep("read", { input: { path: "docs/charts/cycles.md" } }).title, "Read the cycles chart explanations");
+    assert.equal(describeStep("read", { input: { path: "opencode.json" } }).title, "Read opencode.json");
+    assert.equal(describeStep("grep", { input: { pattern: "halving", path: "docs" } }).title, "Searched docs for “halving”");
+    assert.equal(describeStep("glob", { input: { pattern: "docs/**/*.md" } }).title, "Looked for files matching docs/**/*.md");
+    assert.equal(describeStep("list", { input: {} }).title, "Listed the repo");
+    assert.equal(describeStep("mystery", {}).title, "Used mystery");
   });
 
   test("reports failed tools and opencode errors", () => {
-    const failed = parseOpencodeLine(line({ type: "tool_use", part: { tool: "read", state: { status: "error", input: { filePath: "x.json" } } } }));
-    assert.deepEqual(failed.events, [{ type: "status", text: "Reading x.json failed" }]);
+    const failed = parseOpencodeLine(
+      line({ type: "tool_use", part: { tool: "read", state: { status: "error", input: { filePath: "x.json" }, error: "File not found: x.json" } } }),
+    );
+    assert.deepEqual(failed.events, [
+      { type: "step", kind: "read", title: "Read x.json", detail: "x.json", failed: true, result: "File not found: x.json" },
+    ]);
     const err = parseOpencodeLine(line({ type: "error", error: { name: "APIError", data: { message: "rate limited" } } }));
     assert.deepEqual(err.events, [{ type: "error", message: "rate limited" }]);
   });
 
-  test("ignores step events, blank text and garbage", () => {
-    assert.deepEqual(parseOpencodeLine(line({ type: "step_start", sessionID: "ses_x1y2z3" })).events, []);
-    assert.deepEqual(parseOpencodeLine(line({ type: "step_finish", part: { cost: 0 } })).events, []);
+  test("step boundaries carry token counts; blank text and garbage are ignored", () => {
+    const start = parseOpencodeLine(line({ type: "step_start", sessionID: "ses_x1y2z3" }));
+    assert.deepEqual([start.events, start.boundary], [[], "start"]);
+    const finish = parseOpencodeLine(
+      line({ type: "step_finish", part: { tokens: { input: 123, output: 92, reasoning: 8, cache: { read: 5504, write: 0 } } } }),
+    );
+    assert.deepEqual([finish.events, finish.boundary, finish.usage], [[], "finish", { input: 5627, output: 100 }]);
     assert.deepEqual(parseOpencodeLine(line({ type: "text", part: { text: "  " } })).events, []);
     assert.deepEqual(parseOpencodeLine("not json").events, []);
     assert.deepEqual(parseOpencodeLine("{broken").events, []);
+  });
+
+  test("OpencodeStream says what the model is doing between lookups and sums tokens", () => {
+    const s = new OpencodeStream(root);
+    const tool = line({ type: "tool_use", part: { tool: "burrito_sql", state: { status: "completed", input: { query: "SHOW TABLES" }, output: "name\n(21 rows)" } } });
+    const fin = line({ type: "step_finish", part: { tokens: { input: 100, output: 10 } } });
+    const events = s.push(
+      [line({ type: "step_start" }), tool, fin, line({ type: "step_start" }), line({ type: "text", part: { text: "Done." } }), fin, ""].join("\n"),
+    );
+    assert.deepEqual(events, [
+      { type: "status", text: "Working out what to look up" },
+      { type: "step", kind: "sql", title: "Listed the database tables", detail: "SHOW TABLES", result: "21 rows" },
+      { type: "status", text: "Reading what came back" },
+      { type: "status", text: "Reading what came back" },
+      { type: "text", text: "Done." },
+    ]);
+    assert.deepEqual(s.usage, { input: 200, output: 20 });
   });
 
   test("OpencodeStream reassembles split lines and separates text parts", () => {

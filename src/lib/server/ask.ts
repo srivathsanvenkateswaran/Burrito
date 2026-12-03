@@ -1,7 +1,8 @@
 /**
  * Ask AI, served by the app itself: GET /api/ask reports the free opencode
  * models, POST /api/ask runs the `burrito-analyst` agent through the opencode
- * CLI and streams its answer as NDJSON ({type: "status"|"text"|"done"|"error"}).
+ * CLI and streams its answer as NDJSON ({type: "status"|"step"|"text"|"done"|"error"};
+ * see scripts/lib/opencode-events.ts).
  *
  * The first message of a conversation carries a context file: the chart's
  * prose plus a digest of the exact data it plots (scripts/lib/chart-digest.ts)
@@ -322,9 +323,9 @@ export async function ask(body: AskRequest, signal: AbortSignal): Promise<AskRes
         if (sessionId) {
           args.push("--session", sessionId);
           message = `Follow-up question: ${question}`;
-          send({ type: "status", text: "Thinking…" });
+          send({ type: "status", text: "Continuing the conversation" });
         } else {
-          send({ type: "status", text: "Reading Burrito's data…" });
+          send({ type: "status", text: asset && slug ? "Gathering the chart's data" : "Gathering the market overview" });
           await ensureDigests();
           const ctx = await withData(() => buildContext(asset, slug));
           ctxFile = path.join(os.tmpdir(), `burrito-ask-${process.pid}-${Date.now()}.md`);
@@ -333,7 +334,15 @@ export async function ask(body: AskRequest, signal: AbortSignal): Promise<AskRes
           message = ctx.label
             ? `The user is looking at the Burrito chart "${ctx.label}". Its context and data digest are attached.\n\nQuestion: ${question}`
             : `The user is asking a general question (no chart open). A market overview and the chart catalog are attached.\n\nQuestion: ${question}`;
-          send({ type: "status", text: ctx.label ? `Reading the ${ctx.label} chart…` : "Thinking…" });
+          send({
+            type: "step",
+            kind: "context",
+            title: ctx.label
+              ? `Attached the ${ctx.label} chart's data and the market overview`
+              : "Attached the market overview and the chart catalog",
+            result: `${Math.max(1, Math.round(ctx.text.length / 1000))} KB`,
+          });
+          send({ type: "status", text: "Starting the model" });
         }
       } catch (err) {
         S.running--;
@@ -348,7 +357,13 @@ export async function ask(body: AskRequest, signal: AbortSignal): Promise<AskRes
       const env: NodeJS.ProcessEnv = { ...process.env };
       delete env.BURRITO_DB;
       const child = spawn(bin, args, { cwd: root(), stdio: ["ignore", "pipe", "pipe"], env });
-      const parser = new OpencodeStream(root());
+      const parser = new OpencodeStream({
+        root: root(),
+        chartTitle: (s) => {
+          const def = chartBySlug(s);
+          return def ? chartText(def).title : undefined;
+        },
+      });
       let stderr = "";
       let failed = false;
       let finished = false;
@@ -397,7 +412,7 @@ export async function ask(body: AskRequest, signal: AbortSignal): Promise<AskRes
           send({ type: "error", message: tail || `opencode exited with code ${code} and no answer` });
           failed = true;
         }
-        if (!failed) send({ type: "done", sessionId: parser.sessionId, model });
+        if (!failed) send({ type: "done", sessionId: parser.sessionId, model, ...(parser.usage ? { usage: parser.usage } : {}) });
         const secs = ((Date.now() - started) / 1000).toFixed(1);
         console.log(`ask ${slug ? `${asset}/${slug}` : "(general)"} ${model} ${secs}s ${failed ? "failed" : "ok"}`);
         close();

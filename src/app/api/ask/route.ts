@@ -1,7 +1,7 @@
 /**
  * GET  /api/ask → { ok, opencode, models, defaultModel, error? }
  * POST /api/ask { question, asset?, slug?, model?, sessionId? } → NDJSON stream
- * of {type: "status"|"text"|"done"|"error"} (see src/lib/server/ask.ts).
+ * of {type: "status"|"step"|"text"|"done"|"error"} (see src/lib/server/ask.ts).
  */
 import { ask, askHealth, type AskRequest } from "@/lib/server/ask";
 
