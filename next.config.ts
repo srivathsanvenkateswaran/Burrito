@@ -12,6 +12,12 @@ const nextConfig: NextConfig = {
 
   // No image optimizer needed for the handful of static icons.
   images: { unoptimized: true },
+
+  // `next dev` blocks its dev-only resources (JS chunks, HMR, fonts) for any
+  // origin other than localhost, so opening the app from another device or by
+  // the machine's LAN address left charts blank. Allow private-network hosts;
+  // Next matches these per DNS label, so `192.168.*.*` can't match a public name.
+  allowedDevOrigins: ["192.168.*.*", "10.*.*.*", "*.local"],
 };
 
 export default nextConfig;
