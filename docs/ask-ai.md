@@ -5,10 +5,19 @@ tags: [burrito, ai]
 
 # Ask AI
 
-Every chart page has an **Ask AI** button, and the header has one for general questions.
-It opens a chat drawer where you can ask what a chart is saying right now, how it looked at
-past cycle bottoms, how to read it, or which asset has the highest risk today. Answers cite
-Burrito's own numbers with their dates.
+The header and every chart page have an **Ask AI** button (`⌘J` / `Ctrl+J`). It opens a
+panel docked beside the page, so the chart stays in view (below 1100px it floats over the
+right edge; on a phone it is a full-screen sheet). On a chart page it reads that chart; the
+switch at the top changes to **All charts** for general questions, and on other pages that
+is the only scope. A conversation stays with the chart it started on, and each chart keeps
+its own until you reload.
+
+Ask what a chart is saying right now, how it looked at past cycle bottoms, how to read it,
+or which asset has the highest risk today. Answers cite Burrito's own numbers with their
+dates. On charts with a date axis, a date in an answer is a button: it marks that day on
+the chart, moving the chart there if the day is off-screen. Chart paths in an answer are
+links that open in the app. Under each question, the line with the query count and the time
+opens the working: every query (with its SQL), file and row count behind the answer.
 
 It runs **on your machine, for free**: the app's own `/api/ask` route runs the
 [opencode](https://opencode.ai) CLI with one of its free models. No API key, no account
@@ -20,7 +29,7 @@ with a paid provider, no separate process to start.
    once to sign in to its free tier.
 2. Run the app (`npm run dev` or `npm run start`), open any chart and press **Ask AI**.
 
-If opencode isn't found, the drawer says so and shows the install step.
+If opencode isn't found, the panel says so and shows the install step.
 
 | Setting | Default | What it does |
 |---|---|---|
@@ -56,9 +65,12 @@ If opencode isn't found, the drawer says so and shows the install step.
   after a refresh pays for it. General questions get a catalog of all charts, and the
   agent reads those digests before reaching for SQL.
 - **Follow-ups** continue the same opencode session, so the context is sent once.
-- **Streaming.** The server turns opencode's JSON events into a stream of status lines
-  ("Using burrito_sql…") and answer text. Closing the request stops
-  the model.
+- **Streaming.** The server turns opencode's JSON events into NDJSON
+  (`scripts/lib/opencode-events.ts`): a `step` per finished lookup, described in plain
+  words ("Queried daily prices for BTC", with the SQL, the row count and the time it took),
+  a `status` for what the model is doing in between, the answer `text`, and a closing `done`
+  with the token counts. opencode reports a tool call when it finishes, so steps appear as
+  they complete. **Stop** closes the request, which stops the model.
 
 ## Models
 
@@ -94,7 +106,8 @@ close and risk plus the 10-year yield on 2022-06-18 in 9s with two queries. Ever
 checked against the database was right.
 
 Free models come and go, and their speed depends on load. If one is slow or errors, pick
-another in the drawer.
+another from the list under the question box, which shows each model's name, its measured
+time and what testing found. When a model fails, the error offers the next sound one.
 
 ## Privacy
 
