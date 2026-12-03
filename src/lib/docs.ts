@@ -38,9 +38,13 @@ export function listDocs(): DocMeta[] {
   return out;
 }
 
-/** [[target]] and [[target|label]] → site links; targets resolve relative to /docs. */
-function resolveWikilinks(md: string): string {
-  return md.replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, target, label) => {
+/**
+ * [[target]] and [[target|label]] → site links; targets resolve relative to /docs.
+ * Inside a markdown table Obsidian writes the separator as `\|` so the pipe doesn't
+ * split the cell; the backslash belongs to that escape, not to the target.
+ */
+export function resolveWikilinks(md: string): string {
+  return md.replace(/\[\[([^\]|]+?)\\?(?:\|([^\]]+))?\]\]/g, (_, target, label) => {
     const t = String(target).trim();
     const slug = t === "index" ? "" : t.replace(/\/index$/, "");
     return `[${label ?? t}](/docs/${slug})`;

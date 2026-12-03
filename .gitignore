@@ -63,3 +63,7 @@ next-env.d.ts
 /data/.refresh*
 /docs/snapshot.md
 /public/burrito-vault.zip
+
+# Local-only research inputs: transcripts and frames of Cowen's videos, digitised
+# copies of his charts, third-party scripts and pages. His content; not for a public repo.
+/research-local/

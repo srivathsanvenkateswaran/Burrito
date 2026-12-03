@@ -19,6 +19,7 @@ data in a local DuckDB file, and refreshes from free public data when you press 
 - [[snapshot]] — today's market readings (auto-updated daily)
 - [[ask-ai]] — ask questions about any chart, answered locally by a free model
 - [[faq]] — honest answers about accuracy, differences from other sites, and limits
+- [[research/index|Research]] — the audit of Cowen's videos, the validation against his numbers, and how his formulas were worked out
 
 ## Using these docs in Obsidian
 

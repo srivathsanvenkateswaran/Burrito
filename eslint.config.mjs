@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Archived research scripts (reference only, not part of the app).
+    "docs/research/scripts/**",
+    "research-local/**",
   ]),
 ]);
 
