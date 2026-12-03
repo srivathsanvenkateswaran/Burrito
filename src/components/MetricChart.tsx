@@ -12,6 +12,7 @@ import {
   LineStyle,
   type UTCTimestamp,
 } from "lightweight-charts";
+import { useChartDatePointer } from "@/lib/chartFocus";
 import { riskColor } from "@/lib/colors";
 
 export { riskColor };
@@ -40,6 +41,7 @@ export default function MetricChart({
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const cc = useChartColors();
+  useChartDatePointer(chartRef, containerRef, points[0]?.date ?? "", points.at(-1)?.date ?? "");
 
   useEffect(() => {
     const container = containerRef.current;

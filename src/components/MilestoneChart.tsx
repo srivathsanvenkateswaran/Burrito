@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { useChartColors } from "./ThemeProvider";
 import { DateRangeBar, ExpandButton } from "./ChartControls";
+import { useChartDatePointer } from "@/lib/chartFocus";
 import {
   ColorType,
   createChart,
@@ -37,6 +38,7 @@ export default function MilestoneChart({
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const cc = useChartColors();
+  useChartDatePointer(chartRef, containerRef, dates[0] ?? "", dates.at(-1) ?? "");
 
   useEffect(() => {
     const container = containerRef.current;

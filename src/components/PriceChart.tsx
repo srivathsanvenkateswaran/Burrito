@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useChartColors } from "./ThemeProvider";
 import { DateRangeBar, ExpandButton } from "./ChartControls";
+import { useChartDatePointer } from "@/lib/chartFocus";
 import { dailyCandles, resample, smaOf, type Timeframe } from "@/lib/candles";
 import {
   AreaSeries,
@@ -137,6 +138,7 @@ export default function PriceChart({
   const containerRef = useRef<HTMLDivElement>(null);
   const cc = useChartColors();
   const chartRef = useRef<IChartApi | null>(null);
+  useChartDatePointer(chartRef, containerRef, rows[0]?.date ?? "", rows.at(-1)?.date ?? "");
   const mainRef = useRef<ISeriesApi<"Area" | "Candlestick"> | null>(null);
   const seriesRef = useRef<Partial<Record<OverlayKey, ISeriesApi<"Line">[]>>>({});
   const levelLinesRef = useRef<IPriceLine[]>([]);

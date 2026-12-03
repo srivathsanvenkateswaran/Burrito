@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { useChartColors } from "./ThemeProvider";
 import { DateRangeBar, ExpandButton } from "./ChartControls";
+import { useChartDatePointer } from "@/lib/chartFocus";
 import {
   ColorType,
   createChart,
@@ -35,6 +36,7 @@ export default function RiskColoredPrice({
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const cc = useChartColors();
+  useChartDatePointer(chartRef, containerRef, points[0]?.date ?? "", points.at(-1)?.date ?? "");
 
   useEffect(() => {
     const container = containerRef.current;

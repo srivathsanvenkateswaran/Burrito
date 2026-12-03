@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useChartColors } from "./ThemeProvider";
 import { DateRangeBar, ExpandButton } from "./ChartControls";
+import { useChartDatePointer } from "@/lib/chartFocus";
 import {
   AreaSeries,
   ColorType,
@@ -241,6 +242,7 @@ export default function MultiSeriesChart({
   const dates = series.flatMap((s) => [s.points[0]?.date, s.points.at(-1)?.date]).filter(Boolean) as string[];
   const minDate = dates.length ? dates.reduce((a, b) => (a < b ? a : b)) : "";
   const maxDate = dates.length ? dates.reduce((a, b) => (a > b ? a : b)) : "";
+  useChartDatePointer(chartRef, containerRef, minDate, maxDate);
 
   return (
     <div
