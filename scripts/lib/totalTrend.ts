@@ -74,3 +74,30 @@ export function trendRisk(fit: TrendFit, date: string, value: number): number | 
   const r = Math.log(value / trendAt(fit, date));
   return Math.min(1, Math.max(0, (r - fit.residMin) / (fit.residMax - fit.residMin)));
 }
+
+/** Bitcoin's market cap stands in for the total before the aggregate starts (2014), from here on. */
+export const TREND_FIT_FROM = "2011-01-01";
+
+/**
+ * The total-mcap trendline fit. Before the aggregate starts, Bitcoin's own
+ * market cap ($) stands in for the total (it was over 90% of the market), so
+ * the fit sees the 2011 and 2013 cycles too. Totals are in $B.
+ *
+ * `asOf` fits only the data up to that day. Risk is scaled between the lowest
+ * and highest distance from trend on record, so a new record moves every past
+ * reading: a value read off a chart on some day is reproduced with that day's
+ * fit, not today's.
+ */
+export function fitTotalTrend(
+  btcMcap: { date: string; mcap: number }[],
+  totals: { date: string; total: number }[],
+  asOf?: string,
+): { fit: TrendFit; proxy: { date: string; value: number }[] } {
+  const first = totals[0]?.date;
+  if (!first) throw new Error("fitTotalTrend: no totals");
+  const proxy = btcMcap
+    .filter((r) => r.date >= TREND_FIT_FROM && r.date < first && r.mcap > 0)
+    .map((r) => ({ date: r.date, value: r.mcap / 1e9 }));
+  const points = [...proxy, ...totals.map((r) => ({ date: r.date, value: r.total }))];
+  return { fit: fitLogLogTrend(asOf ? points.filter((p) => p.date <= asOf) : points), proxy };
+}

@@ -16,10 +16,9 @@ import { aggregateMcaps } from "./lib/mcapAggregates";
 import { sma } from "./lib/metrics";
 import { priceRisk } from "./lib/priceRisk";
 import { weeklyMa } from "./lib/seriesMath";
-import { fitLogLogTrend, trendAt, trendRisk } from "./lib/totalTrend";
+import { TREND_FIT_FROM, fitTotalTrend, trendAt, trendRisk } from "./lib/totalTrend";
 
 /** First day of Bitcoin market cap used as the pre-2014 stand-in for the total-mcap trendline fit. */
-const TREND_FIT_FROM = "2011-01-01";
 import { altseasonIndex, breadthIndex, parseUniverse, universeTotals, type Snapshot } from "./lib/universe";
 
 const out = new Outputs();
@@ -311,14 +310,9 @@ async function main() {
   console.log(
     `mcap-aggregates: ${agg.length} rows through ${lastAgg.date}: total=${lastAgg.total}B stables=${lastAgg.stables}B btcDom=${lastAgg.btcDom}% exStables=${lastAgg.btcDomExStables}% ssr=${lastAgg.ssr}`,
   );
-  // Total-mcap trendline: OLS of ln(total) on ln(days since genesis). Before
-  // the aggregate starts (2014) Bitcoin's own market cap stands in for the
-  // total (it was over 90% of the market), from 2011 on, so the fit sees the
-  // 2011 and 2013 cycles too.
-  const proxy = (readMcap("btc") ?? [])
-    .filter((r) => r.date >= TREND_FIT_FROM && r.date < agg[0].date && r.mcap > 0)
-    .map((r) => ({ date: r.date, value: r.mcap / 1e9 }));
-  const fit = fitLogLogTrend([...proxy, ...agg.map((r) => ({ date: r.date, value: r.total }))]);
+  // Total-mcap trendline: OLS of ln(total) on ln(days since genesis), with
+  // Bitcoin's market cap standing in before 2014 (scripts/lib/totalTrend.ts).
+  const { fit, proxy } = fitTotalTrend(readMcap("btc") ?? [], agg);
   const rows = agg.map((r) => {
     const fv = trendAt(fit, r.date);
     return {

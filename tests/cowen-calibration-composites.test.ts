@@ -8,10 +8,13 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { recordCalibration } from "./helpers/calibration";
-import { loadMcapAggregates, loadMetrics, loadOnchainBtc, loadOnchainRisk } from "../src/lib/data";
+import { loadAssetDaily, loadFred, loadMcapAggregates, loadMetrics, loadOnchainBtc, loadOnchainRisk } from "../src/lib/data";
+import { businessCycle } from "../src/lib/macroRisk";
 import { macroSpec, loadLiquidityRisk, loadRecessionRisk } from "../src/lib/macroSpec";
 import { groupScores, type GroupInput } from "../src/lib/riskGroups";
 import { SKIP_NO_DB, loadRealData } from "./helpers/data";
+import { readDatasetOrNull } from "../src/lib/store/sync";
+import { fitTotalTrend, trendRisk } from "../scripts/lib/totalTrend";
 
 const ready = loadRealData(["raw/", "metrics/btc/", "metrics/onchain-btc", "metrics/onchain-risk-btc", "metrics/mcap-aggregates"]);
 
@@ -88,16 +91,25 @@ describe("composites: short-term bubble risk is price ÷ 20W SMA", { skip: SKIP_
 
 describe("composites: total crypto market cap trendline risk", { skip: SKIP_NO_DB }, async () => {
   await ready;
-  const rows = new Map(loadMcapAggregates().rows.map((r) => [r.date, r.trendRisk]));
-  // Kx7 dashboard: now / 1M / 1Y / 4Y; HNu dashboard 11-17
-  for (const [date, ben] of [
-    ["2026-11-29", 0],
-    ["2026-10-29", 0.066],
-    ["2025-11-29", 0.217],
-    ["2022-11-29", 0.223],
-    ["2026-11-17", 0.008],
+  // Risk is scaled between the record low and high distance from trend, so a
+  // later record (the 2026-12-04 crash) moves every past value. Each reading is
+  // checked with the fit Ben's dashboard had on the day he showed it.
+  const rows = loadMcapAggregates().rows;
+  const totals = new Map(rows.map((r) => [r.date, r.total]));
+  const btcMcap = readDatasetOrNull<{ rows: { date: string; mcap: number }[] }>("raw/mcap/btc")?.rows ?? [];
+  const riskAsOf = (asOf: string, date: string) => {
+    const { fit } = fitTotalTrend(btcMcap, rows, asOf);
+    return trendRisk(fit, date, totals.get(date)!);
+  };
+  // Kx7 dashboard on 11-29: now / 1M / 1Y / 4Y; HNu dashboard on 11-17
+  for (const [asOf, date, ben] of [
+    ["2026-11-29", "2026-11-29", 0],
+    ["2026-11-29", "2026-10-29", 0.066],
+    ["2026-11-29", "2025-11-29", 0.217],
+    ["2026-11-29", "2022-11-29", 0.223],
+    ["2026-11-17", "2026-11-17", 0.008],
   ] as const)
-    test(`${date} = ${ben}`, () => near(rows.get(date), ben, 0.04, `trend risk ${date}`));
+    test(`${date} = ${ben} (as of ${asOf})`, () => near(riskAsOf(asOf, date), ben, 0.04, `trend risk ${date}`));
 });
 
 describe("composites: macro recession risk (coincident)", { skip: SKIP_NO_DB }, async () => {
@@ -127,10 +139,23 @@ describe("composites: liquidity risk", { skip: SKIP_NO_DB }, async () => {
 
 describe("composites: business cycle indicator", { skip: SKIP_NO_DB }, async () => {
   await ready;
-  test("Nov 2026 ≈ 0.270", () => {
+  test("the chart plots the computed series", () => {
     const spec = macroSpec("business-cycles")!;
     const pts = (spec.blocks[1].props as { series: { points: { date: string; value: number | null }[] }[] }).series[0].points;
-    near(pts.find((p) => p.date === "2026-11-01")?.value, 0.27, 0.01, "business cycle");
+    assert.ok(pts.some((p) => p.date === "2026-11-01" && typeof p.value === "number"));
+  });
+  // Ben's November reading used October's macro prints: November's (UNRATE
+  // 4.0%, out 2026-12-04) came later and moves the month by about 4%.
+  test("Nov 2026 ≈ 0.270 (with the prints out in November)", () => {
+    const before = (rows: { date: string; value: number }[]) => rows.filter((r) => r.date < "2026-11-01");
+    const rows = businessCycle({
+      spx: loadAssetDaily("spx").rows.map((r) => ({ date: r.date, value: r.close })),
+      unrate: before(loadFred("unrate").rows),
+      ffr: before(loadFred("ffr").rows),
+      cpi: before(loadFred("cpi").rows),
+      m2: before(loadFred("m2").rows),
+    });
+    near(rows.find((r) => r.date === "2026-11-01")?.value, 0.27, 0.01, "business cycle");
   });
 });
 
