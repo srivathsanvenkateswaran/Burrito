@@ -61,6 +61,8 @@ next-env.d.ts
 /data/backups/
 /data/golden/
 /data/.refresh*
+# Saved Ask AI conversations (src/lib/server/askHistory.ts)
+/data/ask-history.sqlite*
 /docs/snapshot.md
 /public/burrito-vault.zip
 

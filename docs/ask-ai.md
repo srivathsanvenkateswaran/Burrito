@@ -10,7 +10,13 @@ panel docked beside the page, so the chart stays in view (below 1100px it floats
 right edge; on a phone it is a full-screen sheet). On a chart page it reads that chart; the
 switch at the top changes to **All charts** for general questions, and on other pages that
 is the only scope. A conversation stays with the chart it started on, and each chart keeps
-its own until you reload.
+its own.
+
+Every conversation is saved on this machine as you go. The clock button at the top of the
+panel opens **History**: all your conversations, newest first, grouped by day, with a search
+box that looks through every question and answer. Opening one takes you to the chart it was
+about, and a question asked there continues it. An empty panel on a chart also lists the
+last few conversations about that chart. A conversation can be deleted from History.
 
 Ask what a chart is saying right now, how it looked at past cycle bottoms, how to read it,
 or which asset has the highest risk today. Answers cite Burrito's own numbers with their
@@ -65,6 +71,18 @@ If opencode isn't found, the panel says so and shows the install step.
   after a refresh pays for it. General questions get a catalog of all charts, and the
   agent reads those digests before reaching for SQL.
 - **Follow-ups** continue the same opencode session, so the context is sent once.
+- **Saved conversations.** Once an answer finishes, stops or fails, the panel saves the
+  whole conversation with `PUT /api/ask/history/<id>`: every question, answer, step (with
+  its SQL), model, timing and error. They go to `data/ask-history.sqlite` (gitignored), a
+  SQLite file kept apart from `burrito.duckdb`: the server opens that file read-only, and a
+  refresh replaces it with a new copy. `node:sqlite` comes with Node (22.13 or later), so
+  there's nothing to install. `GET /api/ask/history?q=` lists and searches them;
+  `src/lib/server/askHistory.ts` has the schema.
+- **Continuing a saved conversation.** A follow-up on a conversation opened from History
+  starts a new opencode session with the chart's current data, plus its last six answers
+  at the end of the attached file. The data may have been refreshed since, so the agent is
+  told the attached numbers are the current ones. A conversation whose first answers all
+  failed is continued the same way.
 - **Streaming.** The server turns opencode's JSON events into NDJSON
   (`scripts/lib/opencode-events.ts`): a `step` per finished lookup, described in plain
   words ("Queried daily prices for BTC", with the SQL, the row count and the time it took),
@@ -111,7 +129,7 @@ time and what testing found. When a model fails, the error offers the next sound
 
 ## Privacy
 
-Nothing is sent anywhere until you ask. When you do, your question, the chart digest and
+Nothing is sent anywhere until you ask. Saved conversations stay in `data/` on this machine. When you do, your question, the chart digest and
 any query results or docs the agent reads go to the provider behind the opencode free
 model you picked. Burrito's data is public market data, but don't put anything private in
 a question. The agent cannot edit files, change data, run shell commands or fetch URLs.

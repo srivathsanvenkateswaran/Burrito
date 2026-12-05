@@ -52,6 +52,21 @@ export function contextForPath(pathname: string): AskContext | null {
   };
 }
 
+/** The chart a saved conversation was about; null for one about all charts, or a chart that no longer exists. */
+export function contextFor(asset: string | null, slug: string | null): AskContext | null {
+  return asset && slug ? contextForPath(`/assets/${asset}/${slug}`) : null;
+}
+
+/** The page a context's chart lives on. */
+export function pathFor(ctx: AskContext): string {
+  return ctx.asset === "btc" ? `/charts/${ctx.slug}` : `/assets/${ctx.asset}/${ctx.slug}`;
+}
+
+/** A conversation id: unique enough for one person's history, and works without crypto.randomUUID (plain-http LAN pages). */
+export function newConversationId(): string {
+  return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10).padEnd(8, "0")}`;
+}
+
 /**
  * A site path from an answer, checked against what exists: models invent
  * slugs. Returns the path to link and, for charts and assets, a name to show
@@ -203,6 +218,33 @@ export function trailSummary(steps: { kind: string; failed?: boolean }[], ms: nu
   if (!parts.length && steps.length) parts.push("Data attached");
   if (ms !== null) parts.push(fmtDuration(ms));
   return parts.join(" · ");
+}
+
+// ----------------------------------------------------------------- history
+
+function dayStart(ts: number): number {
+  const d = new Date(ts);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+}
+
+/** The heading a saved conversation sits under: Today, Yesterday, Previous 7 days, then month and year. */
+export function historyGroup(ts: number, now = Date.now()): string {
+  const days = Math.round((dayStart(now) - dayStart(ts)) / 86_400_000);
+  if (days <= 0) return "Today";
+  if (days === 1) return "Yesterday";
+  if (days < 7) return "Previous 7 days";
+  return new Date(ts).toLocaleDateString("en-US", { month: "long", year: "numeric" });
+}
+
+/** When a conversation was last active: 14:05 today, Tue 14:05 this week, Nov 28 after that. */
+export function fmtWhen(ts: number, now = Date.now()): string {
+  const d = new Date(ts);
+  const time = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  const days = Math.round((dayStart(now) - dayStart(ts)) / 86_400_000);
+  if (days <= 0) return time;
+  if (days < 7) return `${d.toLocaleDateString("en-US", { weekday: "short" })} ${time}`;
+  const sameYear = d.getFullYear() === new Date(now).getFullYear();
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", ...(sameYear ? {} : { year: "numeric" }) });
 }
 
 // ------------------------------------------------------------------ errors

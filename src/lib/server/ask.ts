@@ -284,6 +284,41 @@ export interface AskRequest {
   slug?: unknown;
   model?: unknown;
   sessionId?: unknown;
+  /**
+   * Earlier questions and answers of a saved conversation being continued in
+   * a new session (its opencode session is stale or gone), oldest first.
+   */
+  history?: unknown;
+}
+
+const RECAP_EXCHANGES = 6;
+const RECAP_ANSWER_CHARS = 2500;
+
+/** The earlier exchanges as a section of the context file, or null when there are none. */
+export function recapText(history: unknown): { text: string; count: number } | null {
+  if (!Array.isArray(history)) return null;
+  const pairs = history
+    .filter(
+      (h): h is { question: string; answer: string } =>
+        !!h && typeof h === "object" && typeof h.question === "string" && typeof h.answer === "string" && !!h.answer.trim(),
+    )
+    .slice(-RECAP_EXCHANGES);
+  if (!pairs.length) return null;
+  const body = pairs
+    .map((p) => {
+      const a = p.answer.trim();
+      const answer = a.length > RECAP_ANSWER_CHARS ? `${a.slice(0, RECAP_ANSWER_CHARS)}… (cut short)` : a;
+      return `### Q: ${p.question.trim().slice(0, 1000)}\n\n${answer}`;
+    })
+    .join("\n\n");
+  return {
+    text:
+      "# Earlier in this conversation\n\n" +
+      "The user is continuing a conversation saved from an earlier visit. These were their questions and your answers. " +
+      "Burrito's data may have been refreshed since: where a number below differs from the data attached above, the attached data is current.\n\n" +
+      body,
+    count: pairs.length,
+  };
 }
 
 export type AskResult = { error: string; status: number } | { stream: ReadableStream<Uint8Array> };
@@ -328,10 +363,14 @@ export async function ask(body: AskRequest, signal: AbortSignal): Promise<AskRes
           send({ type: "status", text: asset && slug ? "Gathering the chart's data" : "Gathering the market overview" });
           await ensureDigests();
           const ctx = await withData(() => buildContext(asset, slug));
+          const recap = recapText(body.history);
           ctxFile = path.join(os.tmpdir(), `burrito-ask-${process.pid}-${Date.now()}.md`);
-          fs.writeFileSync(ctxFile, ctx.text);
+          fs.writeFileSync(ctxFile, recap ? `${ctx.text}\n\n${recap.text}` : ctx.text);
           args.push("--file", ctxFile);
-          message = ctx.label
+          message = recap
+            ? `${ctx.label ? `The user is looking at the Burrito chart "${ctx.label}".` : "The user is asking about Burrito as a whole."} ` +
+              `The attached file holds current data and, at the end, the earlier part of this conversation.\n\nFollow-up question: ${question}`
+            : ctx.label
             ? `The user is looking at the Burrito chart "${ctx.label}". Its context and data digest are attached.\n\nQuestion: ${question}`
             : `The user is asking a general question (no chart open). A market overview and the chart catalog are attached.\n\nQuestion: ${question}`;
           send({
@@ -342,6 +381,13 @@ export async function ask(body: AskRequest, signal: AbortSignal): Promise<AskRes
               : "Attached the market overview and the chart catalog",
             result: `${Math.max(1, Math.round(ctx.text.length / 1000))} KB`,
           });
+          if (recap) {
+            send({
+              type: "step",
+              kind: "context",
+              title: `Attached the earlier conversation (${recap.count === 1 ? "1 answer" : `last ${recap.count} answers`})`,
+            });
+          }
           send({ type: "status", text: "Starting the model" });
         }
       } catch (err) {

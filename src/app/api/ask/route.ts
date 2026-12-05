@@ -1,6 +1,6 @@
 /**
  * GET  /api/ask → { ok, opencode, models, defaultModel, error? }
- * POST /api/ask { question, asset?, slug?, model?, sessionId? } → NDJSON stream
+ * POST /api/ask { question, asset?, slug?, model?, sessionId?, history? } → NDJSON stream
  * of {type: "status"|"step"|"text"|"done"|"error"} (see src/lib/server/ask.ts).
  */
 import { ask, askHealth, type AskRequest } from "@/lib/server/ask";
@@ -13,7 +13,7 @@ export async function POST(request: Request) {
   let body: AskRequest;
   try {
     const text = await request.text();
-    if (text.length > 32_000) return Response.json({ error: "request body too large" }, { status: 413 });
+    if (text.length > 64_000) return Response.json({ error: "request body too large" }, { status: 413 });
     body = JSON.parse(text) as AskRequest;
   } catch {
     return Response.json({ error: "invalid JSON" }, { status: 400 });

@@ -12,6 +12,11 @@
  * reads that chart, elsewhere it answers about everything. A conversation
  * stays with the chart it started on, and each chart keeps its own.
  *
+ * Every conversation is saved on this machine as it goes (PUT
+ * /api/ask/history/<id>; src/lib/server/askHistory.ts). History lists them,
+ * searches them, and opens one again on its chart, where a follow-up
+ * continues it in a fresh model session that is handed the earlier answers.
+ *
  * Mount once (the Header does). Chart pages open it with `openAskAI()`.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -19,17 +24,23 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  contextFor,
   contextForPath,
   contextKey,
   fallbackModel,
+  fmtWhen,
   modelLabel,
   modelList,
+  newConversationId,
+  pathFor,
   starters,
   type AskContext,
 } from "@/lib/askai";
+import type { Conversation, SavedExchange } from "@/lib/server/askHistory";
 import { pointChartsAt, useHasDateCharts } from "@/lib/chartFocus";
 import { CHARTS } from "@/lib/charts";
 import Exchange, { type ExchangeData, type Step } from "./ask-ai/Exchange";
+import History, { type ConversationSummary } from "./ask-ai/History";
 import ModelPicker from "./ask-ai/ModelPicker";
 
 const AI_URL = "/api/ask";
@@ -118,11 +129,42 @@ type StreamEvent =
   | { type: "error"; message: string };
 
 interface Thread {
+  /** The saved conversation's id, from its first question on. */
+  id: string | null;
   exchanges: ExchangeData[];
+  /** The opencode session follow-ups continue; null starts a new one. */
   sessionId: string | null;
 }
 
-const EMPTY: Thread = { exchanges: [], sessionId: null };
+const EMPTY: Thread = { id: null, exchanges: [], sessionId: null };
+
+/** How many earlier answers a fresh session is handed, and how much of each. */
+const RECAP_EXCHANGES = 6;
+const RECAP_CHARS = 2500;
+
+/** Changes whenever a thread has something new worth saving. */
+function threadSig(t: Thread): string {
+  return JSON.stringify([t.sessionId, t.exchanges.map((e) => [e.question, e.text.length, e.ms, e.error ?? null, !!e.stopped])]);
+}
+
+function toSaved(e: ExchangeData): SavedExchange {
+  return {
+    question: e.question,
+    answer: e.text,
+    steps: e.steps,
+    model: e.model,
+    ...(e.error ? { error: e.error } : {}),
+    ...(e.stopped ? { stopped: true } : {}),
+    ms: e.ms,
+    ...(e.usage ? { usage: e.usage } : {}),
+    askedAt: e.startedAt,
+  };
+}
+
+/** The key a saved conversation's thread lives under: its chart, or "general". */
+function keyOf(c: Pick<ConversationSummary, "asset" | "slug">): string {
+  return c.asset && c.slug ? `${c.asset}/${c.slug}` : "general";
+}
 
 // --------------------------------------------------------------------- icons
 
@@ -183,6 +225,12 @@ export default function AskAI({ dataDate }: { dataDate?: string }) {
   const [model, setModel] = useState<string | null>(null);
   const [input, setInput] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
+  const [view, setView] = useState<"thread" | "history">("thread");
+  /** Saved conversations, newest first; null until first loaded. */
+  const [saved, setSaved] = useState<ConversationSummary[] | null>(null);
+  const [savedError, setSavedError] = useState<string | null>(null);
+  /** The last version of each conversation sent to the server. */
+  const savedSig = useRef(new Map<string, string>());
 
   const panelRef = useRef<HTMLElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -218,6 +266,17 @@ export default function AskAI({ dataDate }: { dataDate?: string }) {
       setHealth({ state: "down" });
     }
   }, [setHealth]);
+
+  const loadSaved = useCallback(async () => {
+    setSavedError(null);
+    try {
+      const res = await fetch("/api/ask/history?limit=200", { cache: "no-store" });
+      if (!res.ok) throw new Error(`The server answered ${res.status}.`);
+      setSaved(((await res.json()) as { conversations: ConversationSummary[] }).conversations);
+    } catch (err) {
+      setSavedError((err as Error).message || "The request failed.");
+    }
+  }, []);
 
   const openPanel = useCallback(() => {
     if (!openStore.get()) returnFocus.current = document.activeElement as HTMLElement | null;
@@ -261,13 +320,41 @@ export default function AskAI({ dataDate }: { dataDate?: string }) {
     if (!open) return;
     const h = healthRef.current.state;
     if (h === "idle" || h === "down") void checkHealth();
+    if (saved === null) void loadSaved();
     if (wantFocus.current) {
       wantFocus.current = false;
       // On a phone the keyboard would cover the suggested questions.
       if (window.matchMedia("(pointer: fine)").matches) inputRef.current?.focus();
       else panelRef.current?.focus();
     }
-  }, [open, checkHealth]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- load once per open, not whenever the list changes
+  }, [open, checkHealth, loadSaved]);
+
+  // Save each conversation once its answer settles (finished, stopped or failed).
+  useEffect(() => {
+    for (const [k, t] of Object.entries(threads)) {
+      if (!t.id || !t.exchanges.length || t.exchanges.some((e) => e.pending)) continue;
+      const sig = threadSig(t);
+      if (savedSig.current.get(t.id) === sig) continue;
+      savedSig.current.set(t.id, sig);
+      const [asset, slug] = k === "general" ? [null, null] : k.split("/");
+      const id = t.id;
+      void fetch(`/api/ask/history/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ asset, slug, sessionId: t.sessionId, exchanges: t.exchanges.map(toSaved) }),
+      })
+        .then(async (res) => {
+          if (!res.ok) throw new Error(((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? String(res.status));
+          const summary = (await res.json()) as ConversationSummary;
+          setSaved((list) => (list ? [summary, ...list.filter((c) => c.id !== summary.id)] : list));
+        })
+        .catch((err: Error) => {
+          savedSig.current.delete(id);
+          flash(`This conversation couldn't be saved: ${err.message}`);
+        });
+    }
+  }, [threads]);
 
   // A full-screen sheet owns the screen: the page behind must not scroll.
   useEffect(() => {
@@ -323,6 +410,15 @@ export default function AskAI({ dataDate }: { dataDate?: string }) {
       setModel(opts.model);
       storageSet(MODEL_KEY, opts.model);
     }
+    const convId = current.id ?? newConversationId();
+    // A conversation without a live session (reopened from History, or whose
+    // first answers failed) starts a new one, handed what was said so far.
+    const history = current.sessionId
+      ? undefined
+      : current.exchanges
+          .filter((e) => !e.pending && e.text && !e.error && e.id !== opts.replace)
+          .slice(-RECAP_EXCHANGES)
+          .map((e) => ({ question: e.question, answer: e.text.slice(0, RECAP_CHARS) }));
     const id = ++seq.current;
     const ex: ExchangeData = {
       id,
@@ -341,7 +437,7 @@ export default function AskAI({ dataDate }: { dataDate?: string }) {
     if (inputRef.current) inputRef.current.style.height = "";
     setThreads((ts) => {
       const t = ts[k] ?? EMPTY;
-      return { ...ts, [k]: { ...t, exchanges: [...t.exchanges.filter((e) => e.id !== opts.replace), ex] } };
+      return { ...ts, [k]: { ...t, id: t.id ?? convId, exchanges: [...t.exchanges.filter((e) => e.id !== opts.replace), ex] } };
     });
     const patch = (fn: (e: ExchangeData) => ExchangeData) =>
       setThreads((ts) => {
@@ -363,6 +459,7 @@ export default function AskAI({ dataDate }: { dataDate?: string }) {
           slug: activeCtx?.slug,
           model: useModel,
           sessionId: current.sessionId,
+          ...(history?.length ? { history } : {}),
         }),
         signal: ctrl.signal,
       });
@@ -421,8 +518,81 @@ export default function AskAI({ dataDate }: { dataDate?: string }) {
       return rest;
     });
     setPinned(null);
+    setView("thread");
     pointChartsAt(null);
     inputRef.current?.focus();
+  };
+
+  /** Opens a saved conversation on its chart (navigating there), ready for a follow-up. */
+  const openConversation = async (c: ConversationSummary) => {
+    const ctx = contextFor(c.asset, c.slug);
+    const k = contextKey(ctx);
+    const path = ctx ? pathFor(ctx) : pathname;
+    const show = () => {
+      setPinned({ ctx, path });
+      setView("thread");
+      pointChartsAt(null);
+      if (ctx && contextKey(pageCtx) !== k) router.push(path);
+    };
+    const there = threads[k];
+    if (there?.id === c.id) return show();
+    if (there?.exchanges.some((e) => e.pending)) {
+      flash(`A question about ${ctx?.label ?? "all charts"} is still running. Stop it or wait, then open this one.`);
+      return;
+    }
+    try {
+      const res = await fetch(`/api/ask/history/${c.id}`, { cache: "no-store" });
+      if (!res.ok) throw new Error(res.status === 404 ? "It has been deleted." : `The server answered ${res.status}.`);
+      const conv = (await res.json()) as Conversation;
+      const t: Thread = {
+        id: conv.id,
+        sessionId: null,
+        exchanges: conv.exchanges.map((e) => ({
+          id: ++seq.current,
+          question: e.question,
+          steps: e.steps,
+          status: null,
+          text: e.answer,
+          pending: false,
+          startedAt: e.askedAt,
+          ms: e.ms,
+          error: e.error,
+          stopped: e.stopped,
+          model: e.model,
+          modelLabel: modelLabel(e.model),
+          usage: e.usage,
+        })),
+      };
+      savedSig.current.set(conv.id, threadSig(t));
+      setThreads((ts) => ({ ...ts, [k]: t }));
+      show();
+    } catch (err) {
+      flash(`Couldn't open that conversation. ${(err as Error).message}`);
+    }
+  };
+
+  const deleteConversation = async (c: ConversationSummary): Promise<boolean> => {
+    try {
+      const res = await fetch(`/api/ask/history/${c.id}`, { method: "DELETE" });
+      if (!res.ok && res.status !== 404) throw new Error(String(res.status));
+    } catch {
+      flash("Couldn't delete that conversation.");
+      return false;
+    }
+    setSaved((list) => list?.filter((x) => x.id !== c.id) ?? list);
+    savedSig.current.delete(c.id);
+    // An open copy would save it again with its next answer.
+    const k = keyOf(c);
+    if (threads[k]?.id === c.id) {
+      for (const e of threads[k].exchanges) controllers.current.get(e.id)?.abort();
+      setThreads((ts) => {
+        const rest = { ...ts };
+        delete rest[k];
+        return rest;
+      });
+      if (contextKey(activeCtx) === k) setPinned(null);
+    }
+    return true;
   };
 
   const onRetry = (ex: ExchangeData, withModel?: string) => void ask(ex.question, { model: withModel, replace: ex.id });
@@ -448,7 +618,8 @@ export default function AskAI({ dataDate }: { dataDate?: string }) {
   const onPanelKey = (e: React.KeyboardEvent<HTMLElement>) => {
     if (e.key === "Escape") {
       e.stopPropagation();
-      closePanel();
+      if (view === "history") setView("thread");
+      else closePanel();
     } else if (e.key === "Tab" && sheet) {
       // A sheet is modal: keep Tab inside it.
       const items = [...(panelRef.current?.querySelectorAll<HTMLElement>("button:not(:disabled), a[href], textarea:not(:disabled)") ?? [])];
@@ -474,6 +645,8 @@ export default function AskAI({ dataDate }: { dataDate?: string }) {
     [health, model],
   );
   const suggestions = useMemo(() => starters(activeCtx), [activeCtx]);
+  /** Saved conversations about what the panel is looking at, for the empty state. */
+  const earlier = useMemo(() => (saved ?? []).filter((c) => keyOf(c) === key).slice(0, 4), [saved, key]);
 
   /** The chart the scope switch offers: the conversation's, else the page's. */
   const scopeChart = activeCtx ?? pageCtx;
@@ -496,7 +669,17 @@ export default function AskAI({ dataDate }: { dataDate?: string }) {
       className={`askai-panel papel-edge flex flex-col border-line bg-surface outline-none ${liveDates ? "askai-dates-live" : ""}`}
     >
       <header className="flex h-12 shrink-0 items-center gap-1 border-b border-line pl-3 pr-2">
-        {scopeChart ? (
+        {view === "history" ? (
+          <div className="-ml-1.5 flex min-w-0 items-center gap-1">
+            <button type="button" onClick={() => setView("thread")} aria-label="Back to the conversation" title="Back (Esc)" className={iconButton}>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M19 12H5M11 18l-6-6 6-6" />
+              </svg>
+            </button>
+            <h2 className="font-display text-sm font-bold tracking-tight">History</h2>
+            {saved && saved.length > 0 && <span className="font-mono text-[11px] text-faint">{saved.length}</span>}
+          </div>
+        ) : scopeChart ? (
           <div role="radiogroup" aria-label="What to ask about" className="flex min-w-0 items-center gap-0.5 rounded-md bg-ink p-0.5">
             <button
               type="button"
@@ -527,7 +710,21 @@ export default function AskAI({ dataDate }: { dataDate?: string }) {
           </h2>
         )}
         <div className="ml-auto flex shrink-0 items-center">
-          {thread.exchanges.length > 0 && (
+          {view === "thread" && health.state === "ok" && (
+            <button
+              type="button"
+              onClick={() => setView("history")}
+              aria-label="Past conversations"
+              title="History"
+              className={iconButton}
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+                <path d="M3 3v5h5M12 7v5l3 2" />
+              </svg>
+            </button>
+          )}
+          {view === "thread" && thread.exchanges.length > 0 && (
             <button type="button" onClick={newThread} aria-label="Start a new conversation" title="New conversation" className={iconButton}>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                 <path d="M12 5v14M5 12h14" />
@@ -543,7 +740,16 @@ export default function AskAI({ dataDate }: { dataDate?: string }) {
       </header>
 
       <div ref={scrollRef} onClick={onThreadClick} className="askai-scroll relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
-        {health.state === "down" ? (
+        {view === "history" ? (
+          <History
+            items={saved}
+            error={savedError}
+            currentId={thread.id}
+            onOpen={(c) => void openConversation(c)}
+            onDelete={deleteConversation}
+            onRetry={() => void loadSaved()}
+          />
+        ) : health.state === "down" ? (
           <SetupCard onRetry={checkHealth} error={health.error} />
         ) : health.state !== "ok" ? (
           <p className="px-4 py-6 text-sm text-faint" role="status">
@@ -579,6 +785,32 @@ export default function AskAI({ dataDate }: { dataDate?: string }) {
                 </li>
               ))}
             </ul>
+            {earlier.length > 0 && (
+              <div className="mt-7">
+                <div className="flex items-baseline justify-between gap-3 px-1">
+                  <h3 className="font-mono text-[10px] uppercase tracking-wider text-faint">
+                    Earlier {activeCtx ? "on this chart" : "about all charts"}
+                  </h3>
+                  <button type="button" onClick={() => setView("history")} className="text-[11px] text-accent underline-offset-2 hover:underline">
+                    All conversations
+                  </button>
+                </div>
+                <ul className="mt-1.5">
+                  {earlier.map((c) => (
+                    <li key={c.id}>
+                      <button
+                        type="button"
+                        onClick={() => void openConversation(c)}
+                        className="flex w-full items-baseline gap-3 rounded-md px-1 py-1.5 text-left text-sm text-muted transition-colors hover:bg-raise/60 hover:text-fg"
+                      >
+                        <span className="min-w-0 flex-1 truncate">{c.title}</span>
+                        <span className="shrink-0 text-[11px] tabular-nums text-faint">{fmtWhen(c.updatedAt)}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
         ) : (
           <div aria-live="polite">
@@ -596,7 +828,13 @@ export default function AskAI({ dataDate }: { dataDate?: string }) {
         )}
       </div>
 
+      {view === "history" && notice && (
+        <p className="shrink-0 border-t border-line px-4 py-2.5 text-xs text-muted" role="status">
+          {notice}
+        </p>
+      )}
       <form
+        hidden={view === "history"}
         onSubmit={(e) => {
           e.preventDefault();
           void ask(input);
