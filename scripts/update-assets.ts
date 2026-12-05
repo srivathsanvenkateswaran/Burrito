@@ -2,10 +2,13 @@
  * Daily append job for every tradeable non-BTC asset (BTC has its own
  * update script). Fetches only the candles missing since each stored
  * series ends. Run: `npx tsx scripts/update-assets.ts`.
+ *
+ * A failed coin is logged and skipped so the rest still update; the
+ * workflow's `data:check` step is what turns a stale series into a red run.
  */
 import { CRYPTO_TRADEABLE } from "./lib/assets";
 import {
-  fetchBinanceDaily,
+  fetchCryptoDaily,
   lastClosedUtcDate,
   mergeRows,
   readSeries,
@@ -21,9 +24,9 @@ async function main() {
   const assets = CRYPTO_TRADEABLE.filter((a) => a.id !== "btc");
 
   for (const asset of assets) {
-    const pair = asset.price.kind === "binance" ? asset.price.symbol : null;
-    if (!pair) continue;
-    const existing = readSeries(asset.id);
+    if (asset.price.kind !== "binance") continue;
+    const pair = asset.price.symbol;
+    const existing = await readSeries(asset.id);
     if (!existing) {
       console.warn(`${asset.id}: no stored series — run backfill-assets first; skipping.`);
       continue;
@@ -36,11 +39,11 @@ async function main() {
     }
 
     try {
-      const fresh = await fetchBinanceDaily(pair, lastStored);
+      const { rows: fresh, source } = await fetchCryptoDaily(asset.price, lastStored, cutoff);
       const rows = mergeRows(existing.rows, fresh).filter((r) => r.date <= cutoff);
-      writeSeries({ ...existing, updatedAt: new Date().toISOString(), rows });
+      await writeSeries({ ...existing, updatedAt: new Date().toISOString(), rows }, asset.id, source);
       console.log(
-        `${asset.id}: appended ${rows.length - existing.rows.length} row(s); now through ${rows.at(-1)!.date}.`,
+        `${asset.id}: appended ${rows.length - existing.rows.length} row(s) from ${source}; now through ${rows.at(-1)!.date}.`,
       );
     } catch (err) {
       console.warn(`${asset.id}: fetch failed for ${pair} (${err}); skipping.`);

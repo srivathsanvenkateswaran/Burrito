@@ -1,7 +1,8 @@
 import { CHARTS, type ChartDef } from "./charts";
+import { ASSET_EXPLANATIONS, CLASS_EXPLANATIONS, optInCharts } from "./classCharts";
 
 /** Mirrors `AssetClass` in scripts/lib/assets.ts; kept here so the app never imports from scripts/. */
-export type AssetClass = "crypto" | "stablecoin" | "equity" | "index";
+export type AssetClass = "crypto" | "stablecoin" | "equity" | "index" | "commodity" | "fx";
 
 /** The subset of an asset definition the chart prose needs. */
 export interface ChartAsset {
@@ -19,7 +20,10 @@ export const DEFAULT_CHART_ASSET: ChartAsset = {
   class: "crypto",
 };
 
-/** Classes an asset-scoped chart applies to when it does not restrict itself with `classes`. */
+/**
+ * Classes an asset-scoped chart applies to when it does not restrict itself
+ * with `classes`. commodity and fx are opt-in instead (see `classCharts.ts`).
+ */
 export const DEFAULT_CHART_CLASSES: AssetClass[] = ["crypto", "equity", "index"];
 
 export interface ChartTextResult {
@@ -41,7 +45,11 @@ export function interpolate(text: string, asset: ChartAsset): string {
  * result is the Bitcoin text, so existing `/charts/<slug>` pages are unchanged.
  */
 export function chartText(def: ChartDef, asset: ChartAsset = DEFAULT_CHART_ASSET): ChartTextResult {
-  const paras = def.explanationByClass?.[asset.class] ?? def.explanation;
+  const paras =
+    ASSET_EXPLANATIONS[def.slug]?.[asset.id] ??
+    def.explanationByClass?.[asset.class] ??
+    CLASS_EXPLANATIONS[def.slug]?.[asset.class] ??
+    def.explanation;
   return {
     title: interpolate(def.title, asset),
     description: interpolate(def.description, asset),
@@ -49,9 +57,16 @@ export function chartText(def: ChartDef, asset: ChartAsset = DEFAULT_CHART_ASSET
   };
 }
 
-/** True when an asset-scoped chart is meant to render for assets of this class. */
+/**
+ * True when an asset-scoped chart is meant to render for assets of this
+ * class. For an opt-in class (commodity, fx) the list in `classCharts.ts` is
+ * the whole answer: a chart's own `classes` only governs the default
+ * classes, so opting a chart in doesn't also mean editing its registry entry.
+ */
 export function chartAppliesTo(def: ChartDef, cls: AssetClass): boolean {
   if (def.scope !== "asset") return false;
+  const optIn = optInCharts(cls);
+  if (optIn) return optIn.has(def.slug);
   return (def.classes ?? DEFAULT_CHART_CLASSES).includes(cls);
 }
 
@@ -65,4 +80,14 @@ export function chartsForAsset(cls: AssetClass, opts: { hasHalvings?: boolean } 
     if (def.slug === "roi-after-halving" && !opts.hasHalvings) return false;
     return true;
   });
+}
+
+/**
+ * True when the chart has a `/charts/<slug>` page: every BTC and market-wide
+ * chart, plus the asset-scoped charts that apply to Bitcoin's class (so not
+ * `stablecoin-supply`). The route, the chart-data build, the sidebar and the
+ * search palette all list `/charts/*` links through this.
+ */
+export function hasChartsPage(def: ChartDef): boolean {
+  return def.scope !== "asset" || chartAppliesTo(def, DEFAULT_CHART_ASSET.class);
 }

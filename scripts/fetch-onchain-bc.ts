@@ -1,11 +1,11 @@
 /**
  * Bitcoin mining/network series from the blockchain.com charts API (free, no
  * key). Full history refetched each run — files are small. One JSON file per
- * chart under data/raw/onchain-bc/.
+ * chart under raw/onchain-bc/ (series blockchain.info:<chart>). After the
+ * first run only the last 30 days are fetched and upserted.
  */
-import fs from "node:fs";
-import path from "node:path";
 import { lastClosedUtcDate, toUtcDate } from "./lib/marketData";
+import { lastSeriesDate, saveDataset, upsertSeriesRows } from "./lib/io";
 
 const CHARTS: { name: string; unit: string; optional?: boolean }[] = [
   { name: "hash-rate", unit: "TH/s" },
@@ -27,17 +27,18 @@ async function getJson(url: string): Promise<any> {
   return res.json();
 }
 
-function write(rel: string, data: unknown) {
-  const file = path.join(process.cwd(), "data", "raw", rel);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify(data));
+async function write(key: string, data: { rows: Record<string, unknown>[] } & Record<string, unknown>, incremental: boolean) {
+  const { rows, ...header } = data;
+  if (incremental) await upsertSeriesRows(key, rows, header);
+  else await saveDataset(key, data);
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function fetchChart(chart: { name: string; unit: string }) {
+  const incremental = (await lastSeriesDate(`raw/onchain-bc/${chart.name}`)) !== null;
   const body = await getJson(
-    `https://api.blockchain.info/charts/${chart.name}?timespan=all&format=json&sampled=false`,
+    `https://api.blockchain.info/charts/${chart.name}?timespan=${incremental ? "30days" : "all"}&format=json&sampled=false`,
   );
   const values = body?.values as { x: number; y: number }[] | undefined;
   if (!values?.length) throw new Error(`empty response for ${chart.name}`);
@@ -55,13 +56,9 @@ async function fetchChart(chart: { name: string; unit: string }) {
   // drop zero/negative placeholder values at the start of the series
   const first = rows.findIndex((r) => r.value > 0);
   if (first === -1) throw new Error(`no positive values for ${chart.name}`);
-  rows = rows.slice(first);
+  if (!incremental) rows = rows.slice(first);
 
-  write(`onchain-bc/${chart.name}.json`, {
-    updatedAt: new Date().toISOString(),
-    unit: chart.unit,
-    rows,
-  });
+  await write(`raw/onchain-bc/${chart.name}`, { updatedAt: new Date().toISOString(), unit: chart.unit, rows }, incremental);
   console.log(
     `${chart.name}: ${rows.length} rows (${rows[0].date} → ${rows.at(-1)!.date}), latest ${rows.at(-1)!.value}`,
   );

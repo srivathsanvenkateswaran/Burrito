@@ -1,14 +1,11 @@
 /**
- * Derivatives data → data/raw/derivs/. Binance futures endpoints only expose
+ * Derivatives data → raw/derivs/<name> (series binance:/deribit:<name>:<field>). Binance futures endpoints only expose
  * ~30 days of history and Deribit only the current options snapshot, so this
  * fetcher UPSERTS by date and history accumulates via the daily cron
  * (collect-forward pattern).
  */
-import fs from "node:fs";
-import path from "node:path";
 import { toUtcDate } from "./lib/marketData";
-
-const dir = path.join(process.cwd(), "data", "raw", "derivs");
+import { loadDataset, upsertSeriesRows } from "./lib/io";
 
 async function getJson(url: string): Promise<any> {
   const res = await fetch(url, { headers: { accept: "application/json" } });
@@ -16,20 +13,11 @@ async function getJson(url: string): Promise<any> {
   return res.json();
 }
 
-/** Merge new rows into an existing file by date (existing history preserved). */
-function upsert(file: string, newRows: Record<string, any>[]) {
-  const full = path.join(dir, file);
-  fs.mkdirSync(dir, { recursive: true });
-  let rows: Record<string, any>[] = [];
-  if (fs.existsSync(full)) rows = JSON.parse(fs.readFileSync(full, "utf8")).rows;
-  const byDate = new Map(rows.map((r) => [r.date, r]));
-  for (const r of newRows) byDate.set(r.date, r);
-  const merged = [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
-  fs.writeFileSync(
-    full,
-    JSON.stringify({ updatedAt: new Date().toISOString(), rows: merged }),
-  );
-  return merged.length;
+/** Upserts new rows by date into raw/derivs/<file> (stored history preserved); returns the stored day count. */
+async function upsert(file: string, newRows: Record<string, any>[]): Promise<number> {
+  const key = `raw/derivs/${file.replace(/\.json$/, "")}`;
+  await upsertSeriesRows(key, newRows, { updatedAt: new Date().toISOString() });
+  return ((await loadDataset<{ rows: unknown[] }>(key))?.rows ?? []).length;
 }
 
 async function futuresOi(symbol: string, id: string) {
@@ -41,7 +29,7 @@ async function futuresOi(symbol: string, id: string) {
     oiBase: Number(Number(d.sumOpenInterest).toFixed(0)),
     oiUsd: Number(Number(d.sumOpenInterestValue).toFixed(0)),
   }));
-  const n = upsert(`futures-oi-${id}.json`, rows);
+  const n = await upsert(`futures-oi-${id}.json`, rows);
   console.log(`futures-oi-${id}: +${rows.length} fetched, ${n} total`);
 }
 
@@ -67,7 +55,7 @@ async function longShort(symbol: string, id: string) {
   put(topAcct, "topAcct");
   put(topPos, "topPos");
   put(global, "global");
-  const n = upsert(`long-short-${id}.json`, [...byDate.values()]);
+  const n = await upsert(`long-short-${id}.json`, [...byDate.values()]);
   console.log(`long-short-${id}: +${byDate.size} fetched, ${n} total`);
 }
 
@@ -84,7 +72,7 @@ async function optionsOi(currency: string, id: string) {
     oiUsd: Number((oiBase * price).toFixed(0)),
     contracts: (book.result as any[]).length,
   };
-  const n = upsert(`options-oi-${id}.json`, [row]);
+  const n = await upsert(`options-oi-${id}.json`, [row]);
   console.log(`options-oi-${id}: snapshot ${row.date} ($${(row.oiUsd / 1e9).toFixed(1)}B), ${n} total`);
 }
 

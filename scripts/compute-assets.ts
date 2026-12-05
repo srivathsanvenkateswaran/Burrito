@@ -1,24 +1,50 @@
 /**
- * Multi-asset derivations → data/metrics/:
+ * Multi-asset derivations → metrics/… datasets:
  *  - assets-summary.json  (current stats per asset, for the risk dashboard)
- *  - mcap-aggregates.json (total/alt mcap, dominance, SSR, total-mcap fair value)
- *  - altseason.json       (% of alts outperforming BTC over trailing 90d)
+ *  - mcap-aggregates.json (total/alt/stablecoin mcap, dominance variants, SSR,
+ *    mcap ratios, total-mcap fair value; see lib/mcapAggregates.ts)
+ *  - altseason.json       (% of the top-50 coins outperforming BTC over 90d)
+ *  - breadth.json         (advance/decline and % above the 20W SMA, top 100)
+ * The aggregates, altseason and breadth run on the wide coin universe
+ * (raw/universe/top, lib/universe.ts), not just the registry.
  * BTC's own deep metrics stay in compute.ts; this file only adds the
  * cross-asset layer.
  */
-import fs from "node:fs";
-import path from "node:path";
 import { ASSETS, CRYPTO_TRADEABLE, STABLES, TRADEABLE } from "./lib/assets";
-import { readSeries } from "./lib/marketData";
-import { fanPosition, quantileFan, sma } from "./lib/metrics";
+import { Outputs, datasetKeysSync, preload, preloadPrefixes, readDatasetOrNull, seriesSync as readSeries } from "./lib/io";
+import { aggregateMcaps } from "./lib/mcapAggregates";
+import { sma } from "./lib/metrics";
+import { priceRisk } from "./lib/priceRisk";
+import { weeklyMa } from "./lib/seriesMath";
+import { TREND_FIT_FROM, fitTotalTrend, trendAt, trendRisk } from "./lib/totalTrend";
 
-const TAUS = [0.01, 0.05, 0.15, 0.3, 0.5, 0.7, 0.85, 0.95, 0.99];
-const dir = path.join(process.cwd(), "data", "metrics");
+/** First day of Bitcoin market cap used as the pre-2014 stand-in for the total-mcap trendline fit. */
+import { altseasonIndex, breadthIndex, parseUniverse, universeTotals, type Snapshot } from "./lib/universe";
+
+const out = new Outputs();
 
 function readMcap(id: string): { date: string; mcap: number }[] | null {
-  const f = path.join(process.cwd(), "data", "raw", "mcap", `${id}.json`);
-  if (!fs.existsSync(f)) return null;
-  return JSON.parse(fs.readFileSync(f, "utf8")).rows;
+  return readDatasetOrNull<{ rows: { date: string; mcap: number }[] }>(`raw/mcap/${id}`)?.rows ?? null;
+}
+
+/** Daily top-150 snapshots (npm run data:universe), or null if not fetched. */
+function readUniverse(): Snapshot[] | null {
+  const file = readDatasetOrNull<Parameters<typeof parseUniverse>[0]>("raw/universe/top");
+  if (!file) {
+    console.warn("no raw/universe/top; aggregates use registry coins only, altseason/breadth kept as they are");
+    return null;
+  }
+  return parseUniverse(file);
+}
+
+/** DefiLlama total stablecoin cap (raw/stables/aggregate), or null if not fetched. */
+function readStableTotal(): Map<string, number> | null {
+  const file = readDatasetOrNull<{ rows: { date: string; mcap: number }[] }>("raw/stables/aggregate");
+  if (!file) {
+    console.warn("no raw/stables/aggregate; stablecoin total = tracked USDT/USDC/DAI only");
+    return null;
+  }
+  return new Map(file.rows.map((r) => [r.date, r.mcap]));
 }
 
 function pctChange(closes: number[], i: number, days: number): number | null {
@@ -55,17 +81,10 @@ interface MetricsDailyLastRow {
   sma20w: number | null;
 }
 
-/** Last row of data/metrics/<id>/daily.json, or null if the file doesn't exist (e.g. spcx). */
+/** Last row of metrics/<id>/daily, or null if it hasn't been computed (e.g. spcx). */
 function readMetricsLastRow(id: string): MetricsDailyLastRow | null {
-  const f = path.join(dir, id, "daily.json");
-  if (!fs.existsSync(f)) return null;
-  try {
-    const data = JSON.parse(fs.readFileSync(f, "utf8"));
-    const rows = data.rows as MetricsDailyLastRow[] | undefined;
-    return rows && rows.length > 0 ? rows[rows.length - 1] : null;
-  } catch {
-    return null;
-  }
+  const rows = readDatasetOrNull<{ rows: MetricsDailyLastRow[] }>(`metrics/${id}/daily`)?.rows;
+  return rows && rows.length > 0 ? rows[rows.length - 1] : null;
 }
 
 interface ShareInfo {
@@ -76,16 +95,14 @@ interface ShareInfo {
 }
 
 function readSharesById(): Record<string, ShareInfo> {
-  const f = path.join(process.cwd(), "data", "raw", "sec", "shares.json");
-  if (!fs.existsSync(f)) return {};
-  try {
-    return JSON.parse(fs.readFileSync(f, "utf8")).byId ?? {};
-  } catch {
-    return {};
-  }
+  return readDatasetOrNull<{ byId: Record<string, ShareInfo> }>("raw/sec/shares")?.byId ?? {};
 }
 
-function main() {
+async function main() {
+  // Every raw dataset plus each asset's computed daily metrics, read synchronously below.
+  await preloadPrefixes(["raw/"]);
+  await preload(datasetKeysSync("metrics/").filter((k) => k.endsWith("/daily")));
+
   // ---------- per-asset summary ----------
   const summary: any[] = [];
   const priceByAsset = new Map<string, Map<string, number>>();
@@ -112,13 +129,13 @@ function main() {
         metricsLast.sma20w === null ? null : metricsLast.close > metricsLast.sma20w;
       fair = metricsLast.fair ?? null;
     } else {
-      const days = rows.map((_, i) => i + 30); // days since listing, offset for ln()
-      const fan = quantileFan(days, closes, TAUS, 1500);
-      const todayLevels = TAUS.map((_, k) => fan.predict(days[n - 1], k));
-      risk = Number(fanPosition(closes[n - 1], todayLevels, TAUS).toFixed(3));
+      // summary-suite cryptos have no metrics file: same price-risk model
+      // the full suite publishes, so the dashboard rows are comparable.
+      const modelled = priceRisk(asset.id, asset.class, rows.map((r) => r.date), closes).risk[n - 1];
+      risk = modelled === null ? Number.NaN : Number(modelled.toFixed(3));
     }
 
-    const sma20w = sma(closes, 140);
+    const sma20w = weeklyMa(rows.map((r) => r.date), closes, 20, "sma");
     const sma200d = sma(closes, 200);
     const sma20d = sma(closes, 20);
     const sma50d = sma(closes, 50);
@@ -178,12 +195,12 @@ function main() {
   }
   summary.sort((a, b) => (b.mcap ?? 0) - (a.mcap ?? 0));
 
-  // ---------- equity / index summary (assets-summary.json only; never fed
-  // into the crypto-only aggregates below) ----------
+  // ---------- equity / index / metals / DXY summary (assets-summary.json
+  // only; never fed into the crypto-only aggregates below) ----------
   const equitySummary: any[] = [];
   const sharesById = readSharesById();
   for (const asset of TRADEABLE) {
-    if (asset.class !== "equity" && asset.class !== "index") continue;
+    if (asset.class === "crypto" || asset.class === "stablecoin") continue;
     const series = readSeries(asset.id);
     if (!series || series.rows.length === 0) {
       console.log(`${asset.id}: no raw series, skipped`);
@@ -207,7 +224,7 @@ function main() {
 
     const shares = sharesById[asset.id];
     const mcap =
-      asset.class === "index" || asset.quote === "KRW" || !shares
+      asset.class !== "equity" || asset.quote === "KRW" || !shares
         ? null
         : Math.round(shares.shares * latest.close);
 
@@ -270,10 +287,7 @@ function main() {
     if (b.mcap === null) return -1;
     return b.mcap - a.mcap;
   });
-  fs.writeFileSync(
-    path.join(dir, "assets-summary.json"),
-    JSON.stringify({ updatedAt: new Date().toISOString(), assets: fullSummary }),
-  );
+  out.put("metrics/assets-summary", { updatedAt: new Date().toISOString(), assets: fullSummary });
 
   // ---------- market-cap aggregates ----------
   const mcapsById = new Map<string, Map<string, number>>();
@@ -283,73 +297,69 @@ function main() {
   }
   const btcM = mcapsById.get("btc")!;
   const dates = [...btcM.keys()].filter((d) => d >= "2014-01-01").sort();
-  const stableIds = new Set(STABLES.map((s) => s.id));
-  const agg = dates.map((date) => {
-    let total = 0;
-    let stables = 0;
-    for (const [id, m] of mcapsById) {
-      const v = m.get(date);
-      if (v === undefined) continue;
-      total += v;
-      if (stableIds.has(id)) stables += v;
-    }
-    const btc = btcM.get(date)!;
-    const eth = mcapsById.get("eth")?.get(date) ?? 0;
+  const universe = readUniverse();
+  const agg = aggregateMcaps({
+    dates,
+    mcapsById,
+    stableIds: new Set(STABLES.map((s) => s.id)),
+    stableTotal: readStableTotal() ?? undefined,
+    btcClose: priceByAsset.get("btc"),
+    universeNonStable: universe ? universeTotals(universe) : undefined,
+  });
+  const lastAgg = agg[agg.length - 1];
+  console.log(
+    `mcap-aggregates: ${agg.length} rows through ${lastAgg.date}: total=${lastAgg.total}B stables=${lastAgg.stables}B btcDom=${lastAgg.btcDom}% exStables=${lastAgg.btcDomExStables}% ssr=${lastAgg.ssr}`,
+  );
+  // Total-mcap trendline: OLS of ln(total) on ln(days since genesis), with
+  // Bitcoin's market cap standing in before 2014 (scripts/lib/totalTrend.ts).
+  const { fit, proxy } = fitTotalTrend(readMcap("btc") ?? [], agg);
+  const rows = agg.map((r) => {
+    const fv = trendAt(fit, r.date);
     return {
-      date,
-      total: Math.round(total / 1e6) / 1e3, // $B
-      btcDom: Number(((btc / total) * 100).toFixed(2)),
-      ethDom: Number(((eth / total) * 100).toFixed(2)),
-      alt: Math.round((total - btc) / 1e6) / 1e3,
-      altExEthStables: Math.round((total - btc - eth - stables) / 1e6) / 1e3,
-      ssr: stables > 0 ? Number((btc / stables).toFixed(2)) : null,
+      ...r,
+      fair: Number(fv.toFixed(1)),
+      fairLow: Number((fv * Math.exp(fit.q15)).toFixed(1)),
+      fairHigh: Number((fv * Math.exp(fit.q85)).toFixed(1)),
+      trendRisk: Number((trendRisk(fit, r.date, r.total) ?? 0).toFixed(4)),
     };
   });
-  // total-mcap fair value via the same quantile fan machinery (median + bands)
-  const tDays = agg.map((_, i) => i + 365); // offset: series starts 2014, not genesis
-  const totals = agg.map((r) => r.total);
-  const fan = quantileFan(tDays, totals, [0.15, 0.5, 0.85], 2000);
-  const rows = agg.map((r, i) => ({
-    ...r,
-    fair: Number(fan.predict(tDays[i], 1).toFixed(1)),
-    fairLow: Number(fan.predict(tDays[i], 0).toFixed(1)),
-    fairHigh: Number(fan.predict(tDays[i], 2).toFixed(1)),
-  }));
-  fs.writeFileSync(
-    path.join(dir, "mcap-aggregates.json"),
-    `{\n"updatedAt": ${JSON.stringify(new Date().toISOString())},\n"rows": [\n${rows.map((r) => JSON.stringify(r)).join(",\n")}\n]\n}\n`,
+  const trend = {
+    origin: "2009-01-03",
+    fitFrom: TREND_FIT_FROM,
+    a: Number(fit.a.toFixed(5)),
+    b: Number(fit.b.toFixed(5)),
+    residMin: Number(fit.residMin.toFixed(4)),
+    residMax: Number(fit.residMax.toFixed(4)),
+    q15: Number(fit.q15.toFixed(4)),
+    q85: Number(fit.q85.toFixed(4)),
+    // weekly BTC-mcap stand-in points before the aggregate starts, for display
+    proxy: proxy
+      .filter((_, i) => i % 7 === 0)
+      .map((p) => {
+        const fv = trendAt(fit, p.date);
+        return {
+          date: p.date,
+          total: Number(p.value.toFixed(3)),
+          fair: Number(fv.toFixed(3)),
+          fairLow: Number((fv * Math.exp(fit.q15)).toFixed(3)),
+          fairHigh: Number((fv * Math.exp(fit.q85)).toFixed(3)),
+          trendRisk: Number((trendRisk(fit, p.date, p.value) ?? 0).toFixed(4)),
+        };
+      }),
+  };
+  const lastRow = rows[rows.length - 1];
+  console.log(
+    `total-mcap trend: b=${trend.b} a=${trend.a}; ${lastRow.date} total=${lastRow.total}B trend=${lastRow.fair}B risk=${lastRow.trendRisk}`,
   );
+  out.put("metrics/mcap-aggregates", { updatedAt: new Date().toISOString(), trend, rows });
 
-  // ---------- altcoin season index ----------
+  // ---------- altcoin season index (top 50 of the wide universe) ----------
   const btcPrices = priceByAsset.get("btc")!;
   const btcDates = [...btcPrices.keys()].sort();
-  const altIds = CRYPTO_TRADEABLE.filter((a) => a.id !== "btc").map((a) => a.id);
-  const season: { date: string; value: number; count: number }[] = [];
-  for (const date of btcDates.filter((d) => d >= "2019-01-01")) {
-    const past = new Date(Date.parse(`${date}T00:00:00Z`) - 90 * 86_400_000)
-      .toISOString()
-      .slice(0, 10);
-    const btcNow = btcPrices.get(date);
-    const btcPast = btcPrices.get(past);
-    if (!btcNow || !btcPast) continue;
-    const btcRet = btcNow / btcPast;
-    let beat = 0;
-    let count = 0;
-    for (const id of altIds) {
-      const p = priceByAsset.get(id);
-      const now = p?.get(date);
-      const then = p?.get(past);
-      if (!now || !then) continue;
-      count++;
-      if (now / then > btcRet) beat++;
-    }
-    if (count >= 10) {
-      season.push({ date, value: Number(((beat / count) * 100).toFixed(1)), count });
-    }
-  }
-  fs.writeFileSync(path.join(dir, "altseason.json"), JSON.stringify({ rows: season }));
+  const season = universe ? altseasonIndex(universe) : null;
+  if (season) out.put("metrics/altseason", { rows: season });
 
-  // ---------- breadth: advances/declines + % above 20W SMA ----------
+  // ---------- breadth (top 100 of the wide universe); perAsset feeds the portfolios ----------
   const perAsset = new Map<
     string,
     { byDate: Map<string, { close: number; prev: number | null; sma20w: number | null }> }
@@ -358,7 +368,7 @@ function main() {
     const series = readSeries(asset.id);
     if (!series || series.rows.length < 150) continue;
     const closes = series.rows.map((r) => r.close);
-    const s20 = sma(closes, 140);
+    const s20 = weeklyMa(series.rows.map((r) => r.date), closes, 20, "sma");
     const byDate = new Map(
       series.rows.map((r, i) => [
         r.date,
@@ -367,36 +377,8 @@ function main() {
     );
     perAsset.set(asset.id, { byDate });
   }
-  let adi = 0;
-  const breadth = btcDates
-    .filter((d) => d >= "2019-01-01")
-    .map((date) => {
-      let adv = 0;
-      let dec = 0;
-      let above = 0;
-      let withMa = 0;
-      for (const { byDate } of perAsset.values()) {
-        const r = byDate.get(date);
-        if (!r || r.prev === null) continue;
-        if (r.close > r.prev) adv++;
-        else if (r.close < r.prev) dec++;
-        if (r.sma20w !== null) {
-          withMa++;
-          if (r.close > r.sma20w) above++;
-        }
-      }
-      adi += adv - dec;
-      return {
-        date,
-        adv,
-        dec,
-        advPct: adv + dec > 0 ? Number(((adv / (adv + dec)) * 100).toFixed(1)) : null,
-        adi,
-        abi: Math.abs(adv - dec),
-        above20wPct: withMa >= 10 ? Number(((above / withMa) * 100).toFixed(1)) : null,
-      };
-    });
-  fs.writeFileSync(path.join(dir, "breadth.json"), JSON.stringify({ rows: breadth }));
+  const breadth = universe ? breadthIndex(universe) : null;
+  if (breadth) out.put("metrics/breadth", { rows: breadth });
 
   // ---------- market-cap-weighted portfolios (monthly rebalance, indexed 100) ----------
   const pfDates = btcDates.filter((d) => d >= "2019-01-01");
@@ -446,7 +428,7 @@ function main() {
       btc: Number(pfValue.btc.toFixed(2)),
     };
   });
-  fs.writeFileSync(path.join(dir, "portfolios.json"), JSON.stringify({ rows: portfolios }));
+  out.put("metrics/portfolios", { rows: portfolios });
 
   // ---------- 90d correlation matrix (top assets + DXY) ----------
   const corrIds = summary.slice(0, 12).map((s) => s.id);
@@ -460,9 +442,7 @@ function main() {
     retMap.set(id, m);
   }
   try {
-    const dxy = JSON.parse(
-      fs.readFileSync(path.join(process.cwd(), "data", "raw", "dxy", "daily.json"), "utf8"),
-    ).rows as { date: string; close: number }[];
+    const dxy = readSeries("dxy")!.rows as { date: string; close: number }[];
     const m = new Map<string, number>();
     for (let i = 1; i < dxy.length; i++) m.set(dxy[i].date, Math.log(dxy[i].close / dxy[i - 1].close));
     retMap.set("dxy", m);
@@ -495,7 +475,7 @@ function main() {
       return dx > 0 && dy > 0 ? Number((num / Math.sqrt(dx * dy)).toFixed(2)) : null;
     }),
   );
-  fs.writeFileSync(path.join(dir, "correlations.json"), JSON.stringify({ ids: corrIds, matrix: corr }));
+  out.put("metrics/correlations", { ids: corrIds, matrix: corr });
 
   // ---------- cross-asset ROI comparisons (multiples, days axis) ----------
   const CYCLE_BOTTOM = "2022-11-21";
@@ -560,27 +540,28 @@ function main() {
       })),
     };
   });
-  fs.writeFileSync(
-    path.join(dir, "comparisons.json"),
-    JSON.stringify({
-      anchors: { bottom: CYCLE_BOTTOM, peak: LATEST_PEAK, ethBottoms: ETH_BOTTOMS },
-      fromBottom: fromAnchor(CYCLE_BOTTOM, false),
-      fromPeak: fromAnchor(LATEST_PEAK, false),
-      pairsFromBottom: fromAnchor(CYCLE_BOTTOM, true),
-      pairsFromPeak: fromAnchor(LATEST_PEAK, true),
-      inception: inception(false),
-      pairsInception: inception(true),
-      ethSubCycle: ethSub,
-    }),
-  );
+  out.put("metrics/comparisons", {
+    anchors: { bottom: CYCLE_BOTTOM, peak: LATEST_PEAK, ethBottoms: ETH_BOTTOMS },
+    fromBottom: fromAnchor(CYCLE_BOTTOM, false),
+    fromPeak: fromAnchor(LATEST_PEAK, false),
+    pairsFromBottom: fromAnchor(CYCLE_BOTTOM, true),
+    pairsFromPeak: fromAnchor(LATEST_PEAK, true),
+    inception: inception(false),
+    pairsInception: inception(true),
+    ethSubCycle: ethSub,
+  });
+  await out.save();
 
   console.log(
-    `summary: ${fullSummary.length} assets (${summary.length} crypto + ${equitySummary.length} equity/index) | aggregates: ${rows.length} rows | altseason: ${season.length} rows | breadth: ${breadth.length} | portfolios: ${portfolios.length} | corr: ${corrIds.length}x${corrIds.length}`,
+    `summary: ${fullSummary.length} assets (${summary.length} crypto + ${equitySummary.length} equity/index) | aggregates: ${rows.length} rows | altseason: ${season?.length ?? "kept"} rows | breadth: ${breadth?.length ?? "kept"} | portfolios: ${portfolios.length} | corr: ${corrIds.length}x${corrIds.length}`,
   );
   const latest = rows.at(-1)!;
   console.log(
-    `today: total=$${latest.total}B btcDom=${latest.btcDom}% ssr=${latest.ssr} altseason=${season.at(-1)?.value}`,
+    `today: total=$${latest.total}B btcDom=${latest.btcDom}% ssr=${latest.ssr} altseason=${season?.at(-1)?.value}`,
   );
 }
 
-main();
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

@@ -6,6 +6,7 @@ import { loadMetrics, loadTa } from "@/lib/data";
 import { riskColor } from "@/lib/colors";
 import { PAGE_ASSETS, type AssetClass } from "@/lib/assets";
 import { computedSuiteIds } from "@/lib/assetStats";
+import { pageData } from "@/lib/server/data";
 
 const FEATURED = [
   "risk",
@@ -40,15 +41,19 @@ function Sparkline({ points }: { points: number[] }) {
   );
 }
 
-export default function Landing() {
-  const suiteIds = computedSuiteIds();
-  const rows = loadMetrics().rows;
-  const latest = rows.at(-1)!;
-  const prev = rows.at(-2)!;
+export default async function Landing() {
+  const { suiteIds, latest, prev, drawdown, yearCloses } = await pageData(() => {
+    const rows = loadMetrics().rows;
+    return {
+      suiteIds: computedSuiteIds(),
+      latest: rows.at(-1)!,
+      prev: rows.at(-2)!,
+      drawdown: loadTa().rows.at(-1)!.drawdown ?? 0,
+      yearCloses: rows.slice(-365).map((r) => r.close),
+    };
+  });
   const changePct = ((latest.close - prev.close) / prev.close) * 100;
   const risk = latest.risk ?? 0.5;
-  const drawdown = loadTa().rows.at(-1)!.drawdown ?? 0;
-  const yearCloses = rows.slice(-365).map((r) => r.close);
   const featured = FEATURED.map((slug) => CHARTS.find((c) => c.slug === slug)!);
   const classCounts = PAGE_ASSETS.reduce(
     (acc, a) => {
@@ -60,7 +65,7 @@ export default function Landing() {
 
   return (
     <div className="flex min-h-screen flex-col">
-      <nav className="mx-auto flex w-full max-w-5xl items-center justify-between px-6 py-5">
+      <nav className="@container mx-auto flex w-full max-w-5xl items-center justify-between px-6 py-5">
         <span className="font-display text-xl font-extrabold tracking-tight">
           Burrito<span className="text-accent">.</span>
         </span>
@@ -167,9 +172,10 @@ export default function Landing() {
             </Link>
           </div>
           <p className="mb-4 max-w-2xl text-sm text-muted">
-            {classCounts.crypto ?? 0} cryptocurrencies, {classCounts.equity ?? 0} stocks and{" "}
-            {classCounts.index ?? 0} indices, plus the dollar stablecoin market, each fitted with the
-            same risk, cycle and valuation charts built for Bitcoin.
+            {classCounts.crypto ?? 0} cryptocurrencies, {classCounts.equity ?? 0} stocks,{" "}
+            {classCounts.index ?? 0} indices and {classCounts.commodity ?? 0} metals, each fitted with
+            the same risk, cycle and valuation charts built for Bitcoin, plus the dollar index and the
+            dollar stablecoin market.
           </p>
           <div className="flex flex-wrap gap-2">
             {PAGE_ASSETS.map((a) => (

@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
-import { mergeRows, writeSeries, readSeries, seriesPath, type DailyRow, type DailySeries } from "../scripts/lib/marketData";
+import { mergeRows, writeSeries, readSeries, type DailyRow, type DailySeries } from "../scripts/lib/marketData";
+import { closeStore } from "../src/lib/store/db";
 
 describe("mergeRows", () => {
   const a: DailyRow[] = [
@@ -36,19 +37,19 @@ describe("mergeRows", () => {
   });
 });
 
-describe("writeSeries / readSeries round-trip", () => {
-  // seriesPath() resolves under process.cwd(), so point cwd at a scratch dir
-  // for the duration of this suite and restore it afterward.
-  const originalCwd = process.cwd();
+describe("writeSeries / readSeries round-trip (throwaway database)", () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "burrito-marketdata-"));
-  process.chdir(tmpDir);
+  const before = process.env.BURRITO_DB;
+  process.env.BURRITO_DB = path.join(tmpDir, "test.duckdb");
 
-  after(() => {
-    process.chdir(originalCwd);
+  after(async () => {
+    await closeStore();
+    if (before === undefined) delete process.env.BURRITO_DB;
+    else process.env.BURRITO_DB = before;
     fs.rmSync(tmpDir, { recursive: true, force: true });
   });
 
-  test("round-trips asset/quote/updatedAt/rows", () => {
+  test("round-trips asset/quote/updatedAt/rows", async () => {
     const series: DailySeries = {
       asset: "TEST",
       quote: "USD",
@@ -58,25 +59,37 @@ describe("writeSeries / readSeries round-trip", () => {
         { date: "2020-01-02", open: 1.2, high: 1.3, low: 1.1, close: 1.25, volumeUsd: 200, adjClose: 1.24, volume: 50 },
       ],
     };
-    writeSeries(series);
-    assert.ok(fs.existsSync(seriesPath("TEST")));
-    const read = readSeries("TEST");
-    assert.deepEqual(read, series);
+    assert.deepEqual(await writeSeries(series, "TEST", "test"), { added: 2, updated: 0, removed: 0 });
+    assert.deepEqual(await readSeries("TEST"), series);
   });
 
-  test("writeSeries with an explicit id writes under that directory", () => {
+  test("a rewrite only touches changed days and drops removed ones", async () => {
+    const series: DailySeries = {
+      asset: "TEST",
+      quote: "USD",
+      updatedAt: "2024-01-02T00:00:00.000Z",
+      rows: [
+        { date: "2020-01-02", open: 1.2, high: 1.3, low: 1.1, close: 1.26, volumeUsd: 200, adjClose: 1.24, volume: 50 },
+        { date: "2020-01-03", open: 1.3, high: 1.3, low: 1.3, close: 1.3, volumeUsd: 0 },
+      ],
+    };
+    assert.deepEqual(await writeSeries(series, "TEST", "test"), { added: 1, updated: 1, removed: 1 });
+    assert.deepEqual(await readSeries("test"), series);
+  });
+
+  test("writeSeries with an explicit id stores under that id", async () => {
     const series: DailySeries = {
       asset: "005930.KS",
       quote: "KRW",
       updatedAt: "2024-01-01T00:00:00.000Z",
       rows: [{ date: "2020-01-01", open: 100, high: 100, low: 100, close: 100, volumeUsd: 0 }],
     };
-    writeSeries(series, "samsung");
-    assert.equal(readSeries("005930.KS"), null);
-    assert.deepEqual(readSeries("samsung"), series);
+    await writeSeries(series, "samsung", "naver");
+    assert.equal(await readSeries("005930.KS"), null);
+    assert.deepEqual(await readSeries("samsung"), series);
   });
 
-  test("readSeries returns null for a missing asset", () => {
-    assert.equal(readSeries("does-not-exist"), null);
+  test("readSeries returns null for a missing asset", async () => {
+    assert.equal(await readSeries("does-not-exist"), null);
   });
 });

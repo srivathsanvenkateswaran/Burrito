@@ -36,6 +36,36 @@ yarn-error.log*
 # vercel
 .vercel
 
+# cloudflare / wrangler
+.wrangler
+.dev.vars*
+
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# chart payloads of the old static export (now served by /api/chart)
+/public/chart-data/
+
+# Ask AI bridge: chart digests regenerated on every `npm run ai`
+/.ai-cache/
+
+# Data lives in the local database, not in git (see docs/data-pipeline.md):
+# the old JSON (still in git history; npm run db:import -- --from-git), the
+# database and its Parquet backups, the refresh's working files, and the
+# outputs regenerated from the data on every refresh.
+/data/raw/
+/data/metrics/
+/data/burrito.duckdb*
+/data/burrito.*.duckdb*
+/data/backups/
+/data/golden/
+/data/.refresh*
+# Saved Ask AI conversations (src/lib/server/askHistory.ts)
+/data/ask-history.sqlite*
+/docs/snapshot.md
+/public/burrito-vault.zip
+
+# Local-only research inputs: transcripts and frames of Cowen's videos, digitised
+# copies of his charts, third-party scripts and pages. His content; not for a public repo.
+/research-local/

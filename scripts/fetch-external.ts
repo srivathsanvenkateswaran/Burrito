@@ -1,10 +1,13 @@
 /**
  * Small external series (sentiment, macro) — refetched in full daily since
  * they're tiny. Runs in the cron between data:update and data:compute.
+ * DXY used to be fetched here; it is now a registry asset (`dxy`) updated
+ * with the equities by update-equities.ts, same file, full OHLC rows.
  */
 import fs from "node:fs";
 import path from "node:path";
-import { lastClosedUtcDate, toUtcDate } from "./lib/marketData";
+import { toUtcDate } from "./lib/marketData";
+import { saveDataset } from "./lib/io";
 
 async function getJson(url: string): Promise<any> {
   const res = await fetch(url, {
@@ -14,10 +17,9 @@ async function getJson(url: string): Promise<any> {
   return res.json();
 }
 
-function write(rel: string, data: unknown) {
-  const file = path.join(process.cwd(), "data", "raw", rel);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify(data));
+/** Replaces raw/<rel> (both series are tiny and revised upstream, so each run stores the full history). */
+async function write(rel: string, data: unknown) {
+  await saveDataset(`raw/${rel.replace(/\.json$/, "")}`, data);
 }
 
 /** alternative.me crypto Fear & Greed — full history, 0 (fear) to 100 (greed). */
@@ -26,27 +28,8 @@ async function fearGreed() {
   const rows = (body.data as any[])
     .map((d) => ({ date: toUtcDate(Number(d.timestamp) * 1000), value: Number(d.value) }))
     .sort((a, b) => a.date.localeCompare(b.date));
-  write("fear-greed.json", { updatedAt: new Date().toISOString(), rows });
+  await write("fear-greed.json", { updatedAt: new Date().toISOString(), rows });
   console.log(`fear-greed: ${rows.length} rows (${rows[0].date} → ${rows.at(-1)!.date})`);
-}
-
-/** DXY daily closes via Yahoo chart API (ICE dollar index). */
-async function dxy() {
-  // period1/period2 keeps daily granularity; range=max silently coarsens it
-  const body = await getJson(
-    "https://query1.finance.yahoo.com/v8/finance/chart/DX-Y.NYB?period1=0&period2=9999999999&interval=1d",
-  );
-  const r = body.chart.result[0];
-  const closes = r.indicators.quote[0].close as (number | null)[];
-  const cutoff = lastClosedUtcDate();
-  const rows = (r.timestamp as number[])
-    .map((t, i) => ({
-      date: toUtcDate(t * 1000),
-      close: closes[i] === null ? null : Number(closes[i]!.toFixed(3)),
-    }))
-    .filter((x): x is { date: string; close: number } => x.close !== null && x.date <= cutoff);
-  write("dxy/daily.json", { updatedAt: new Date().toISOString(), rows });
-  console.log(`dxy: ${rows.length} rows (${rows[0].date} → ${rows.at(-1)!.date})`);
 }
 
 /** Fed total assets (WALCL, weekly, $ millions → billions) via FRED. */
@@ -69,15 +52,15 @@ async function fedAssets() {
   const rows = (body.observations as any[])
     .filter((o) => o.value !== ".")
     .map((o) => ({ date: o.date as string, value: Number((Number(o.value) / 1000).toFixed(1)) }));
-  write("fed-assets.json", { updatedAt: new Date().toISOString(), unit: "USD billions", rows });
+  await write("fed-assets.json", { updatedAt: new Date().toISOString(), unit: "USD billions", rows });
   console.log(`fed-assets: ${rows.length} rows (${rows[0].date} → ${rows.at(-1)!.date})`);
 }
 
 async function main() {
-  const results = await Promise.allSettled([fearGreed(), dxy(), fedAssets()]);
+  const results = await Promise.allSettled([fearGreed(), fedAssets()]);
   const failed = results.filter((r) => r.status === "rejected");
   for (const f of failed) console.error("fetch failed:", (f as PromiseRejectedResult).reason);
-  // partial failure is fine (stale file stays); total failure should fail the job
+  // partial failure is fine (the stored series stays); total failure fails the step
   if (failed.length === results.length) process.exit(1);
 }
 

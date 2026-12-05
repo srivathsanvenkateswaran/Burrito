@@ -5,19 +5,7 @@ tags: [burrito, charts, other]
 
 # Other Charts
 
-5 charts. Part of the [[charts/index|chart reference]].
-
-## BTC vs. DXY
-
-*Bitcoin against the US Dollar Index — historically strongly negatively correlated.*
-
-The DXY measures the dollar's strength against a basket of major currencies (euro, yen, pound, and others). Bitcoin, priced in dollars and behaving like a liquidity-sensitive risk asset, has historically moved inversely to it: dollar strength coincides with BTC weakness and vice versa.
-
-The big alignments are striking: the 2021 crypto top formed as DXY bottomed, the 2022 bear market tracked DXY's violent rally to 114, and BTC's recoveries have coincided with dollar retreats. The mechanism is macro: a rising dollar usually means tightening global liquidity — the tide that floats or sinks all risk assets.
-
-BTC is on the log scale (right axis), DXY linear (left). The correlation is a regime, not a law — it weakens in quiet macro periods and tightens when the Fed dominates the narrative.
-
-[View live chart →](https://burrito-finance.vercel.app/charts/btc-vs-dxy)
+4 charts. Part of the [[charts/index|chart reference]].
 
 ## Benford's Law
 
@@ -29,7 +17,7 @@ Data spanning many orders of magnitude should follow Benford closely — and Bit
 
 **Available for:** crypto · equities · indices
 
-[View live chart →](https://burrito-finance.vercel.app/charts/benfords-law)
+[Open in the local app →](http://localhost:3000/charts/benfords-law)
 
 ## Price Milestone Crossings
 
@@ -41,28 +29,28 @@ Round numbers act as psychological support and resistance, and this chart makes 
 
 **Available for:** crypto · equities · indices
 
-[View live chart →](https://burrito-finance.vercel.app/charts/price-milestone-crossings)
+[Open in the local app →](http://localhost:3000/charts/price-milestone-crossings)
 
 ## Days Since % Decline
 
-*A running counter of days since the last single-day drop of 5%, 10%, or 20%.*
+*Days since BTC last closed 10%, 20%, 25%, 30%, 40%, 50% or 60% below its running peak.*
 
-The counter rises by one each day and resets to zero whenever a daily drop of at least the chosen size (5%, 10%, 20%) occurs, with price shown behind it for context.
+Each counter tracks one drawdown size. It follows the highest daily close since its last reset, rises by one every calendar day, and drops to zero on the first close that sits the chosen percentage below that high. The high then resets to that day's close, so the counter only fires again after another full leg down of the same size from a new high, or from that low. Only daily closes count, so an intraday wick through the threshold that recovers by the close does not reset anything. Price is drawn behind the counters on a log scale; the 10%, 20% and 30% counters show first and the legend switches on the 25%, 40%, 50% and 60% ones.
 
-Long stretches without a big red day are a feature of maturing bull markets — and the counter's height going into a top measures how complacent the market had become. The declining frequency of 10%+ days across the years is also one of the cleanest views of Bitcoin's falling volatility.
+The smaller thresholds measure how long a trend has gone without a meaningful correction: a 10% counter in the hundreds of days is a market that has climbed without a pullback, which is when complacency builds. The larger ones measure time since the last real bear-market leg; when several of them reset on the same day, a crash or capitulation has just happened, and how long they then run tells you how long the market has gone without another.
 
 **Available for:** crypto · equities · indices
 
-[View live chart →](https://burrito-finance.vercel.app/charts/days-since-percentage-decline)
+[Open in the local app →](http://localhost:3000/charts/days-since-percentage-decline)
 
 ## Days Since % Gain
 
-*A running counter of days since the last single-day gain of 5%, 10%, or 20%.*
+*Days since BTC last closed 10%, 20%, 25%, 30%, 40%, 50% or 60% above its running low.*
 
-The mirror image of Days Since % Decline: the counter resets whenever a single-day gain of at least the chosen size occurs.
+The mirror image of Days Since % Decline. Each counter follows the lowest daily close since its last reset and drops to zero on the first close that sits the chosen percentage above it; the low then resets to that day's close, so another full leg up of the same size is needed before it fires again. Only daily closes count, and the 10%, 20% and 30% counters show first.
 
-Big green days cluster in two regimes: euphoric bull runs and violent bear-market rallies. A very tall counter means the market has gone a long time without explosive upside — historically common in late bears and early accumulation phases, when volatility is compressed.
+Large rallies off a low cluster in two regimes: bull-market advances and violent bear-market bounces. A very tall counter at the larger thresholds means the market has gone a long time without a sustained move up, which has historically been common in late bears and early accumulation phases, when volatility is compressed.
 
 **Available for:** crypto · equities · indices
 
-[View live chart →](https://burrito-finance.vercel.app/charts/days-since-percentage-gain)
+[Open in the local app →](http://localhost:3000/charts/days-since-percentage-gain)

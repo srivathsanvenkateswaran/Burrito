@@ -1,0 +1,61 @@
+/**
+ * Total stablecoin market cap from DefiLlama → raw/stables/aggregate
+ * ({updatedAt, rows: [{date, mcap}]}, one row per line). `mcap` is the sum of
+ * `totalCirculatingUSD` across every peg type (USD, EUR, ...), i.e. every
+ * stablecoin DefiLlama tracks, valued in dollars. Free, no key, daily since
+ * 2017-11-29. Rows dated after the last closed UTC day are dropped.
+ *
+ * The tracked USDT/USDC/DAI caps in data/raw/mcap cover only ~85% of the
+ * stablecoin market, so compute-assets.ts uses this file as the stablecoin
+ * total (see scripts/lib/mcapAggregates.ts for how the two are combined).
+ * On failure the previous file is left untouched and the exit code is 1; the
+ * daily workflow runs this step with continue-on-error.
+ * Run: `npm run data:stables-total`.
+ */
+import { lastClosedUtcDate, toUtcDate } from "./lib/marketData";
+import { saveDataset } from "./lib/io";
+
+const URL = "https://stablecoins.llama.fi/stablecoincharts/all";
+const OUT = "raw/stables/aggregate";
+
+interface Point {
+  date: string;
+  totalCirculatingUSD?: Record<string, number>;
+}
+
+async function main() {
+  const res = await fetch(URL, {
+    headers: { accept: "application/json" },
+    signal: AbortSignal.timeout(60_000),
+  });
+  if (!res.ok) throw new Error(`DefiLlama ${res.status} ${res.statusText}`);
+  const body = (await res.json()) as Point[];
+  if (!Array.isArray(body)) throw new Error("DefiLlama: unexpected payload");
+
+  const cutoff = lastClosedUtcDate();
+  const byDate = new Map<string, number>();
+  for (const p of body) {
+    const pegs = Object.values(p.totalCirculatingUSD ?? {}).filter((v) => Number.isFinite(v) && v > 0);
+    const mcap = pegs.reduce((a, b) => a + b, 0);
+    if (mcap <= 0) continue;
+    const date = toUtcDate(Number(p.date) * 1000);
+    if (date > cutoff) continue;
+    byDate.set(date, Math.round(mcap));
+  }
+  const rows = [...byDate.entries()]
+    .map(([date, mcap]) => ({ date, mcap }))
+    .sort((a, b) => a.date.localeCompare(b.date));
+  if (rows.length < 1000) throw new Error(`DefiLlama: only ${rows.length} rows parsed`);
+
+  // DefiLlama only serves the full history, so the series is replaced whole.
+  await saveDataset(OUT, { updatedAt: new Date().toISOString(), rows });
+  const last = rows.at(-1)!;
+  console.log(
+    `stablecoin total: ${rows.length} rows (${rows[0].date} → ${last.date}, latest ${(last.mcap / 1e9).toFixed(2)}B)`,
+  );
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

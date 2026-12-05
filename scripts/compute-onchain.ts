@@ -1,25 +1,27 @@
 /**
- * On-chain derivations → data/metrics/onchain-btc.json (+ eth-lite fields).
- * Sources: data/raw/onchain/{btc,eth}.json (Coin Metrics community) and
- * data/raw/onchain-bc/*.json (blockchain.com). Realized cap is derived as
+ * On-chain derivations → metrics/onchain-btc, onchain-eth, onchain-risk-btc.
+ * Sources: raw/onchain/{btc,eth} (Coin Metrics community) and
+ * raw/onchain-bc/* (blockchain.com). Realized cap is derived as
  * CapMrktCurUSD / CapMVRVCur since CapRealUSD is pro-tier.
  */
-import fs from "node:fs";
-import path from "node:path";
+import { Outputs, preloadPrefixes, readDataset } from "./lib/io";
 import { crossDates, sma } from "./lib/metrics";
+import { computeOnchainRisk, ONCHAIN_RISK_INPUTS } from "./lib/onchainRisk";
+import { mvrvZStep } from "./lib/mvrvZ";
 
-const rawDir = path.join(process.cwd(), "data", "raw");
-const outDir = path.join(process.cwd(), "data", "metrics");
+const out = new Outputs();
 
+/** A raw dataset by its old path under data/raw ("onchain/btc.json"). */
 function readJson(p: string): any {
-  return JSON.parse(fs.readFileSync(path.join(rawDir, p), "utf8"));
+  return readDataset(`raw/${p.replace(/\.json$/, "")}`);
 }
 
 function round(v: number | null | undefined, digits = 2): number | null {
   return v === null || v === undefined || !isFinite(v) ? null : Number(v.toFixed(digits));
 }
 
-function main() {
+async function main() {
+  await preloadPrefixes(["raw/onchain/", "raw/onchain-bc/"]);
   const cm = readJson("onchain/btc.json").rows as any[];
   const bcRev = new Map<string, number>(
     readJson("onchain-bc/miners-revenue.json").rows.map((r: any) => [r.date, r.value]),
@@ -31,7 +33,7 @@ function main() {
     readJson("onchain-bc/utxo-count.json").rows.map((r: any) => [r.date, r.value]),
   );
 
-  // MVRV-Z needs the running std of (mcap − rcap); Puell needs a 365d MA of
+  // MVRV-Z needs the running std of market cap; Puell needs a 365d MA of
   // issuance; thermocap is cumulative miner revenue. One pass in date order.
   const issUsd = cm.map((r) => r.IssTotUSD as number | null);
   const issMa365 = sma(issUsd.map((v) => v ?? 0), 365);
@@ -40,26 +42,15 @@ function main() {
   const hashSma60 = sma(hashRates, 60);
 
   let thermo = 0;
-  let sumDiff = 0;
-  let sumDiffSq = 0;
-  let nDiff = 0;
+  const zAcc = { sum: 0, sumSq: 0, n: 0 };
   const rows = cm.map((r, i) => {
     const mcap = r.CapMrktCurUSD as number | null;
     const mvrv = r.CapMVRVCur as number | null;
     const rcap = mcap !== null && mvrv !== null && mvrv > 0 ? mcap / mvrv : null;
     const rev = bcRev.get(r.date) ?? (r.IssTotUSD ?? 0) + (r.FeeTotNtv ?? 0) * (r.PriceUSD ?? 0);
     thermo += rev;
-    let mvrvZ: number | null = null;
-    if (mcap !== null && rcap !== null) {
-      const diff = mcap - rcap;
-      sumDiff += diff;
-      sumDiffSq += diff * diff;
-      nDiff++;
-      const mean = sumDiff / nDiff;
-      const std = Math.sqrt(Math.max(sumDiffSq / nDiff - mean * mean, 0));
-      mvrvZ = std > 0 ? diff / std : null;
-    }
-    const price = r.PriceUSD as number | null;
+    const mvrvZ = mcap !== null && rcap !== null ? mvrvZStep(zAcc, mcap, rcap) : null;
+    const price = (r.PriceUSD as number | null) ?? null;
     const feesUsd = r.FeeTotNtv !== null && price !== null ? r.FeeTotNtv * price : null;
     const annIss = r.IssTotNtv !== null ? r.IssTotNtv * 365 : null;
     return {
@@ -68,6 +59,7 @@ function main() {
       mvrvZ: round(mvrvZ, 3),
       nupl: mvrv !== null && mvrv > 0 ? round(1 - 1 / mvrv, 4) : null,
       rcap: round(rcap, 0),
+      realizedPrice: rcap !== null && r.SplyCur ? round(rcap / r.SplyCur, 4) : null,
       puell:
         issUsd[i] !== null && issMa365[i] !== null && issMa365[i]! > 0
           ? round(issUsd[i]! / issMa365[i]!, 3)
@@ -99,7 +91,7 @@ function main() {
           ? round(r.FlowInExUSD - r.FlowOutExUSD, 0)
           : null,
       splyCur: round(r.SplyCur, 0),
-      price: round(price, 2),
+      price: round(price, 4),
     };
   });
 
@@ -122,33 +114,66 @@ function main() {
     }
   }
 
-  fs.writeFileSync(
-    path.join(outDir, "onchain-btc.json"),
-    `{\n"updatedAt": ${JSON.stringify(new Date().toISOString())},\n"ribbonEvents": ${JSON.stringify(ribbonEvents)},\n"rows": [\n${rows.map((r) => JSON.stringify(r)).join(",\n")}\n]\n}\n`,
-  );
+  out.put("metrics/onchain-btc", { updatedAt: new Date().toISOString(), ribbonEvents, rows });
 
   // eth-lite: the fields the ETH-flavored charts need
   const eth = readJson("onchain/eth.json").rows as any[];
-  const ethRows = eth.map((r) => ({
+  const ethRows = eth.map((r) => {
+    const price = (r.PriceUSD as number | null) ?? null;
+    return {
     date: r.date as string,
     adrAct: r.AdrActCnt ?? null,
-    feesUsd: r.FeeTotNtv !== null && r.PriceUSD !== null ? round(r.FeeTotNtv * r.PriceUSD, 0) : null,
+    feesUsd: r.FeeTotNtv !== null && price !== null ? round(r.FeeTotNtv * price, 0) : null,
     splyCur: round(r.SplyCur, 0),
     issNtv: round(r.IssTotNtv, 2),
     mvrv: round(r.CapMVRVCur, 4),
     splyExNtv: round(r.SplyExNtv, 0),
     txCnt: r.TxCnt ?? null,
+    price: round(price, 4),
+    // realized cap / supply = price / MVRV
+    realizedPrice:
+      price !== null && r.CapMVRVCur !== null && r.CapMVRVCur > 0 ? round(price / r.CapMVRVCur, 4) : null,
+    };
+  });
+  out.put("metrics/onchain-eth", { updatedAt: new Date().toISOString(), rows: ethRows });
+
+  // on-chain risk composite: each input scaled within its cycle band, averaged
+  const risk = computeOnchainRisk(rows);
+  const r4 = (v: number | null) => round(v, 4);
+  const riskRows = risk.dates.flatMap((date, i) => {
+    if (ONCHAIN_RISK_INPUTS.every((d) => risk.inputs[d.key][i] === null)) return [];
+    const row: Record<string, string | number | null> = {
+      date,
+      price: risk.price[i],
+      risk: r4(risk.composite[i]),
+      riskPct: r4(risk.percentileComposite[i]),
+    };
+    for (const d of ONCHAIN_RISK_INPUTS) row[d.key] = r4(risk.inputs[d.key][i]);
+    return [row];
+  });
+  const sig = (v: number) => Number(v.toPrecision(4));
+  const riskInputs = ONCHAIN_RISK_INPUTS.map(({ key, label, default: def, transform }) => ({
+    key,
+    label,
+    default: def,
+    transform,
+    bands: risk.bands[key].map((b) => ({ from: b.from, lower: sig(b.lower), upper: sig(b.upper) })),
   }));
-  fs.writeFileSync(
-    path.join(outDir, "onchain-eth.json"),
-    `{\n"updatedAt": ${JSON.stringify(new Date().toISOString())},\n"rows": [\n${ethRows.map((r) => JSON.stringify(r)).join(",\n")}\n]\n}\n`,
-  );
+  out.put("metrics/onchain-risk-btc", { updatedAt: new Date().toISOString(), inputs: riskInputs, rows: riskRows });
+  await out.save();
 
   const last = rows.at(-1)!;
   console.log(
     `btc onchain through ${last.date}: mvrv=${last.mvrv} mvrvZ=${last.mvrvZ} nupl=${last.nupl} puell=${last.puell} s2f=${last.s2f} mctc=${last.mctc}`,
   );
   console.log(`ribbon events: ${ribbonEvents.length} | eth rows: ${ethRows.length}`);
+  const lastRisk = riskRows.at(-1);
+  console.log(
+    `onchain risk: ${riskRows.length} rows from ${riskRows[0]?.date}; ${lastRisk?.date} composite=${lastRisk?.risk} realizedPrice=${last.realizedPrice}`,
+  );
 }
 
-main();
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

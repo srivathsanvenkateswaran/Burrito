@@ -7,6 +7,7 @@
  */
 import { FULL_SUITE_IDS, getAsset, type AssetClass, type AssetDef } from "./assets";
 import { hasMetrics, loadAssetDaily, loadAssetsSummary, loadMetrics, type AssetSummary } from "./data";
+import { isDataPending } from "./store/sync";
 
 export interface AssetStat {
   id: string;
@@ -25,13 +26,15 @@ export interface AssetStat {
   metricsOk: boolean;
 }
 
-let summaryCache: Map<string, AssetSummary> | null = null;
+let summaryCache: { file: object; byId: Map<string, AssetSummary> } | null = null;
 
+/** Keyed on the loaded summary object, so a data refresh (a new object) rebuilds it. */
 function summaryById(): Map<string, AssetSummary> {
-  if (!summaryCache) {
-    summaryCache = new Map(loadAssetsSummary().assets.map((a) => [a.id, a]));
+  const file = loadAssetsSummary();
+  if (summaryCache?.file !== file) {
+    summaryCache = { file, byId: new Map(file.assets.map((a) => [a.id, a])) };
   }
-  return summaryCache;
+  return summaryCache.byId;
 }
 
 /**
@@ -82,8 +85,9 @@ export function assetStat(id: string): AssetStat {
         close = last.close;
         if (prev) chg24h = ((last.close - prev.close) / prev.close) * 100;
       }
-    } catch {
-      // no raw file either (shouldn't happen for a tradeable asset) — leave null
+    } catch (err) {
+      if (isDataPending(err)) throw err;
+      // no raw series either (shouldn't happen for a tradeable asset) — leave null
     }
   }
 

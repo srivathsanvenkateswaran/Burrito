@@ -7,18 +7,22 @@ tags: [burrito, faq]
 
 ## Why do your numbers differ from Into The Cryptoverse / Glassnode / CoinMarketCap?
 
-Three honest reasons. (1) **Different models**: the risk metric is burrito's own quantile-fan
-implementation — same family of methods ITC describes, independently fitted, so values
-differ by construction. (2) **Different universes**: dominance and total-market-cap use
+Three honest reasons. (1) **Different models**: the risk metric is burrito's reconstruction of
+ITC's, exact in form for Bitcoin and fitted to a handful of published values for everything
+else (see [[risk-metric]]), so values differ by a few hundredths for Bitcoin and more for
+other assets. (2) **Different universes**: dominance and total-market-cap use
 burrito's ~31 tracked assets, not every coin in existence — shapes match, levels sit a few
 points apart. (3) **Different sources**: free-tier data (see [[data-pipeline]]) sometimes
 means estimates where paid platforms have exact figures (some alt market caps).
 
 ## How often does it update?
 
-Once a day, shortly after the UTC daily close (00:30 UTC cron). The footer of every chart
+When you ask it to. The header shows how far behind the data is ("Data through Nov 28 ·
+4 days behind"); **Update** there (or `npm run data:refresh`) fetches everything from the
+last stored day to now and recomputes. You can also tell it to update by itself whenever
+you open Burrito and the data is behind. See [[data-pipeline]]. The footer of every chart
 shows the data-through date. Intraday moves won't appear — by design; this is a
-daily-granularity site.
+daily-granularity app.
 
 ## Is the risk metric financial advice?
 
@@ -31,23 +35,25 @@ Just a burrito.
 The universe is coins with a Binance USDT spot pair plus reliable market-cap data.
 Adding one is a single registry line + a backfill run — the pipeline handles the rest.
 
-## Why is AAPL's (and most equities') history only 10 years in this repo?
+## How far back does equity and index history go?
 
-Two sources feed equity prices: Yahoo Finance, which returns full listing history but
-429s requests from non-US IPs, and Nasdaq.com, which answers from any IP but only ever
-returns a 10-year window. Local development on this machine hits Yahoo's IP block, so
-`npm run data:backfill-equities` here lands whatever Nasdaq.com gives — 10 years for
-long-listed names, or the full history for anything that listed more recently than that
-(SNDK, ARM, PLTR, CEG, GEV, SPCX). GitHub-hosted Actions runners use US Azure IPs, where
-Yahoo answers normally, so the `backfill-equities.yml` workflow (manual trigger, see
-[[data-pipeline]]) fetches and commits full history from there. The fetch is idempotent —
-running it again only ever fills gaps, never overwrites what's already stored.
+To each stock's listing (AAPL 1980-12-12, MSFT 1986, AMZN 1997, NVDA 1999, TSLA 2010)
+and, for the indices, as far as Yahoo serves daily bars: S&P 500 from 1927-12-30 (close
+only until 1962), Nasdaq Composite from 1971, Nasdaq-100 from 1985. Until December 2026
+most equities stopped at 2016: Yahoo's `range=max` quietly returns weekly or monthly bars
+for long histories, and its browser-UA requests were being rate-limited from this
+machine, so the backfill fell back to Nasdaq.com's 10-year window. The fetcher now asks
+for an explicit 1900 → today window and retries a 429 with a plain UA, and the full
+backfill runs locally as well as from the `backfill-equities.yml` workflow (manual
+trigger, see [[data-pipeline]]). Prices are split-adjusted closes (Yahoo `close`), not
+dividend-adjusted. The fetch is idempotent: running it again only fills gaps unless a
+source disagrees with the stored series, in which case the longer series is kept whole.
 
 ## Why is there no chart for SpaceX (SPCX) yet on some pages?
 
 There is a SpaceX asset in the registry and it does have charts — but SPCX only listed on
 Nasdaq on 2026-06-12, so as of this writing its price history is 64 trading days long.
-Charts that need a meaningful lookback (200-day moving averages, the risk fan, cycle
+Charts that need a meaningful lookback (200-day moving averages, the quantile fan, cycle
 detection) will look sparse or flat-lined until more history accumulates; nothing is
 broken, the company is just three months old on the exchange.
 
@@ -61,12 +67,15 @@ and the S&P 500 compares against the Nasdaq-100. See the `vs-benchmark` chart in
 
 ## Why did a chart's history change slightly overnight?
 
-Derived metrics (risk, fans, aggregates) are recomputed from scratch daily, and the fan
-refits on all data — so the entire curve shifts microscopically as each day arrives.
+Derived metrics (risk, fans, aggregates) are recomputed from scratch daily. Risk takes its
+low and high from the whole history, so a new extreme moves every earlier reading, and the
+fan refits on all data — so curves shift as each day arrives.
 Raw price history never changes.
 
 ## Can I use the data / fork the site?
 
-Yes — MIT-licensed code, and the JSON data files are in the repo. The underlying data
+Yes — MIT-licensed code. The data lives in your local database (`npm run sql` queries it,
+`npm run db:backup` exports it as Parquet); the JSON it started from is in the repo's git
+history. The underlying data
 belongs to its sources (Binance, Coin Metrics, FRED, etc.); check their terms before
 commercial use. Attribution appreciated. 🌯

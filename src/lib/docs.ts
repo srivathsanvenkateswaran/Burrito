@@ -38,9 +38,13 @@ export function listDocs(): DocMeta[] {
   return out;
 }
 
-/** [[target]] and [[target|label]] → site links; targets resolve relative to /docs. */
-function resolveWikilinks(md: string): string {
-  return md.replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, target, label) => {
+/**
+ * [[target]] and [[target|label]] → site links; targets resolve relative to /docs.
+ * Inside a markdown table Obsidian writes the separator as `\|` so the pipe doesn't
+ * split the cell; the backslash belongs to that escape, not to the target.
+ */
+export function resolveWikilinks(md: string): string {
+  return md.replace(/\[\[([^\]|]+?)\\?(?:\|([^\]]+))?\]\]/g, (_, target, label) => {
     const t = String(target).trim();
     const slug = t === "index" ? "" : t.replace(/\/index$/, "");
     return `[${label ?? t}](/docs/${slug})`;
@@ -48,7 +52,9 @@ function resolveWikilinks(md: string): string {
 }
 
 export function renderDoc(slug: string): { title: string; html: string } | null {
-  const file = path.join(docsDir, `${slug || "index"}.md`);
+  let file = path.join(docsDir, `${slug || "index"}.md`);
+  // /docs/charts → docs/charts/index.md
+  if (!fs.existsSync(file) && slug) file = path.join(docsDir, slug, "index.md");
   if (!fs.existsSync(file)) return null;
   const { meta, body } = parseFrontmatter(fs.readFileSync(file, "utf8"));
   const html = marked.parse(resolveWikilinks(body), { async: false }) as string;

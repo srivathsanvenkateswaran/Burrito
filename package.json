@@ -2,6 +2,9 @@
   "name": "burrito",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": ">=22.13"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -15,19 +18,33 @@
     "data:assets": "tsx scripts/update-assets.ts",
     "data:backfill-equities": "tsx scripts/backfill-equities.ts",
     "data:equities": "tsx scripts/update-equities.ts",
+    "data:metals-history": "tsx scripts/fetch-metals-history.ts",
     "data:stables": "tsx scripts/fetch-stables.ts",
+    "data:stables-total": "tsx scripts/fetch-stablecoin-total.ts",
     "data:sec": "tsx scripts/fetch-sec.ts",
     "data:mcaps": "tsx scripts/fetch-mcaps.ts && tsx scripts/fetch-mcaps-estimate.ts",
+    "data:universe": "tsx scripts/fetch-universe.ts",
     "data:compute-assets": "tsx scripts/compute-assets.ts",
     "data:compute-cross": "tsx scripts/compute-cross.ts",
     "data:onchain": "tsx scripts/fetch-onchain.ts && tsx scripts/fetch-onchain-bc.ts && tsx scripts/fetch-wiki.ts",
     "data:compute-onchain": "tsx scripts/compute-onchain.ts",
+    "data:compute-events": "tsx scripts/compute-events.ts",
     "data:fred": "tsx scripts/fetch-fred.ts",
+    "data:cbta": "tsx scripts/fetch-cbta.ts",
+    "data:social": "tsx scripts/fetch-app-rank.ts",
     "data:derivs": "tsx scripts/fetch-derivs.ts",
+    "data:check": "tsx scripts/check-freshness.ts",
     "docs:generate": "tsx scripts/generate-docs.ts",
-    "test": "tsx --test tests/**/*.test.ts"
+    "test": "tsx --test tests/**/*.test.ts",
+    "db:import": "tsx scripts/db-import.ts",
+    "data:refresh": "tsx scripts/pipeline.ts",
+    "sql": "node scripts/sql.mts --readonly",
+    "db:backup": "tsx scripts/db-backup.ts backup",
+    "db:restore": "tsx scripts/db-backup.ts restore",
+    "db:migrate": "tsx scripts/db-migrate.ts"
   },
   "dependencies": {
+    "@duckdb/node-api": "2.0.1-r.1",
     "lightweight-charts": "^5.2.0",
     "marked": "^18.0.5",
     "next": "16.2.10",
@@ -36,7 +53,7 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
-    "@types/node": "^20",
+    "@types/node": "^24.19.4",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",

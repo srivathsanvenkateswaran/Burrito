@@ -1,0 +1,13 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "burrito": {
+      "type": "local",
+      "command": ["node", "scripts/sql-mcp.mts"],
+      "environment": { "NODE_NO_WARNINGS": "1" },
+      "enabled": true,
+      "codemode": false,
+      "timeout": 30000
+    }
+  }
+}

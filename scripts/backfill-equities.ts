@@ -55,14 +55,20 @@ async function main() {
   for (const asset of assets) {
     try {
       const { rows: fetched, source } = await fetchAssetDaily(asset, { mode: "backfill" });
-      const existing = readSeries(asset.id);
-      const rows = cleanRows(mergeSeam(asset.id, existing?.rows ?? [], fetched, source), asset);
+      const existing = await readSeries(asset.id);
+      // A metal's ETF-derived spot series replaces the stored rows from its
+      // first day on (older futures rows on days the ETF didn't trade would
+      // otherwise survive the merge); earlier history is kept.
+      const perOunce = asset.price.kind === "yahoo" && asset.price.perOunce && source === "yahoo";
+      const kept = (existing?.rows ?? []).filter((r) => !perOunce || r.date < fetched[0].date);
+      const rows = cleanRows(mergeSeam(asset.id, kept, fetched, source), asset);
       if (existing && sameRows(existing.rows, rows)) {
         console.log(`${asset.id}: unchanged (${rows.length} rows via ${source}).`);
       } else {
-        writeSeries(
+        await writeSeries(
           { asset: asset.symbol, quote: asset.quote, updatedAt: new Date().toISOString(), rows },
           asset.id,
+          source,
         );
         console.log(
           `${asset.id}: ${rows.length} rows via ${source} (${rows[0].date} → ${rows.at(-1)!.date}, last close ${rows.at(-1)!.close})`,
@@ -70,7 +76,7 @@ async function main() {
       }
     } catch (err) {
       failures.push(asset.id);
-      console.warn(`${asset.id}: ${err instanceof Error ? err.message : err}; keeping existing file.`);
+      console.warn(`${asset.id}: ${err instanceof Error ? err.message : err}; keeping the stored series.`);
     }
     await sleep(DELAY_MS);
   }

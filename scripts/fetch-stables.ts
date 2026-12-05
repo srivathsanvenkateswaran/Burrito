@@ -1,17 +1,16 @@
 /**
- * USDT circulating supply from DefiLlama → data/raw/stables/usdt.json
+ * USDT circulating supply from DefiLlama → raw/stables/usdt
  * ({updatedAt, rows: [{date, supply}]}, one row per line). Uses the
  * `stablecoincharts/all?stablecoin=1` endpoint (~465 KB) rather than
  * `stablecoin/1` (21 MB with per-chain detail). Daily since 2017-11-29,
  * no key. Rows dated after the last closed UTC day are dropped so the
  * stored values are final. Run: `npm run data:stables`.
  */
-import fs from "node:fs";
-import path from "node:path";
 import { lastClosedUtcDate, toUtcDate } from "./lib/marketData";
+import { saveDataset } from "./lib/io";
 
 const URL = "https://stablecoins.llama.fi/stablecoincharts/all?stablecoin=1";
-const OUT = path.join(process.cwd(), "data", "raw", "stables", "usdt.json");
+const OUT = "raw/stables/usdt";
 
 interface SupplyRow {
   date: string;
@@ -41,10 +40,8 @@ async function main() {
     .sort((a, b) => a.date.localeCompare(b.date));
   if (rows.length === 0) throw new Error("DefiLlama: no rows parsed");
 
-  fs.mkdirSync(path.dirname(OUT), { recursive: true });
-  const head = JSON.stringify({ updatedAt: new Date().toISOString() }, null, 2).slice(0, -2);
-  const lines = rows.map((r) => `    ${JSON.stringify(r)}`).join(",\n");
-  fs.writeFileSync(OUT, `${head},\n  "rows": [\n${lines}\n  ]\n}\n`);
+  // DefiLlama only serves the full history, so the series is replaced whole.
+  await saveDataset(OUT, { updatedAt: new Date().toISOString(), rows });
   console.log(
     `usdt supply: ${rows.length} rows (${rows[0].date} → ${rows.at(-1)!.date}, latest ${(rows.at(-1)!.supply / 1e9).toFixed(2)}B)`,
   );

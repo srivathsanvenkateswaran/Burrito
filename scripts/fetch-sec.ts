@@ -1,6 +1,6 @@
 /**
  * Shares outstanding for every registry equity with a SEC CIK →
- * data/raw/sec/shares.json ({updatedAt, byId: {aapl: {shares, asOf, source}}}).
+ * raw/sec/shares ({updatedAt, byId: {aapl: {shares, asOf, source}}}; observations sec:shares:<id>).
  * Equity market cap = shares × latest close (computed in compute-assets).
  *
  * Strategy (SEC XBRL APIs, User-Agent with contact required, ≤10 req/s):
@@ -20,8 +20,7 @@
  * ADR-equivalent counts so shares × ADR price gives the market cap.
  * Run: `npm run data:sec`.
  */
-import fs from "node:fs";
-import path from "node:path";
+import { loadDataset, saveDataset } from "./lib/io";
 import { ASSETS } from "./lib/assets";
 
 /**
@@ -34,7 +33,7 @@ import { ASSETS } from "./lib/assets";
 const UA =
   process.env.SEC_USER_AGENT?.trim() ||
   "burrito-finance research (https://github.com/srivathsanvenkateswaran/Burrito)";
-const OUT = path.join(process.cwd(), "data", "raw", "sec", "shares.json");
+const OUT = "raw/sec/shares";
 const MAX_FRAMES = 6;
 const REQUEST_GAP_MS = 150; // stays well under SEC's 10 req/s
 /** Ordinary shares per listed ADR/ADS. */
@@ -173,14 +172,8 @@ async function main() {
   }
 
   // Keep previously known entries for anything that failed this run.
-  let previous: Record<string, ShareEntry> = {};
-  if (fs.existsSync(OUT)) {
-    try {
-      previous = JSON.parse(fs.readFileSync(OUT, "utf8")).byId ?? {};
-    } catch {
-      previous = {};
-    }
-  }
+  const previous: Record<string, ShareEntry> =
+    (await loadDataset<{ byId: Record<string, ShareEntry> }>(OUT))?.byId ?? {};
   for (const a of targets) {
     if (!byId[a.id] && previous[a.id]) {
       byId[a.id] = previous[a.id];
@@ -189,16 +182,10 @@ async function main() {
   }
 
   const ordered = Object.fromEntries(targets.filter((a) => byId[a.id]).map((a) => [a.id, byId[a.id]]));
-  fs.mkdirSync(path.dirname(OUT), { recursive: true });
-  const entries = Object.entries(ordered)
-    .map(([id, e]) => `    ${JSON.stringify(id)}: ${JSON.stringify(e)}`)
-    .join(",\n");
-  fs.writeFileSync(
-    OUT,
-    `{\n  "updatedAt": ${JSON.stringify(new Date().toISOString())},\n  "byId": {\n${entries}\n  }\n}\n`,
-  );
+  // Each filer's count is kept as an observation dated asOf, so history accumulates.
+  await saveDataset(OUT, { updatedAt: new Date().toISOString(), byId: ordered });
   const missing = targets.filter((a) => !ordered[a.id]).map((a) => a.id);
-  console.log(`Wrote ${Object.keys(ordered).length}/${targets.length} entries to ${path.relative(process.cwd(), OUT)}.`);
+  console.log(`Wrote ${Object.keys(ordered).length}/${targets.length} entries to ${OUT}.`);
   if (missing.length) console.warn(`Missing: ${missing.join(", ")}`);
 }
 

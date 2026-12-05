@@ -1,11 +1,16 @@
-import fs from "node:fs";
-import path from "node:path";
+import { hasDataset, readDataset, readDatasetOrNull } from "./store/sync";
 import type { MetricRow } from "@/components/PriceChart";
 import type { MonthlyReturn } from "@/components/MonthlyHeatmap";
 import type { YearSeries } from "@/components/YtdRoiChart";
+import type { EventStudiesFile } from "../../scripts/lib/eventStudy";
 
 export interface FullMetricRow extends MetricRow {
+  /** Price risk, 0-1 (scripts/lib/priceRisk.ts); null for the first 30 rows. */
   risk: number | null;
+  /** Where close sits inside the quantile fan, 0.01-0.99. Null for fx and the first year. */
+  fanPosition?: number | null;
+  /** BTC only: all-data log-regression fair value. */
+  fairLogReg?: number | null;
   mayer: number | null;
   rsi14: number | null;
   roi1y: number | null;
@@ -17,24 +22,18 @@ export interface MetricsFile {
 }
 
 /**
- * Parsed-file cache, keyed by path. Static generation renders hundreds of
- * pages in one process and most of them read the same handful of files
- * (BTC's daily.json alone was parsed ~300 times per build before this).
+ * Every loader reads a dataset from the local database through the in-memory
+ * cache in lib/store/sync.ts: keys are the old file paths under data/ minus
+ * `.json`. Callers run inside `withData()` (route handlers, server
+ * components, scripts), which loads whatever is missing and re-runs them.
  */
-const jsonCache = new Map<string, unknown>();
-
 function loadJson<T>(...segments: string[]): T {
-  const file = path.join(process.cwd(), "data", ...segments);
-  const hit = jsonCache.get(file);
-  if (hit !== undefined) return hit as T;
-  const parsed = JSON.parse(fs.readFileSync(file, "utf8")) as T;
-  jsonCache.set(file, parsed);
-  return parsed;
+  return readDataset<T>(segments.join("/").replace(/\.json$/, ""));
 }
 
 /** True when the per-asset metric suite has been computed for `id` (spcx, for one, is too short). */
 export function hasMetrics(id: string): boolean {
-  return fs.existsSync(path.join(process.cwd(), "data", "metrics", id, "daily.json"));
+  return hasDataset(`metrics/${id}/daily`);
 }
 
 export function loadMetrics(asset = "btc"): MetricsFile {
@@ -61,7 +60,7 @@ export function loadFedAssets(): { rows: { date: string; value: number }[] } {
   return loadJson("raw", "fed-assets.json");
 }
 
-export type AssetClass = "crypto" | "stablecoin" | "equity" | "index";
+export type AssetClass = "crypto" | "stablecoin" | "equity" | "index" | "commodity" | "fx";
 
 export interface AssetSummary {
   id: string;
@@ -105,12 +104,41 @@ export interface McapAggRow {
   alt: number;
   altExEthStables: number;
   ssr: number | null;
+  /** Total-mcap trendline (scripts/lib/totalTrend.ts) and its 15th/85th-percentile residual bands, $B. */
   fair: number;
   fairLow: number;
   fairHigh: number;
+  /** 0–1 position of ln(total ÷ trend) between its record low and record high. */
+  trendRisk?: number;
+  /** Stablecoin and ratio fields; definitions in scripts/lib/mcapAggregates.ts. */
+  stables: number;
+  usdt: number | null;
+  usdc: number | null;
+  stablesChg30d: number | null;
+  stablesChg90d: number | null;
+  stableDom: number;
+  usdtDom: number | null;
+  btcDomExStables: number;
+  btcUsdtDom: number | null;
+  altBtc: number;
+  altBtcUsdc: number | null;
+  ethBtc: number | null;
 }
 
-export function loadMcapAggregates(): { rows: McapAggRow[] } {
+export interface McapTrendMeta {
+  origin: string;
+  fitFrom: string;
+  a: number;
+  b: number;
+  residMin: number;
+  residMax: number;
+  q15: number;
+  q85: number;
+  /** Weekly Bitcoin-mcap stand-in points before the aggregate starts. */
+  proxy: { date: string; total: number; fair: number; fairLow: number; fairHigh: number; trendRisk: number }[];
+}
+
+export function loadMcapAggregates(): { rows: McapAggRow[]; trend?: McapTrendMeta } {
   return loadJson("metrics", "mcap-aggregates.json");
 }
 
@@ -197,10 +225,7 @@ export interface CrossCorrelationsFile {
  * render a "not computed yet" note instead of crashing the build.
  */
 export function loadCrossCorrelations(): CrossCorrelationsFile | null {
-  if (!fs.existsSync(path.join(process.cwd(), "data", "metrics", "correlations-cross.json"))) {
-    return null;
-  }
-  return loadJson<CrossCorrelationsFile>("metrics", "correlations-cross.json");
+  return readDatasetOrNull<CrossCorrelationsFile>("metrics/correlations-cross");
 }
 
 export interface CrossAssetFile {
@@ -214,10 +239,7 @@ export interface CrossAssetFile {
  * null until compute-assets.ts has produced it.
  */
 export function loadCrossAsset(): CrossAssetFile | null {
-  if (!fs.existsSync(path.join(process.cwd(), "data", "metrics", "cross-asset.json"))) {
-    return null;
-  }
-  return loadJson<CrossAssetFile>("metrics", "cross-asset.json");
+  return readDatasetOrNull<CrossAssetFile>("metrics/cross-asset");
 }
 
 export interface ComparisonLine {
@@ -244,6 +266,8 @@ export interface OnchainBtcRow {
   mvrvZ: number | null;
   nupl: number | null;
   rcap: number | null;
+  /** rcap / splyCur: the average on-chain cost basis per coin */
+  realizedPrice: number | null;
   puell: number | null;
   s2f: number | null;
   issUsd: number | null;
@@ -287,10 +311,34 @@ export interface OnchainEthRow {
   mvrv: number | null;
   splyExNtv: number | null;
   txCnt: number | null;
+  /** Coin Metrics reference price */
+  price: number | null;
+  /** price / MVRV */
+  realizedPrice: number | null;
 }
 
 export function loadOnchainEth(): { rows: OnchainEthRow[] } {
   return loadJson("metrics", "onchain-eth.json");
+}
+
+export interface OnchainRiskInputMeta {
+  key: string;
+  label: string;
+  default: boolean;
+  transform: string;
+  /** Floor/ceiling per cycle, from each cycle's first date (absent in older files). */
+  bands?: { from: string; lower: number; upper: number }[];
+}
+
+/** data/metrics/onchain-risk-btc.json (scripts/lib/onchainRisk.ts): normalised inputs keyed by `inputs[].key`. */
+export function loadOnchainRisk(): {
+  inputs: OnchainRiskInputMeta[];
+  rows: ({ date: string; price: number | null; risk: number | null; riskPct?: number | null } & Record<
+    string,
+    number | null | string | undefined
+  >)[];
+} {
+  return loadJson("metrics", "onchain-risk-btc.json");
 }
 
 export function loadWiki(article: string): { rows: { date: string; views: number }[] } {
@@ -346,6 +394,11 @@ export interface EventRoiFile {
   deviation: { day: number; pct: number }[];
 }
 
+/** Event studies (scripts/compute-events.ts); null for assets without them. */
+export function loadEventStudies(asset = "btc"): EventStudiesFile | null {
+  return readDatasetOrNull<EventStudiesFile>(`metrics/${asset}/event-studies`);
+}
+
 export function loadEventRoi(asset = "btc"): EventRoiFile {
   return loadJson("metrics", asset, "event-roi.json");
 }
@@ -358,6 +411,8 @@ export interface TaRow {
   date: string;
   close: number;
   drawdown: number | null;
+  /** Day's low vs the highest high so far, % (the high → low measure). */
+  ddIntraday?: number | null;
   vol30: number | null;
   vol60: number | null;
   vol180: number | null;

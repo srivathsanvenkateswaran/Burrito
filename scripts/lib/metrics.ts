@@ -268,7 +268,9 @@ export function quarterlyReturns(
   }
   const keys = [...lastCloseByQ.keys()].sort();
   const out: { year: number; quarter: number; pct: number }[] = [];
+  const qIndex = (k: string) => Number(k.slice(0, 4)) * 4 + Number(k.slice(5));
   for (let i = 1; i < keys.length; i++) {
+    if (qIndex(keys[i]) !== qIndex(keys[i - 1]) + 1) continue; // gap in the data
     const prev = lastCloseByQ.get(keys[i - 1])!;
     const cur = lastCloseByQ.get(keys[i])!;
     out.push({
@@ -514,7 +516,11 @@ export function monthlyReturns(
   for (const r of rows) lastCloseByMonth.set(r.date.slice(0, 7), r.close);
   const months = [...lastCloseByMonth.keys()].sort();
   const out: MonthlyReturn[] = [];
+  const monthIndex = (m: string) => Number(m.slice(0, 4)) * 12 + Number(m.slice(5, 7));
   for (let i = 1; i < months.length; i++) {
+    // A gap in the data (gold has none between 1998-12 and 2000-08) has no
+    // return for the month after it: it would be the whole gap's move.
+    if (monthIndex(months[i]) !== monthIndex(months[i - 1]) + 1) continue;
     const prev = lastCloseByMonth.get(months[i - 1])!;
     const cur = lastCloseByMonth.get(months[i])!;
     out.push({
@@ -617,8 +623,12 @@ export function daysToMultipleByDate(
   multiple: number,
 ): (number | null)[] {
   const out: (number | null)[] = new Array(closes.length).fill(null);
+  // highest close after each row: skips the scan when the target is never reached
+  const maxAfter: number[] = new Array(closes.length).fill(-Infinity);
+  for (let i = closes.length - 2; i >= 0; i--) maxAfter[i] = Math.max(maxAfter[i + 1], closes[i + 1]);
   for (let i = 0; i < closes.length; i++) {
     const target = closes[i] * multiple;
+    if (maxAfter[i] < target) continue;
     for (let j = i + 1; j < closes.length; j++) {
       if (closes[j] >= target) {
         out[i] = daysBetween(dates[i], dates[j]);

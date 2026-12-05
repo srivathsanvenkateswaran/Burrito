@@ -4,8 +4,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { CHARTS, chartBySlug } from "@/lib/charts";
-import { chartText } from "@/lib/chartText";
+import { chartText, hasChartsPage } from "@/lib/chartText";
 import { assetChartSlugs, PAGE_ASSETS, toChartAsset } from "@/lib/assets";
+import { TOOLS } from "@/lib/tools/registry";
 
 interface Entry {
   href: string;
@@ -14,25 +15,29 @@ interface Entry {
   description: string;
   /** Set on asset and asset×chart entries; used to rank an exact ticker match first. */
   symbol?: string;
+  /** The asset's name on asset×chart entries, whose titles carry only the ticker ("gold rate hike" → XAU). */
+  name?: string;
 }
 
 const PAGE_ENTRIES: Entry[] = [
   { href: "/dashboard", title: "Dashboard", category: "Pages", description: "Stats, hero chart, and the full chart index." },
   { href: "/", title: "Home", category: "Pages", description: "Landing page with today's read." },
   { href: "/assets", title: "Assets", category: "Pages", description: "Every tracked asset, grouped by sector." },
+  { href: "/tools", title: "Tools", category: "Tools", description: "DCA simulator, exit ladder, forward returns, portfolio optimizer." },
+  ...TOOLS.map((t) => ({ href: `/tools/${t.slug}`, title: t.title, category: "Tools", description: t.description })),
   { href: "/docs", title: "Documentation", category: "Docs", description: "Methodology, data pipeline, chart reference, FAQ, Obsidian vault." },
-  { href: "/docs/risk-metric", title: "Risk Metric Methodology", category: "Docs", description: "How the 0–1 risk score and quantile regression fan work." },
+  { href: "/docs/risk-metric", title: "Risk Metric Methodology", category: "Docs", description: "How the 0–1 price risk score is computed, what was recovered from ITC and what was fitted." },
   { href: "/docs/data-pipeline", title: "Data Sources & Pipeline", category: "Docs", description: "Where every number comes from; the self-updating loop." },
   { href: "/docs/snapshot", title: "Market Snapshot", category: "Docs", description: "Today's readings, regenerated daily." },
+  { href: "/docs/ask-ai", title: "Ask AI", category: "Docs", description: "Ask questions about any chart, run locally with a free model." },
   { href: "/docs/faq", title: "FAQ", category: "Docs", description: "Why numbers differ, update cadence, licensing." },
 ];
 
-const CHART_ENTRIES: Entry[] = CHARTS.map((c) => ({
-  href: `/charts/${c.slug}`,
-  title: c.title,
-  category: c.category,
-  description: c.description,
-}));
+// the /charts/* pages, with {name}/{symbol} resolved to Bitcoin as those pages do
+const CHART_ENTRIES: Entry[] = CHARTS.filter(hasChartsPage).map((c) => {
+  const text = chartText(c);
+  return { href: `/charts/${c.slug}`, title: text.title, category: c.category, description: text.description };
+});
 
 /** Rank: exact symbol match > title prefix > title substring > category > description. 0 = no match. */
 function score(entry: Entry, q: string): number {
@@ -44,7 +49,7 @@ function score(entry: Entry, q: string): number {
   let total = 0;
   for (const w of words) {
     if (t.startsWith(w)) total += 100;
-    else if (t.includes(w)) total += 50;
+    else if (t.includes(w) || entry.name?.toLowerCase().includes(w)) total += 50;
     else if (entry.category.toLowerCase().includes(w)) total += 25;
     else if (entry.description.toLowerCase().includes(w)) total += 10;
     else return 0; // every word must match somewhere
@@ -83,6 +88,7 @@ export default function SearchPalette({ suiteIds }: { suiteIds: string[] }) {
           category: a.sector,
           description: text.description,
           symbol: a.symbol,
+          name: a.name,
         });
       }
       return assetEntry;
@@ -145,8 +151,8 @@ export default function SearchPalette({ suiteIds }: { suiteIds: string[] }) {
           <circle cx="11" cy="11" r="7" />
           <path d="m21 21-4.3-4.3" />
         </svg>
-        <span className="hidden text-xs sm:inline">Search</span>
-        <kbd className="hidden rounded border border-line px-1 font-mono text-[10px] text-faint sm:inline">
+        <span className="hidden text-xs @[640px]:inline">Search</span>
+        <kbd className="hidden rounded border border-line px-1 font-mono text-[10px] text-faint @[960px]:inline">
           ⌘K
         </kbd>
       </button>

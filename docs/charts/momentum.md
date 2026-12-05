@@ -5,7 +5,7 @@ tags: [burrito, charts, momentum]
 
 # Momentum Charts
 
-7 charts. Part of the [[charts/index|chart reference]].
+9 charts. Part of the [[charts/index|chart reference]].
 
 ## Supertrend
 
@@ -17,7 +17,7 @@ Because ATR widens with volatility, the stop gives more room in wild markets and
 
 **Available for:** crypto · equities · indices
 
-[View live chart →](https://burrito-finance.vercel.app/charts/supertrend)
+[Open in the local app →](http://localhost:3000/charts/supertrend)
 
 ## RSI (14d)
 
@@ -29,9 +29,23 @@ The standard reading: above 70 is "overbought" (the rally is stretched and prone
 
 RSI is a fast momentum gauge, best for timing within a trend. It says nothing about valuation — pair it with the slower metrics (risk, Mayer) for the bigger picture.
 
-**Available for:** crypto · equities · indices
+**Available for:** crypto · equities · indices · metals · DXY
 
-[View live chart →](https://burrito-finance.vercel.app/charts/rsi)
+[Open in the local app →](http://localhost:3000/charts/rsi)
+
+## Monthly Trend Band + RSI
+
+*BTC on monthly closes with a 20-month SMA / 21-month EMA band and a 14-month RSI: the bull market support band and RSI one timeframe up.*
+
+Each point is one month's close, and the two lines are the 20-month simple and 21-month exponential moving averages: the weekly Bull Market Support Band rebuilt on monthly candles. On this timeframe a single month's spike barely moves the band, so it separates multi-year bull and bear regimes rather than corrections. In past secular advances, price has pulled back to the monthly band and held it; when a bear market takes hold, the band turns from support to a ceiling that rallies fail at. The current month is still open, so its point moves until the month closes.
+
+The lower panel is Wilder's 14-period RSI on the same monthly closes. Monthly RSI readings above 90 are rare and have marked parabolic phases rather than ordinary bull markets; the more useful signal is divergence, where price makes a higher high on a lower RSI high, showing the advance is being carried by less momentum than the last one. A reset toward 30–40 inside a longer uptrend has been where the next leg started.
+
+Gold and silver reach back to 1968. Months with no daily data — silver before August 2000, gold's April–May 1968 and its 1999–2000 gap — use the World Bank's monthly average prices, which smooth the intramonth highs and lows, so silver's pre-2000 peaks look slightly lower here than on a month-end chart. The note under the chart lists those months. For other assets the series starts with their daily history.
+
+**Available for:** crypto · indices · metals · DXY
+
+[Open in the local app →](http://localhost:3000/charts/monthly-trend)
 
 ## Volatility
 
@@ -41,21 +55,35 @@ Each line is the standard deviation of daily log returns over a rolling window, 
 
 Volatility clusters: calm periods and violent periods each persist. Historically, multi-month volatility compression (all three lines low and converging) has preceded large directional moves — the coiled-spring pattern — while volatility peaks coincide with capitulations and blow-off tops. The long-term trend is also visibly downward as the asset matures.
 
-**Available for:** crypto · equities · indices
+**Available for:** crypto · equities · indices · metals · DXY
 
-[View live chart →](https://burrito-finance.vercel.app/charts/volatility)
+[Open in the local app →](http://localhost:3000/charts/volatility)
 
 ## Golden/Death Crosses
 
-*Golden crosses (50d SMA over 200d) and death crosses (under) marked on price.*
+*Golden crosses (50d SMA over 200d) and death crosses (under) marked on price, with the 100d SMA between them.*
 
-A golden cross is the 50-day SMA crossing above the 200-day SMA; a death cross is the reverse. Markers show each event on the price history with both averages plotted.
+A golden cross is the 50-day SMA crossing above the 200-day SMA; a death cross is the reverse. Markers show each event on the price history with both averages plotted. The 100-day SMA sits between them: after a sell-off it is usually the first of the three that price gets back to, and whether it holds there is an early read on the recovery.
 
 The classical reading — golden bullish, death bearish — is right about half the time in crypto, because the signal lags: crosses confirm a trend that is already months old, and choppy markets produce whipsaws (a cross followed quickly by its opposite). The interesting historical pattern is that death crosses have often landed near local bottoms rather than before further decline.
 
-**Available for:** crypto · equities · indices
+**Available for:** crypto · equities · indices · metals · DXY
 
-[View live chart →](https://burrito-finance.vercel.app/charts/golden-death-crosses)
+[Open in the local app →](http://localhost:3000/charts/golden-death-crosses)
+
+## Distance From 50W / 200W SMA
+
+*How far BTC's weekly close sits above or below its 50-week and 200-week SMAs, with historical extremes and the follow-through after each 50W reclaim.*
+
+The lines show the weekly close divided by two long averages of weekly closes: the 50-week SMA, roughly the last year of prices, and the 200-week SMA, roughly the last four. 1.0 means price is sitting on the average, 0.7 is 30% below it and 2.0 is 100% above; the scale is logarithmic so a −30% low and a +400% top are both readable, and the tables and markers give the same distances in percent. The dashed line is the week's low against the 200W, because bear-market lows are usually wicks that close back near the average rather than closes far beneath it.
+
+For Bitcoin, the 200W SMA has been the cycle floor. Weekly closes have rarely spent long below it, but the final flush of a bear market has twice taken the weekly low 30–36% under it (March 2020 and November 2022), and the 2015 and 2018 lows wicked into it without closing far below. Tops run the other way: in the early cycles price closed several hundred percent above the 50W, while the recent highs have stretched it by far less, a reminder that each cycle's extension has been smaller than the last. The markers and tables list each extreme.
+
+The last table looks at reclaims: the first weekly close back above the 50W after at least eight weeks under it, how far price then ran above the average, and how long it held before the first close back below. Durable reclaims, like those in 2019 and 2023, stretched well clear of the line within a couple of months. Reclaims that stalled a few percent above it and were lost within weeks have marked bear-market rallies rather than new trends.
+
+**Available for:** crypto · indices · metals · DXY
+
+[Open in the local app →](http://localhost:3000/charts/sma-distance)
 
 ## MACD
 
@@ -67,7 +95,7 @@ The standard signals: MACD crossing its signal line (short-term momentum shifts)
 
 **Available for:** crypto · equities · indices
 
-[View live chart →](https://burrito-finance.vercel.app/charts/moving-average-convergence-divergence)
+[Open in the local app →](http://localhost:3000/charts/moving-average-convergence-divergence)
 
 ## Bollinger Bands
 
@@ -79,7 +107,7 @@ Two classic reads: the squeeze (unusually narrow bands mark volatility compressi
 
 **Available for:** crypto · equities · indices
 
-[View live chart →](https://burrito-finance.vercel.app/charts/bollinger-bands)
+[Open in the local app →](http://localhost:3000/charts/bollinger-bands)
 
 ## Pi Cycle Bottom/Top
 
@@ -91,4 +119,4 @@ It is a curve-fit discovery, not a theory — there is no economic reason the ra
 
 **Available for:** crypto · equities · indices
 
-[View live chart →](https://burrito-finance.vercel.app/charts/pi-cycle-bottom-top)
+[Open in the local app →](http://localhost:3000/charts/pi-cycle-bottom-top)

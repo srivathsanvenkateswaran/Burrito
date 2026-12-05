@@ -1,3 +1,9 @@
+"use client";
+
+import { useState } from "react";
+import CyclePhaseFilter from "./CyclePhaseFilter";
+import { filterYears, meanStd, type CyclePhase } from "@/lib/cyclePhase";
+
 /** Year × period heatmap (months, quarters, …) of % returns. */
 export interface PeriodReturn {
   year: number;
@@ -17,18 +23,50 @@ function cellStyle(pct: number | undefined) {
 export default function PeriodHeatmap({
   returns,
   columns,
+  phaseFilter = false,
+  partialYear,
+  crypto = false,
 }: {
   returns: PeriodReturn[];
   columns: string[];
+  /**
+   * Adds the cycle-year filter and average / % positive rows. The summary rows
+   * leave out the latest (unfinished) year and, unless opted in, a partial
+   * first year.
+   */
+  phaseFilter?: boolean;
+  partialYear?: number;
+  crypto?: boolean;
 }) {
+  const [phase, setPhase] = useState<CyclePhase | "all">("all");
+  const [includePartial, setIncludePartial] = useState(false);
+
   const byYear = new Map<number, Map<number, number>>();
   for (const r of returns) {
     if (!byYear.has(r.year)) byYear.set(r.year, new Map());
     byYear.get(r.year)!.set(r.period, r.pct);
   }
-  const years = [...byYear.keys()].sort((a, b) => b - a);
+  const allYears = [...byYear.keys()].sort((a, b) => a - b);
+  const latest = allYears[allYears.length - 1];
+  const years = (
+    phaseFilter ? filterYears(allYears, phase, partialYear, includePartial || phase === "all") : allYears
+  ).sort((a, b) => b - a);
+  const summaryYears = filterYears(allYears, phase, partialYear, includePartial).filter((y) => y !== latest);
 
-  return (
+  const summary = phaseFilter
+    ? columns.map((_, i) => {
+        const vals = summaryYears
+          .map((y) => byYear.get(y)!.get(i + 1))
+          .filter((v): v is number => v !== undefined);
+        return {
+          avg: meanStd(vals)?.mean,
+          up: vals.length ? (vals.filter((v) => v > 0).length / vals.length) * 100 : undefined,
+          n: vals.length,
+        };
+      })
+    : [];
+
+  const table = (
     <div className="overflow-x-auto">
       <table className="w-full border-separate border-spacing-0.5 font-mono text-xs">
         <thead>
@@ -60,7 +98,61 @@ export default function PeriodHeatmap({
             </tr>
           ))}
         </tbody>
+        {phaseFilter && summaryYears.length > 0 && (
+          <tfoot>
+            <tr>
+              <td className="border-t border-line px-2 py-1 text-fg" title={`Average of ${summaryYears.join(", ")}`}>
+                avg
+              </td>
+              {summary.map((s, i) => (
+                <td
+                  key={i}
+                  className="rounded-sm border-t border-line px-1 py-1 text-right font-semibold tabular-nums"
+                  style={cellStyle(s.avg)}
+                  title={`${s.n} years`}
+                >
+                  {s.avg === undefined ? "" : s.avg.toFixed(1)}
+                </td>
+              ))}
+            </tr>
+            <tr>
+              <td className="px-2 py-1 text-muted">% up</td>
+              {summary.map((s, i) => (
+                <td key={i} className="px-1 py-1 text-right tabular-nums text-muted">
+                  {s.up === undefined ? "" : s.up.toFixed(0)}
+                </td>
+              ))}
+            </tr>
+          </tfoot>
+        )}
       </table>
+    </div>
+  );
+
+  if (!phaseFilter) return table;
+
+  return (
+    <div className="space-y-3">
+      <CyclePhaseFilter
+        phase={phase}
+        onPhase={setPhase}
+        crypto={crypto}
+        partialYear={partialYear}
+        includePartial={includePartial}
+        onIncludePartial={setIncludePartial}
+      />
+      {table}
+      <p className="font-mono text-[11px] text-faint">
+        avg and % up: {summaryYears.length} year{summaryYears.length === 1 ? "" : "s"}
+        {summaryYears.length === 0
+          ? ""
+          : summaryYears.length <= 8
+            ? ` (${summaryYears.join(", ")})`
+            : ` (${summaryYears[0]}–${summaryYears[summaryYears.length - 1]})`}
+        ,
+        excluding {latest} (in progress)
+        {partialYear !== undefined && !includePartial ? ` and ${partialYear} (partial first year)` : ""}.
+      </p>
     </div>
   );
 }

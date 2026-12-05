@@ -1,17 +1,14 @@
 /**
- * Cross-asset layer spanning crypto, equities and indices →
- *  - data/metrics/correlations-cross.json (90-trading-day Pearson matrix +
+ * Cross-asset layer spanning crypto, equities, indices and metals →
+ *  - metrics/correlations-cross (90-trading-day Pearson matrix +
  *    rolling 90d series for a few headline pairs)
- *  - data/metrics/cross-asset.json (closes normalized to 100 at a base date)
+ *  - metrics/cross-asset (closes normalized to 100 at a base date)
  * The crypto-only aggregates in compute-assets.ts are untouched by this file.
  */
-import fs from "node:fs";
-import path from "node:path";
-import { jsonLines } from "./lib/computeAsset";
-import { readSeries } from "./lib/marketData";
+import { Outputs, hasDataset, preloadPrefixes, seriesSync as readSeries } from "./lib/io";
 import { roundSig } from "./lib/metrics";
 
-const dir = path.join(process.cwd(), "data", "metrics");
+const out = new Outputs();
 const WINDOW = 90;
 
 const CANDIDATE_IDS = [
@@ -29,6 +26,8 @@ const CANDIDATE_IDS = [
   "meta",
   "tsla",
   "spcx",
+  "gold",
+  "silver",
 ];
 
 /** date → ln(close[t]/close[t-1]) for one asset. */
@@ -104,7 +103,7 @@ function computeCorrelationsCross(): string[] {
     returns.set(id, m);
     ids.push(id);
   }
-  if (fs.existsSync(path.join(process.cwd(), "data", "raw", "dxy", "daily.json"))) {
+  if (hasDataset("raw/dxy/daily")) {
     const m = logReturns("dxy");
     if (m) {
       returns.set("dxy", m);
@@ -148,10 +147,7 @@ function computeCorrelationsCross(): string[] {
     rolling[key] = series;
   }
 
-  fs.writeFileSync(
-    path.join(dir, "correlations-cross.json"),
-    jsonLines({ updatedAt: new Date().toISOString(), ids, matrix, rolling }),
-  );
+  out.put("metrics/correlations-cross", { updatedAt: new Date().toISOString(), ids, matrix, rolling });
   console.log(`correlations-cross: ${ids.length}x${ids.length} ids=[${ids.join(",")}]`);
   for (const [a, b] of rollingPairs) {
     console.log(`  rolling ${a}-${b}: ${rolling[`${a}-${b}`].length} points`);
@@ -199,17 +195,19 @@ function computeCrossAsset(): void {
     console.log(`cross-asset base ${base}: ${rows.length} rows`);
   }
 
-  fs.writeFileSync(
-    path.join(dir, "cross-asset.json"),
-    jsonLines({ updatedAt: new Date().toISOString(), bases }),
-  );
+  out.put("metrics/cross-asset", { updatedAt: new Date().toISOString(), bases });
 }
 
-function main() {
+async function main() {
   const t0 = Date.now();
+  await preloadPrefixes(["raw/"]);
   computeCrossAsset();
   const ids = computeCorrelationsCross();
+  await out.save();
   console.log(`compute-cross done in ${((Date.now() - t0) / 1000).toFixed(1)}s (${ids.length} correlation ids)`);
 }
 
-main();
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

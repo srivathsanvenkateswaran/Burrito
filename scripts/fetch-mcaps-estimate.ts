@@ -1,14 +1,13 @@
 /**
  * Market caps for tradeable assets the Coin Metrics community API doesn't
- * cover: take today's real market cap from CoinGecko (one keyless call),
+ * cover (none at the moment: every tracked coin has CapMrktEstUSD): take today's real market cap from CoinGecko (one keyless call),
  * derive implied supply = mcap / today's price, and estimate history as
  * supply × our stored daily closes. Ignores historical supply inflation —
  * fine for dominance/aggregate math, flagged in chart explanations.
  */
-import fs from "node:fs";
-import path from "node:path";
 import { ASSETS } from "./lib/assets";
 import { readSeries } from "./lib/marketData";
+import { saveDataset } from "./lib/io";
 
 // registry id → CoinGecko id, only for assets needing estimation
 const COINGECKO_IDS: Record<string, string> = {
@@ -32,6 +31,10 @@ async function main() {
   const targets = ASSETS.filter(
     (a) => a.price.kind === "binance" && a.coinmetrics === null && COINGECKO_IDS[a.id],
   );
+  if (targets.length === 0) {
+    console.log("fetch-mcaps-estimate: every tradeable coin has Coin Metrics market caps; nothing to estimate.");
+    return;
+  }
   const ids = targets.map((a) => COINGECKO_IDS[a.id]).join(",");
   const res = await fetch(
     `https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd&include_market_cap=true`,
@@ -46,7 +49,7 @@ async function main() {
       console.warn(`${asset.id}: no CoinGecko data — skipped`);
       continue;
     }
-    const series = readSeries(asset.id);
+    const series = await readSeries(asset.id);
     if (!series) {
       console.warn(`${asset.id}: no price series — skipped`);
       continue;
@@ -56,12 +59,7 @@ async function main() {
       date: r.date,
       mcap: Math.round(r.close * impliedSupply),
     }));
-    const file = path.join(process.cwd(), "data", "raw", "mcap", `${asset.id}.json`);
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(
-      file,
-      JSON.stringify({ updatedAt: new Date().toISOString(), estimated: true, rows }),
-    );
+    await saveDataset(`raw/mcap/${asset.id}`, { updatedAt: new Date().toISOString(), estimated: true, rows }, { source: "coingecko" });
     console.log(
       `${asset.id}: estimated ${rows.length} rows (supply ${(impliedSupply / 1e6).toFixed(1)}M, latest $${(rows.at(-1)!.mcap / 1e9).toFixed(1)}B)`,
     );

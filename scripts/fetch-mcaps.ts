@@ -1,26 +1,29 @@
 /**
- * Daily market caps (CapMrktCurUSD) from the Coin Metrics Community API.
- * Full refetch every run (idempotent, cron-friendly): assets are batched
- * ~10 per request, pages followed sequentially with a polite delay to stay
- * under the community rate limit (~10 req / 6 s per IP).
+ * Daily circulating-supply market caps from the Coin Metrics Community API:
+ * CapMrktEstUSD, backcast before it starts (2019-06-22) from CapMrktCurUSD or
+ * PriceUSD — see lib/circulatingMcap.ts for why CapMrktCurUSD alone overstated
+ * XRP, LINK, XLM, SHIB and UNI. Full refetch every run (idempotent,
+ * cron-friendly): assets are batched ~10 per request, pages followed
+ * sequentially with a polite delay to stay under the community rate limit
+ * (~10 req / 6 s per IP).
  *
- * Output: data/raw/mcap/<registry id>.json
+ * A registry entry may list several Coin Metrics ids (POL and the MATIC it
+ * replaced); the first is backcast, the others only add their estimated
+ * days, so a migration is not counted twice.
+ *
+ * Output: raw/mcap/<registry id> (series coinmetrics:mcap:<id>). Full history
+ * each run: the circulating-supply backcast depends on the whole series.
  *   { updatedAt, rows: [{ date, mcap }] }  ascending, whole USD,
  *   excluding today's (UTC) still-forming value.
  */
-import fs from "node:fs";
-import path from "node:path";
 import { toUtcDate } from "./lib/marketData";
-import { ASSETS } from "./lib/assets";
+import { ASSETS, coinMetricsIds } from "./lib/assets";
+import { circulatingMcap, sumByDate, type CmMcapRow } from "./lib/circulatingMcap";
+import { saveDataset } from "./lib/io";
 
 const API = "https://community-api.coinmetrics.io/v4/timeseries/asset-metrics";
 const BATCH_SIZE = 10;
 const DELAY_MS = 700; // ~8.5 req / 6 s, under the ~10 req / 6 s community limit
-
-interface McapRow {
-  date: string; // YYYY-MM-DD (UTC)
-  mcap: number; // USD, whole dollars
-}
 
 let requestCount = 0;
 
@@ -41,26 +44,30 @@ async function getJson(url: string): Promise<any> {
   }
 }
 
-function write(id: string, rows: McapRow[]) {
-  const file = path.join(process.cwd(), "data", "raw", "mcap", `${id}.json`);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, JSON.stringify({ updatedAt: new Date().toISOString(), rows }));
+async function write(id: string, rows: { date: string; mcap: number }[]) {
+  await saveDataset(`raw/mcap/${id}`, { updatedAt: new Date().toISOString(), rows });
 }
 
-/** Fetch full daily CapMrktCurUSD history for one batch of coinmetrics ids. */
-async function fetchBatch(cmIds: string[]): Promise<Map<string, McapRow[]>> {
-  const byAsset = new Map<string, McapRow[]>(cmIds.map((id) => [id, []]));
+const num = (v: unknown): number | null => (v == null ? null : Number(v));
+
+/** Full daily Est/Cur/Price history for one batch of coinmetrics ids. */
+async function fetchBatch(cmIds: string[]): Promise<Map<string, CmMcapRow[]>> {
+  const byAsset = new Map<string, CmMcapRow[]>(cmIds.map((id) => [id, []]));
   const today = toUtcDate(Date.now());
   let url: string | undefined =
-    `${API}?assets=${cmIds.join(",")}&metrics=CapMrktCurUSD&frequency=1d` +
-    `&page_size=10000&paging_from=start`;
+    `${API}?assets=${cmIds.join(",")}&metrics=CapMrktEstUSD,CapMrktCurUSD,PriceUSD&frequency=1d` +
+    `&page_size=10000&paging_from=start&ignore_unsupported_errors=true&ignore_forbidden_errors=true`;
   while (url) {
     const body = await getJson(url);
     for (const r of body.data as any[]) {
-      if (r.CapMrktCurUSD == null) continue;
       const date = (r.time as string).slice(0, 10);
       if (date >= today) continue; // skip today's partial value
-      byAsset.get(r.asset)?.push({ date, mcap: Math.round(Number(r.CapMrktCurUSD)) });
+      byAsset.get(r.asset)?.push({
+        date,
+        est: num(r.CapMrktEstUSD),
+        cur: num(r.CapMrktCurUSD),
+        price: num(r.PriceUSD),
+      });
     }
     url = body.next_page_url;
     if (url) await sleep(DELAY_MS);
@@ -69,32 +76,41 @@ async function fetchBatch(cmIds: string[]): Promise<Map<string, McapRow[]>> {
 }
 
 async function main() {
-  const covered = ASSETS.filter((a) => a.coinmetrics);
+  const covered = ASSETS.filter((a) => coinMetricsIds(a).length > 0);
+  const ids = [...new Set(covered.flatMap(coinMetricsIds))];
+  const byCm = new Map<string, CmMcapRow[]>();
   let failures = 0;
-  for (let i = 0; i < covered.length; i += BATCH_SIZE) {
-    const batch = covered.slice(i, i + BATCH_SIZE);
+  const batches = Math.ceil(ids.length / BATCH_SIZE);
+  for (let i = 0; i < ids.length; i += BATCH_SIZE) {
+    const batch = ids.slice(i, i + BATCH_SIZE);
     try {
-      const byAsset = await fetchBatch(batch.map((a) => a.coinmetrics!));
-      for (const a of batch) {
-        const rows = (byAsset.get(a.coinmetrics!) ?? []).sort((x, y) =>
-          x.date.localeCompare(y.date),
-        );
-        if (rows.length === 0) {
-          console.warn(`${a.id}: no rows returned (coinmetrics id '${a.coinmetrics}')`);
-          continue;
-        }
-        write(a.id, rows);
-        console.log(`${a.id}: ${rows.length} rows (${rows[0].date} → ${rows.at(-1)!.date})`);
-      }
+      for (const [id, rows] of await fetchBatch(batch)) byCm.set(id, rows);
     } catch (err) {
       failures++;
-      console.error(`batch [${batch.map((a) => a.id).join(",")}] failed:`, err);
+      console.error(`batch [${batch.join(",")}] failed:`, err);
     }
-    if (i + BATCH_SIZE < covered.length) await sleep(DELAY_MS);
+    if (i + BATCH_SIZE < ids.length) await sleep(DELAY_MS);
+  }
+  for (const a of covered) {
+    const [primary, ...extra] = coinMetricsIds(a);
+    if (!byCm.get(primary)?.length) {
+      console.warn(`${a.id}: no rows returned (coinmetrics id '${primary}'); keeping the stored file`);
+      continue;
+    }
+    const rows = sumByDate([
+      circulatingMcap(byCm.get(primary)!),
+      ...extra.map((id) => circulatingMcap(byCm.get(id) ?? [], { estOnly: true })),
+    ]);
+    if (rows.length === 0) {
+      console.warn(`${a.id}: no market caps derived; keeping the stored file`);
+      continue;
+    }
+    await write(a.id, rows);
+    console.log(`${a.id}: ${rows.length} rows (${rows[0].date} → ${rows.at(-1)!.date}), latest $${(rows.at(-1)!.mcap / 1e9).toFixed(2)}B`);
   }
   console.log(`done: ${requestCount} requests`);
-  // partial failure is fine (stale files stay); total failure should fail the job
-  if (failures > 0 && failures === Math.ceil(covered.length / BATCH_SIZE)) process.exit(1);
+  // partial failure is fine (stored series stay); total failure fails the step
+  if (failures > 0 && failures === batches) process.exit(1);
 }
 
 main();

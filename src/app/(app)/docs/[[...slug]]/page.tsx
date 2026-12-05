@@ -7,11 +7,13 @@ export function generateStaticParams() {
     { slug: [] as string[] },
     ...listDocs()
       .filter((d) => d.slug !== "index")
-      .map((d) => ({ slug: d.slug.split("/") })),
+      // a section index (charts/index) is served at the section's own URL, /docs/charts,
+      // which is where the nav and the [[charts/index]] wikilinks point
+      .map((d) => ({ slug: d.slug.replace(/\/index$/, "").split("/") })),
   ];
 }
 
-const NAV_ORDER = ["index", "risk-metric", "assets", "data-pipeline", "charts/index", "snapshot", "faq"];
+const NAV_ORDER = ["index", "risk-metric", "assets", "data-pipeline", "charts/index", "snapshot", "ask-ai", "faq"];
 
 export default async function DocPage({
   params,
@@ -42,7 +44,7 @@ export default async function DocPage({
                 key={d.slug}
                 href={`/docs/${d.slug === "index" ? "" : d.slug.replace(/\/index$/, "")}`}
                 className={`block rounded-md px-2.5 py-1.5 text-sm transition-colors ${
-                  d.slug === (slug || "index")
+                  d.slug.replace(/\/index$/, "") === (slug || "index")
                     ? "bg-raise text-fg"
                     : "text-muted hover:text-fg"
                 } ${d.slug.startsWith("charts/") && d.slug !== "charts/index" ? "pl-6 text-xs" : ""}`}

@@ -4,7 +4,7 @@
  * the stored series (idempotent by date, fetched wins) and only writes when
  * rows actually changed. If a fetched bar disagrees with the stored close
  * for the same date by more than 5 % a split has happened: the whole
- * history is refetched and replaces the file.
+ * history is refetched and replaces the stored series.
  * Run: `npm run data:equities`.
  */
 import { TRADEABLE } from "./lib/assets";
@@ -39,7 +39,7 @@ async function main() {
   const failures: string[] = [];
 
   for (const asset of assets) {
-    const existing = readSeries(asset.id);
+    const existing = await readSeries(asset.id);
     if (!existing || existing.rows.length === 0) {
       console.warn(`${asset.id}: no stored series — run data:backfill-equities first; skipping.`);
       continue;
@@ -83,9 +83,10 @@ async function main() {
         console.log(`${asset.id}: no new bars (${source}); still through ${lastStored}.`);
         continue;
       }
-      writeSeries(
+      await writeSeries(
         { asset: asset.symbol, quote: asset.quote, updatedAt: new Date().toISOString(), rows },
         asset.id,
+        source,
       );
       console.log(
         `${asset.id}: ${splitDate ? "replaced" : `appended ${rows.length - existing.rows.length} row(s)`} via ${source}; now through ${rows.at(-1)!.date} (close ${rows.at(-1)!.close}).`,
